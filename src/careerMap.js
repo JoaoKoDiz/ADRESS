@@ -919,10 +919,14 @@ export function createCareerMap(stageEl, audio) {
   let camScale = 1;                       // distância extra da câmera em telas em pé (resize)
   const camTarget = new THREE.Vector3();
 
-  function placeVan() {
+  /** dt > 0 (andando pela estrada): a bicicleta/moto desliza com as rodas, a pedalada e a inclinação (glide); a van e as
+   *  entradas no mapa seguem com teleport, como antes (teleport zera a pose: a bicicleta deslizaria com o pé no chão). */
+  function placeVan(dt = 0) {
     const u = THREE.MathUtils.clamp(dist / length, 0, 1);
     curve.getPointAt(u, p); curve.getTangentAt(u, tg);
-    van.teleport(p.x, p.z, Math.atan2(tg.z, tg.x));
+    const hd = Math.atan2(tg.z, tg.x);
+    if (dt > 0 && vehShown && vehShown !== 'van' && typeof van.glide === 'function') van.glide(dt, p.x, p.z, hd);
+    else van.teleport(p.x, p.z, hd);
   }
 
   function updateCamera(dt) {
@@ -966,7 +970,7 @@ export function createCareerMap(stageEl, audio) {
         const sc = b.scale.x + ((on ? 10 : 8.4) - b.scale.x) * k; b.scale.set(sc, sc * 0.4, 1);
       });
       dist = THREE.MathUtils.clamp(dist + dir * SPEED * dt, 0, length);
-      placeVan();
+      placeVan(dt);
       updateCamera(dt);
       near = -1; nearLocked = -1;
       for (let i = 0; i < stops.length; i++) if (Math.abs(stops[i].d - dist) < NEAR) { if (stops[i].locked) nearLocked = stops[i].level; else near = stops[i].level; }   // índice do nível (com os reservados)

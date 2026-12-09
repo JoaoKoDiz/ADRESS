@@ -490,10 +490,12 @@ export function createCareer() {
     },
 
     /** Depois de cada tentativa de entrega. indicated = era a casa da pista vigente. Na entrega certa (success), confirma
-     *  e salva as missões cumpridas nesta partida; ctx = { time (s no cronômetro), bumps (batidas da van) }. */
+     *  e salva as missões cumpridas nesta partida; ctx = { time (s no cronômetro), bumps (batidas da van), partial (serviço
+     *  em lote: um pedido aceito antes do último — conta como entrega, mas não é falsa nem encerra a partida) }. */
     visit(h, success, indicated, stepBefore, game, ctx = {}) {
       if (!active) return;
-      if (level === 2 && !success && !indicated) {                        // Fora da rota: 2 casas diferentes fora da indicação
+      const fine = success || !!ctx.partial;                              // (entrega aceita: não conta como "falsa")
+      if (level === 2 && !fine && !indicated) {                        // Fora da rota: 2 casas diferentes fora da indicação
         offRoute.add(h); if (offRoute.size >= 2) pending.add('offRoute');
       }
       if (level === 6 && game) {
@@ -509,7 +511,7 @@ export function createCareer() {
         const H = HOUSES[h], clue = (game.clues && game.clues[stepBefore]) || [], target = game.route && game.route[stepBefore];
         if (H.kind === 'house' && ((clue.includes('roof:red') && H.roof === 'blue') || (clue.includes('roof:blue') && H.roof === 'red'))) pending.add('colors');   // Confundi as cores
         if (H.kind === 'house' && target != null && HOUSES[target].kind !== 'house') pending.add('houseOrBuilding');   // Casa ou prédio?
-        needEntrance = !success;                                         // Esqueci uma coisa: nova tentativa a cada entrega falsa
+        needEntrance = !fine;                                            // Esqueci uma coisa: nova tentativa a cada entrega falsa
         lastLap = null;                                                  // (o oito é contínuo)
       }
       const again = h === lastH; lastH = h;                               // tocar de novo na mesma casa não é outra entrega (posto/tempo)
@@ -524,7 +526,7 @@ export function createCareer() {
       if (level === 4 && fuelStops >= 2) pending.add('twoStops');         // Duas paradas: em 2 intervalos diferentes
       if (level === 0) {
         pending.add('firstDelivery');                                    // Primeira entrega: qualquer entrega (certa ou falsa)
-        if (!success && !indicated) pending.add('wrongAddress');         // Endereço errado: numa casa diferente da indicada
+        if (!fine && !indicated) pending.add('wrongAddress');            // Endereço errado: numa casa diferente da indicada
       }
       if (!success) { notePending(); return; }
       if (level === 0) {
