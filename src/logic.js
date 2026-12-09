@@ -585,6 +585,7 @@ export class Game {
       else if (n > 1) text = choose(NARRATOR.nohintAgain, this.narrUsed ||= new Set());   // (sem repetir a última)
       else text = pick(NARRATOR.nohint);
     }
+    if (this.job && this.jobSwap) text = this.jobSwap(text);   // (Carreira: "a carta era dele mesmo"; no Livre nada muda)
     return { h, name: HOUSES[h].name, text, success, ok: success, kind, narrator: true };
   }
 

@@ -34,7 +34,7 @@ import { createHUD } from './hud.js';
 import { createAudio } from './audio.js';
 import { buildLot } from './models/house.js';
 import { box as kbox, cyl as kcyl, sphere as ksphere, bakeStatic, mat, at, disposeTree } from './models/kit.js';
-import { buildResident, setResidentHandoff, residentFocus, setResidentPoint } from './models/resident.js';
+import { buildResident, setResidentHandoff, residentFocus, setResidentPoint, buildFigure, animatePerson, reach } from './models/resident.js';
 import { YARD_BUILDERS, YARD_BUILDERS_SNOW } from './models/yard.js';
 import { buildShopLot } from './models/shop.js';
 import { SHOPS, HOUSES, FUTS, L1_FIXED, L6_FIXED, WARES, TWINS, VENS, FAVS, MODS, FARMS, MOONS, GRILLBY, SNOW_FIXED, SNOW_EXTRAS, SNOW_DROP, GARDS, CANYON_EXTRAS, FOREST_EXTRAS, MDHS, MDSS, ROWS, WSHS, MVHS, MVSS, MVS_KEY } from './data.js';
@@ -104,7 +104,7 @@ import { buildPewReader, kTalk, kGesture, kGestureReset } from './models/reader.
 import { createBackButton } from './backButton.js';
 import { createMissions, createMissionsButton, MISSIONS, RESERVED } from './missions.js';
 import { createCareer } from './career.js';
-import { createJobs, vehicleFor, JOB_LAST, formatMoney } from './jobs.js';
+import { createJobs, vehicleFor, JOB_LAST, formatMoney, acrossJamSlots } from './jobs.js';
 import { createJobsPanel } from './jobsPanel.js';
 
 const hudEl = document.getElementById('hud');
@@ -1166,6 +1166,7 @@ function enterMap() {
   if (titleDriver) titleDriver.stop();
   careerMap = careerMap || createCareerMap(stage, audio);
   careerMap.resize(stage.clientWidth, stage.clientHeight);
+  holdMapRole();                                        // (evento do cargo ainda não visto: a troca de veículo acontece na cena)
   careerMap.enter(lastUnlocked()); careerMap.setLocked(l => !career.isUnlocked(l));
   fade = 1; hud.setFade(1);
   title.hide();
@@ -1198,6 +1199,46 @@ function jobFor(l) {
   const e = (careerJob && list.find(x => x.job.id === careerJob && x.state !== 'locked')) || list.find(x => x.state === 'open') || list.find(x => x.state !== 'locked');
   return e ? e.job.id : null;
 }
+// ---- eventos do cargo no mapa (jobs.events): proposta do BiteHop (fim do Bairro 3) e contratação pelo Correio Ipê (especial
+// do Bairro 6). Ao voltar ao mapa depois do serviço que concede o evento (ou na próxima vez que o mapa abrir, se a cena ainda
+// não foi vista): a câmera desce até o veículo, a recrutadora fala (BiteHop) ou aparece o aviso (Ipê), o veículo do mapa
+// troca e só então o evento fica visto (markSeen). Enquanto isso o mapa segura o veículo de antes (careerMap.holdRole).
+const BITEHOP_LINES = [
+  ['Oi! Você é quem entrega cartas de bicicleta por estes bairros, não é? Eu sou a Bia, do ', { b: 'BiteHop' }, '.'],
+  ['Os moradores só falam bem de você: chega rápido, é gentil e nunca desiste do endereço certo.'],
+  ['O BiteHop está crescendo e precisa de gente assim. Que tal entregar comida com a gente?'],
+  ['Separei uma moto para você, com bag térmica e tudo. É só subir!'],
+];
+let mapEv = null;                        // { kind: 'bitehop' | 'ipe', phase: 'in' | 'talk' | 'swap' | 'note' | 'after', t }
+/** Evento do cargo concedido e ainda não visto (o BiteHop primeiro). */
+function pendingRoleEvent() { const e = jobs.events; return e.bitehop.granted && !e.bitehop.seen ? 'bitehop' : e.ipe.granted && !e.ipe.seen ? 'ipe' : null; }
+/** Antes de abrir o mapa: com um evento pendente, o mapa mostra o veículo de antes (bicicleta / moto) até a cena fazer a troca. */
+function holdMapRole() { const k = pendingRoleEvent(); careerMap.holdRole(k === 'bitehop' ? 'bike' : k === 'ipe' ? 'moto' : null); }
+function startMapEvent(kind) { mapEv = { kind, phase: 'in', t: 0 }; careerMap.eventStart(kind); }
+function showRoleNote(E) {
+  const bi = E.kind === 'bitehop';
+  talkBox.note('NOVO TRABALHO', bi ? [{ b: 'Entregador do BiteHop' }, ' — moto liberada; ', { b: 'Bairro 4' }, ' aberto.']
+    : ['Você foi contratado pelo ', { b: 'Correio Ipê' }, '! Sua primeira van ADRESS espera no ', { b: 'Bairro 7' }, '.'], () => {
+    jobs.markSeen(E.kind);
+    if (!bi) { careerMap.eventSwap(); audio.success(); }   // Ipê: depois do aviso, a moto vira a van
+    E.phase = 'after'; E.t = bi ? 0.6 : 0; actionLock = 0.3;
+  });
+}
+/** Um quadro da cena (estado 'map'): câmera descendo, falas da recrutadora (E/Espaço), troca do veículo, aviso, câmera voltando. */
+function updateMapEvent(dt) {
+  const E = mapEv; E.t += dt;
+  careerMap.eventPose(dt, { talk: E.phase === 'talk' && talkBox.open && talkBox.progress < 1 && !talkBox.thinking, wave: E.phase === 'swap' || E.phase === 'note' || E.phase === 'after' });
+  if (E.phase === 'in' && E.t > 1.4) {
+    E.t = 0;
+    if (E.kind === 'bitehop') {
+      E.phase = 'talk';
+      talkBox.show(BITEHOP_LINES, () => { E.phase = 'swap'; E.t = 0; careerMap.eventSwap(); audio.success(); }, { hint: 'E / Espaço — Continuar' });
+    } else { E.phase = 'note'; showRoleNote(E); }
+  } else if (E.phase === 'talk') { talkBox.update(dt); if (input.action()) talkBox.press(); }
+  else if (E.phase === 'swap' && E.t > 1.3) { E.phase = 'note'; E.t = 0; showRoleNote(E); }
+  else if (E.phase === 'note') { if (E.t > 0.3 && input.action()) talkBox.pressNote(); }
+  else if (E.phase === 'after' && E.t > 1.4) { careerMap.eventEnd(); mapEv = null; actionLock = 0.3; }   // a câmera volta sozinha (o jogador já pode andar)
+}
 /** Retirada num ponto (sem casa): posto (Bairro 8), porta de um dos cafés (Veneza), uma parada do bonde (Bairro 12). */
 function pickupOpts(job) {
   const P = job.pickup, rnd = a => a[Math.floor(Math.random() * a.length)];
@@ -1221,7 +1262,8 @@ function setupJob() {
   const id = jobFor(careerLevel), job = id ? jobs.begin(careerLevel, id) : null;
   if (!job) return;
   careerJob = id;
-  game.startJob(job, { avail: game.pool.filter(h => !jamBlocked(h)), jammed: barriers.jammedSlots, lv: careerLevel, vehicle: VENICE ? 'boat' : vehicleFor(careerLevel), ...pickupOpts(job) });
+  game.startJob(job, { avail: game.pool.filter(h => !jamBlocked(h)), jammed: barriers.jammedSlots, acrossJam: acrossJamSlots(barriers.jammedSlots, GRID).filter(s => !barriers.jammedSlots.includes(s)),   // (Bairro 7: "Atravessando o trânsito")
+    lv: careerLevel, vehicle: VENICE ? 'boat' : vehicleFor(careerLevel), ...pickupOpts(job) });
 }
 /** Veículo da partida: na Carreira dos Bairros 1–12, o do cargo do bairro (bicicleta 1–3, moto 4–6, van 7–12; em Veneza a
  *  lancha cobre a van); no Livre, nos outros bairros e nos menus, a van de sempre. A câmera atrás acompanha o tamanho. */
@@ -1253,8 +1295,14 @@ function ringable(h) {
 /** Retirada num ponto (posto/café/parada) ao alcance: foot = a pé (café, parada) ou do veículo (posto). */
 function nearPickupPoint(foot) {
   const pk = pickupPending(); if (!pk || !pk.point || !!pk.foot !== !!foot) return false;
+  if (pk.type === 'gas') return atAttendant();         // Bairro 8: na área das bombas, junto à ilha do frentista (qualquer posto)
   const me = foot ? walker : van, d = Math.hypot(me.x - pk.point.x, me.z - pk.point.z);
   return foot ? d < 2.8 : d < 9 && Math.abs(van.speed) <= DELIVERY_MAX_SPEED;
+}
+/** Van parada sob a cobertura de um posto, ao lado da ilha de bombas em que o frentista trabalha (ali ele vê a van parar e acena). */
+function atAttendant() {
+  if (Math.abs(van.speed) > DELIVERY_MAX_SPEED) return false;
+  return GAS_LIST.some(g => { const o = slotOrigin(g.slots[0]), lx = van.x - o.x, lz = van.z - o.z; return Math.abs(lz - GAS_CANOPY.cz) < 3.6 && Math.abs(lx - GAS_ISLANDS[0]) < 5; });
 }
 /** Retirada num ponto: quem está lá (frentista, garçom, fiscal) entrega; a fala aparece como a de um morador. */
 function startPointPickup(foot) {
@@ -1384,7 +1432,7 @@ const STORY_CP = {
 };
 // Missões da Carreira no mesmo painel (seção separada): reiniciar todas e escolher os bairros com todas as missões completas.
 // Mexe só nas missões e na progressão (desbloqueios) da Carreira; a liberação de teste (todos os bairros) fica à parte.
-const refreshCareerMap = () => { if (careerMap) careerMap.setLocked(l => !career.isUnlocked(l)); };
+const refreshCareerMap = () => { if (careerMap) { if (!mapEv) holdMapRole(); careerMap.setLocked(l => !career.isUnlocked(l)); } };   // (painel do cadeado: o veículo do mapa segue o progresso novo)
 const DEV_MISSIONS = {
   levels: () => MISSIONS.map((m, i) => ({ i, label: `${i + 1}. ${LEVEL_TITLES[i] || 'Bairro ' + (i + 1)}`, has: career.hasMissions(i) })),
   completed: i => career.levelComplete(i),
@@ -1473,7 +1521,7 @@ const resetBumps = () => { bumps = 0; bumpHold.clear(); };
 /** Prédios comerciais da partida (grade): porta e frente do lote (as fachadas dão para o sul). */
 const shopFronts = () => game.pool.filter(h => HOUSES[h].kind === 'shop' && !boom.isDestroyed(h)).map(h => { const s = game.slotOf[h]; return { x: doorPoint(s).x, z: slotOrigin(s).z + L_LOT }; });
 const TIMER_PLAY = ['drive', 'ring', 'dialog', 'fuel', 'walk', 'missile', 'chat', 'inside'];                 // partida na tela: aparece
-const TIMER_OFF = ['title', 'levelSelect', 'levelFly', 'shop', 'mapIn', 'map', 'mapOut', 'fadeIn', 'fadeOut', 'extra', 'battle'];   // menus e fades: não conta
+const TIMER_OFF = ['title', 'levelSelect', 'levelFly', 'shop', 'mapIn', 'map', 'mapOut', 'fadeIn', 'fadeOut', 'extra', 'battle', 'keys'];   // menus e fades: não conta
 const missionsBtn = createMissionsButton(stage, () => {
   if (gameMode === 'career' && (state === 'drive' || state === 'walk') && !missions.isOpen && !menu.isOpen) missions.open(careerLevel);   // (não por cima do diálogo/entrega)
 });
@@ -1502,6 +1550,7 @@ function finishCareerMatch() {
   career.stop(); jobs.abort(); jobRes = null;         // (o serviço já foi pago na última entrega: jobs.commit)
   careerMap = careerMap || createCareerMap(stage, audio);
   careerMap.resize(stage.clientWidth, stage.clientHeight);
+  holdMapRole();                                        // BiteHop/Correio Ipê recém-concedidos: o veículo novo chega na cena do mapa
   careerMap.enter(careerLevel); careerMap.setLocked(l => !career.isUnlocked(l));   // bairro novo desbloqueado aparece colorido
   fade = 1; hud.setFade(1);
   setState('mapIn');
@@ -1517,6 +1566,8 @@ function goBack() {
   } else if (state === 'levelSelect') {
     levelSelect.close();
     setState('title');
+  } else if (state === 'map' && mapEv) {
+    /* cena do cargo no mapa (BiteHop / Correio Ipê): curta, termina sozinha com E */
   } else if (state === 'map' && jobsPanel.isOpen) {
     jobsPanel.close();                                  // painel de serviços aberto: fecha só ele
   } else if (state === 'map') {
@@ -1532,7 +1583,7 @@ function goBack() {
     startNewRound();
     game.delivered = 0;
     jobs.abort();                                       // Carreira: saiu antes da última entrega → nada é pago nem salvo
-    if (gameMode === 'career') { careerMap = careerMap || createCareerMap(stage, audio); careerMap.enter(); careerMap.setLocked(l => !career.isUnlocked(l)); fade = 1; setState('mapIn'); }
+    if (gameMode === 'career') { careerMap = careerMap || createCareerMap(stage, audio); holdMapRole(); careerMap.enter(); careerMap.setLocked(l => !career.isUnlocked(l)); fade = 1; setState('mapIn'); }
     else showPlayPanel();
   }
 }
@@ -1560,6 +1611,7 @@ function startFree(mode = 'free') {
   if (careerMap) careerMap.leave();                    // (balão e carteira do mapa nunca ficam por cima da partida)
   if (mode === 'career') setupJob();                   // Carreira (Bairros 1–12): o serviço escolhido no painel
   else { jobs.abort(); if (game.job) game.newDelivery(game.pool.filter(h => !jamBlocked(h))); }   // Livre: nunca com serviço (nem o que sobrou da Carreira)
+  setupKeyScene();                                     // Carreira, Bairro 7: a 1ª partida depois da contratação começa com a entrega da chave
   resetParcel(); talkBox.hide();
   if (titleDriver) titleDriver.stop();
   title.hide();
@@ -1702,6 +1754,7 @@ function findNearHouse() {
 }
 
 function requestHint() {
+  if (keyWheel) return;                              // (Bairro 7: antes de assumir o volante)
   if ((state !== 'drive' && state !== 'walk') || hintUsed || hintKey === game.targetKey) return;   // (a pé também: em Veneza, no Morro e nos bairros sem grade há entregas a pé)
   const h = game.target;                              // casa indicada (Carreira: a retirada antes de retirar; no lote, o pedido selecionado)
   if (h == null || game.slotOf[h] == null) return;    // (retirada num ponto sem casa — posto, café, parada: a seta não tem onde cair)
@@ -2866,7 +2919,8 @@ function updateGrill(dt) {
 }
 
 function startNewRound(newMatch = true) {
-  if (newMatch) { matchTimer.reset(); resetBumps(); game.delivered = 0; }   // nova partida: cronômetro em 00:00 (começa no 1º quadro jogável) e batidas em 0
+  if (newMatch) { matchTimer.reset(); resetBumps(); game.delivered = 0; }
+  clearKeyScene();                               // (cena da chave do Bairro 7 interrompida: volta na próxima partida)   // nova partida: cronômetro em 00:00 (começa no 1º quadro jogável) e batidas em 0
   if (grillStory.active) grillStory.reset();
   if (insideOn) leaveGrill();
   grill = null;
@@ -2956,6 +3010,202 @@ function enterVanNow() {
   const fx = Math.cos(van.heading), fz = Math.sin(van.heading);
   van.jolt((walker.x - van.x) * fz - (walker.z - van.z) * fx >= 0 ? 1 : -1, 0.8);   // a carroceria cede quando ele sobe
   walker.show(false); walker.setFloor(0); roofWalk = null; actionLock = 0.5; setState('drive');
+  keyTaken();                                          // Bairro 7 (Carreira): assumiu o volante da van nova
+}
+
+// ---------- Carreira, Bairro 7: a chave da 1ª van ADRESS (Correio Ipê) ----------
+// Na 1ª partida da Carreira no Bairro 7 depois da contratação (jobs.events.ipe.granted, sem keySeen) o jogador começa a pé ao
+// lado da van parada na entrada (VAN_START, com a personalização do Shop). O Seu Jair, supervisor do Correio Ipê, fala
+// (E/Espaço; estado 'keys', câmera própria), estende a mão e a chave passa, num arco, da mão dele para a do jogador. Depois,
+// a pé, "E — Assumir o volante": o jogador vai até a porta e entra (vanDoorStep → enterVanNow); só então keySeen é gravado,
+// o cronômetro começa e a partida segue com a encomenda. Saiu antes (Voltar): a cena volta na próxima partida.
+const IPE_YELLOW = '#F2C21B', IPE_BLUE = '#1F4E8C';
+const KEY_LINES = [
+  ['Bom dia! Você deve ser o carteiro novo. Eu sou o Seu Jair, supervisor do ', { b: 'Correio Ipê' }, '.'],
+  ['Bem-vindo à equipe! Por aqui, as encomendas já não cabem na bag de uma moto.'],
+  ['Por isso, esta é a sua primeira ', { b: 'van ADRESS' }, '. Já deixamos tudo do seu jeito.'],
+  ['Aqui está a chave. Boas entregas!'],
+];
+let keyScene = null;      // { phase: 'talk' | 'give' | 'done', t, give (s desde o início da entrega), cam: { pos, look }, flown }
+let keyWheel = false;     // falas encerradas: a pé ao lado da van, falta "Assumir o volante" (cronômetro e DICA esperam)
+let keySup = null, keyObj = null, keyArm = null, keyLeave = null;   // supervisor, chave, braço direito do jogador, saída do supervisor
+const keySupSolid = { x0: 0, x1: 0, z0: 0, z1: 0 };
+const keyCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, _kA = new THREE.Vector3(), _kB = new THREE.Vector3();
+/** Cena pendente nesta partida? (Carreira, Bairro 7, contratado pelo Correio Ipê e ainda sem a chave) */
+const keyDue = () => gameMode === 'career' && careerLevel === 6 && !!game.job && (e => e.granted && !e.keySeen)(jobs.events.ipe);
+function buildKeySup() {                                // uniforme amarelo-ipê com azul, crachá e boné do Correio
+  const P = buildFigure({ top: IPE_YELLOW, collar: IPE_BLUE, buttons: IPE_BLUE, tag: IPE_BLUE, pants: IPE_BLUE, belt: '#2a2622', shoes: '#2a2622',
+    hat: 'cap', hatColor: IPE_BLUE, capLogo: IPE_YELLOW, hair: '#8a8580', hairStyle: 'short', mustache: '#6e655c', brows: '#6e655c', skin: '#e2b48c', k: 5 });
+  P.root.name = 'ipe-supervisor';
+  return P;
+}
+function buildKey() {                                   // chave da van com chaveiro do Correio Ipê (um pouco maior que a real, para ser vista)
+  const g = new THREE.Group(); g.name = 'ipe-key';
+  const metal = new THREE.MeshStandardMaterial({ color: '#cfd3d8', metalness: 0.75, roughness: 0.3 });
+  const M = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
+  M(new THREE.TorusGeometry(0.045, 0.008, 8, 20), metal, 0, 0.05, 0);                          // argola
+  M(new THREE.CylinderGeometry(0.04, 0.04, 0.016, 18), new THREE.MeshStandardMaterial({ color: '#2b2b30', roughness: 0.6 }), 0, -0.01, 0, Math.PI / 2);   // cabeça da chave
+  M(new THREE.BoxGeometry(0.022, 0.11, 0.008), metal, 0, -0.08, 0);                             // haste
+  for (const y of [-0.1, -0.12]) M(new THREE.BoxGeometry(0.014, 0.012, 0.008), metal, 0.017, y, 0);   // dentes
+  M(new THREE.BoxGeometry(0.07, 0.1, 0.012), new THREE.MeshStandardMaterial({ color: IPE_YELLOW, roughness: 0.6 }), 0.06, 0.02, 0.01, 0, 0, 0.35);   // chaveiro
+  M(new THREE.BoxGeometry(0.072, 0.025, 0.014), new THREE.MeshStandardMaterial({ color: IPE_BLUE, roughness: 0.6 }), 0.062, 0.035, 0.01, 0, 0, 0.35);
+  g.userData.grip = new THREE.Vector3(0, 0.0, 0); g.userData.tilt = 0.25;
+  g.scale.setScalar(1.5);
+  return g;
+}
+/** Braço direito do personagem a pé (ombro, cotovelo, punho do buildBody: ombro em y 0,52 e z +0,325). */
+function findPlayerArm() {
+  if (keyArm) return keyArm;
+  let sh = null;
+  walker.object.traverse(o => { if (!sh && o.isGroup && Math.abs(o.position.y - 0.52) < 1e-6 && Math.abs(o.position.z - 0.325) < 1e-6) sh = o; });
+  const elbow = sh && sh.children.find(c => c.isGroup && Math.abs(c.position.y + 0.28) < 1e-6);
+  const wrist = elbow && elbow.children.find(c => c.isGroup && Math.abs(c.position.y + 0.2) < 1e-6);
+  return (keyArm = wrist ? { sh, elbow, wrist } : null);
+}
+/** Lugares da cena (a van parada na entrada, virada para o sul; o lado do motorista fica a leste). */
+function keySpots() {
+  const fx = Math.cos(van.heading), fz = Math.sin(van.heading), rx = fz, rz = -fx;          // frente e lado do motorista
+  const P = { x: van.x + fx * 0.2 + rx * 2.35, z: van.z + fz * 0.2 + rz * 2.35 };           // jogador ao lado da porta
+  const S = { x: P.x + rx * 1.45 + fx * 0.3, z: P.z + rz * 1.45 + fz * 0.3 };              // supervisor de frente para ele (os dois de perfil para a câmera)
+  return { fx, fz, rx, rz, P, S };
+}
+function clearKeyScene() {
+  if (keySup && keySup.root.parent) keySup.root.parent.remove(keySup.root);
+  if (keyObj && keyObj.parent) keyObj.parent.remove(keyObj);
+  const i = SOLIDS.indexOf(keySupSolid); if (i >= 0) SOLIDS.splice(i, 1);
+  keyScene = null; keyWheel = false; keyLeave = null;
+}
+/** Partida nova da Carreira (startFree): monta a cena se ela ainda é devida. */
+function setupKeyScene() {
+  clearKeyScene();
+  if (!keyDue()) return;
+  van.stop(); van.teleport(VAN_START.x, VAN_START.z, VAN_START.heading);
+  const K = keySpots();
+  keySup = keySup || buildKeySup(); keyObj = keyObj || buildKey();
+  keySup.root.position.set(K.S.x, TERRAIN.h(K.S.x, K.S.z), K.S.z);
+  keySup.root.rotation.y = Math.atan2(K.P.x - K.S.x, K.P.z - K.S.z);                         // de frente para o jogador
+  keySup.drop(); keySup.give(keyObj, 'R'); keyObj.scale.setScalar(1.5);
+  world.scene.add(keySup.root);
+  Object.assign(keySupSolid, { x0: K.S.x - 0.4, x1: K.S.x + 0.4, z0: K.S.z - 0.4, z1: K.S.z + 0.4 });
+  SOLIDS.push(keySupSolid);                                                                   // (ninguém atravessa o supervisor)
+  walker.pose(K.P.x, K.P.z, Math.atan2(K.S.z - K.P.z, K.S.x - K.P.x)); walker.setFloor(TERRAIN.h(K.P.x, K.P.z)); walker.show(true);
+  // câmera: de frente para a van, um pouco de lado — a van (com a personalização do Shop) e os dois conversando
+  const mx = (K.P.x + K.S.x) / 2, mz = (K.P.z + K.S.z) / 2;
+  keyScene = { phase: 'wait', t: 0, give: -1, flown: false, mid: new THREE.Vector3(mx, 1.05, mz), A: { pos: new THREE.Vector3(mx - K.rx * 1.9 + K.fx * 6.9, 2.05, mz - K.rz * 1.9 + K.fz * 6.9), look: new THREE.Vector3(mx - K.rx * 1.25, 1.05, mz - K.rz * 1.25) },
+    B: { pos: new THREE.Vector3(mx - K.rx * 0.15 + K.fx * 3.2, 1.45, mz - K.rz * 0.15 + K.fz * 3.2), look: new THREE.Vector3(mx, 1.02, mz) } };
+  keyCam.pos.copy(keyScene.A.pos); keyCam.look.copy(keyScene.A.look);
+  keyScene.snap = true;
+}
+/** Fim do fade-in: as falas começam (estado 'keys'). */
+function startKeyScene() {
+  keyScene.phase = 'talk'; keyScene.t = 0;
+  setState('keys');
+  talkBox.show(KEY_LINES, () => { keyScene.phase = 'done'; }, { hint: 'E / Espaço — Continuar', onAdvance: i => { if (i === KEY_LINES.length - 1) keyScene.give = 0; } });
+}
+const ease3 = u => (u = Math.max(0, Math.min(1, u))) * u * (3 - 2 * u);
+/** Um quadro do supervisor e da chave (cena, "Assumir o volante" e a saída dele depois). */
+function updateKeyActors(dt) {
+  if (!keySup || !keySup.root.parent) return;
+  const S = keyScene, P = keySup, R = P.root;
+  if (S) S.t += dt;
+  const tt = (S ? S.t : 0) + (keyLeave ? keyLeave.t : 0);
+  if (keyLeave) {                                         // depois de entregar a chave: acena e volta para a entrada a pé
+    const L = keyLeave; L.t += dt;
+    if (L.t < 2.6) {
+      const want = Math.atan2(van.x - R.position.x, van.z - R.position.z);
+      R.rotation.y += Math.atan2(Math.sin(want - R.rotation.y), Math.cos(want - R.rotation.y)) * Math.min(1, dt * 3);
+      animatePerson(P, { mode: 'idle', t: L.t, act: L.t > 0.4 ? 'wave' : null });
+    } else {
+      if (!L.walk) { L.walk = true; const i = SOLIDS.indexOf(keySupSolid); if (i >= 0) SOLIDS.splice(i, 1); }
+      const gx = VAN_START.x + 2.2, gz = -14, dx = gx - R.position.x, dz = gz - R.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.5 || L.t > 16) { R.parent.remove(R); keyLeave = null; return; }
+      R.rotation.y = Math.atan2(dx, dz);
+      const v = Math.min(d, 2.1 * dt); R.position.x += dx / d * v; R.position.z += dz / d * v;
+      L.ph = (L.ph || 0) + v * Math.PI / 0.42;
+      animatePerson(P, { mode: 'walk', ph: L.ph, amp: 1, t: L.t });
+    }
+    return;
+  }
+  const talking = state === 'keys' && talkBox.open && talkBox.progress < 1 && !talkBox.thinking;
+  const lookP = Math.atan2(walker.x - R.position.x, walker.z - R.position.z) - R.rotation.y;
+  animatePerson(P, { mode: 'idle', t: tt, act: talking && (!S || S.give < 0) ? 'talk' : null, talk: talking ? 1 : 0, lookYaw: Math.atan2(Math.sin(lookP), Math.cos(lookP)) });
+  // a entrega: ele estende a mão com a chave (0–0,7 s), a chave voa para a mão do jogador (0,95–1,65 s), ele recolhe o braço
+  if (S && S.give >= 0) {
+    S.give += dt;
+    const g = S.give, ext = ease3(g / 0.7) * (1 - ease3((g - 1.75) / 0.6));
+    if (ext > 0) {
+      const restX = 0.42, restY = 0.6, restZ = 0.08;
+      reach(P, 1, restX + (0.16 - restX) * ext, restY + (1.0 - restY) * ext, restZ + (0.47 - restZ) * ext, 0.6, -0.6, -0.2);
+      if (P.has(keyObj)) { P.b.waist.updateMatrixWorld(true); }
+    }
+    if (g > 0.95 && !S.flown) {                           // solta: a chave sai da mão dele
+      S.flown = true;
+      keyObj.getWorldPosition(_kA); P.drop(keyObj);
+      world.scene.add(keyObj); keyObj.position.copy(_kA); keyObj.scale.setScalar(1.5);
+      S.from = _kA.clone();
+    }
+    if (S.flown && !S.caught) {                           // arco curto até a mão do jogador, girando
+      const arm = findPlayerArm(), u = Math.min(1, (g - 0.95) / 0.7), e = ease3(u);
+      if (arm) arm.wrist.getWorldPosition(_kB); else _kB.set(walker.x, walker.floor + 1.0, walker.z);
+      _kB.y -= 0.12;
+      keyObj.position.lerpVectors(S.from, _kB, e); keyObj.position.y += Math.sin(Math.PI * e) * 0.55;
+      keyObj.rotation.set(e * 5.5, e * 2.2, 0.3);
+      if (u >= 1) {
+        S.caught = true; audio.success();
+        if (arm) { arm.wrist.attach(keyObj); keyObj.position.set(0.04, -0.13, 0); keyObj.rotation.set(0, 0, Math.PI); }
+      }
+    }
+  }
+}
+/** Braço do jogador na entrega da chave: estica para a frente para receber e volta para baixo com ela na mão. */
+function keyPlayerArm() {
+  const S = keyScene, arm = findPlayerArm(); if (!S || !arm || S.give < 0) return;
+  const g = S.give, k = ease3((g - 0.45) / 0.5) * (1 - ease3((g - 2.0) / 0.7));
+  if (k <= 0) return;
+  arm.sh.rotation.x += (0.1 - arm.sh.rotation.x) * k; arm.sh.rotation.z += (1.2 - arm.sh.rotation.z) * k;
+  arm.elbow.rotation.z += (0.35 - arm.elbow.rotation.z) * k; arm.wrist.rotation.z += (-0.25 - arm.wrist.rotation.z) * k;
+}
+/** Estado 'keys': falas, entrega da chave e a câmera da cena; termina a pé, ao lado da van, com "Assumir o volante". */
+function updateKeyScene(dt) {
+  const S = keyScene;
+  van.stop();
+  walker.update(dt, { x: 0, z: 0 }, 'car', [], van);
+  keyPlayerArm();
+  talkBox.update(dt);
+  if (input.action() && S.phase === 'talk') talkBox.press();
+  keyCamUpdate(dt);
+  if (S.phase === 'done' && (S.give < 0 || S.give > 2.7)) {   // falas acabaram e a chave já está com ele: a pé, de frente para a van
+    if (S.give < 0) { S.give = 2.7; S.flown = S.caught = true; if (keySup.has(keyObj)) keySup.drop(keyObj); const arm = findPlayerArm(); if (arm) { arm.wrist.add(keyObj); keyObj.position.set(0.04, -0.13, 0); keyObj.rotation.set(0, 0, Math.PI); } }
+    keyScene = null; keyWheel = true;
+    const door = { x: van.x + Math.cos(van.heading) * 0.75 + Math.sin(van.heading) * 1.45, z: van.z + Math.sin(van.heading) * 0.75 - Math.cos(van.heading) * 1.45 };
+    walker.pose(walker.x, walker.z, Math.atan2(door.z - walker.z, door.x - walker.x));
+    if (rig.mode !== 'chase') rig.toggle();
+    rig.resetView(); rig.snap({ x: walker.x, z: walker.z, heading: walker.heading, speed: 0 });
+    actionLock = 0.4; setState('walk');
+  }
+}
+/** Câmera da cena (também no fade-in): plano aberto (a van e os dois) ou, na entrega, perto das mãos. Na tela em pé recua até
+ *  caber a largura da cena e mira um pouco mais alto (a caixa de fala fica embaixo). */
+function keyCamUpdate(dt) {
+  const S = keyScene; if (!S) return;
+  const close = S.give >= 0 && S.give < 2.6;
+  const C = close ? S.B : S.A, a = 1 - Math.exp(-(close ? 2.2 : 1.6) * dt);
+  const cam = rig.camera, tz = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect, half = close ? 1.25 : 2.5;
+  const short = stage.clientHeight < 520;                // (celular deitado: a caixa de fala ocupa metade da altura; os dois ficam acima dela)
+  const d0 = C.pos.distanceTo(C.look), k = Math.max(1, half / (tz * d0)) * (short ? 1.15 : 1), up = cam.aspect < 1 ? 0.35 : short ? -0.75 : 0;
+  _kA.copy(C.look); if (!close && cam.aspect < 1) _kA.lerp(S.mid, 0.55); _kA.y += up;
+  _kB.copy(C.pos).sub(C.look).multiplyScalar(k).add(_kA);
+  if (S.snap) { S.snap = false; keyCam.pos.copy(_kB); keyCam.look.copy(_kA); }
+  else { keyCam.pos.lerp(_kB, a); keyCam.look.lerp(_kA, a); }
+}
+/** Entrou na van com a chave: grava keySeen (uma vez), liga o motor e o supervisor acena e vai embora. */
+function keyTaken() {
+  if (!keyWheel) return;
+  keyWheel = false;
+  jobs.markSeen('ipe', 'keySeen');
+  if (keyObj && keyObj.parent) keyObj.parent.remove(keyObj);
+  audio.ignition();
+  keyLeave = { t: 0 };
 }
 
 const POINT_REL = new Set(['front', 'beside', 'near', 'cross', 'bridge']);
@@ -2986,7 +3236,7 @@ function update(dt, t) {
   updateMenuMusic();
   updateRain(dt);                                    // depois do 4º sino: chuva em todos os bairros e nos menus
   grillCrowd.update(dt, document.hidden);
-  if (matchTimer.armed && TIMER_PLAY.includes(state)) matchTimer.begin();
+  if (matchTimer.armed && TIMER_PLAY.includes(state) && !keyWheel) matchTimer.begin();   // (Bairro 7: começa quando ele assume o volante)
   if (!TIMER_OFF.includes(state) && !menu.isOpen && !missions.isOpen) matchTimer.tick(dt);   // (pausado com o MENU ou as missões abertas)
   if (state !== 'title' && state !== 'levelSelect' && state !== 'levelFly' && state !== 'shop' && !(state === 'fadeOut' && endToMap) && input.toggleCamera()) rig.toggle();
 
@@ -3258,6 +3508,9 @@ function update(dt, t) {
       talkGestures(dt);                             // olhares do K durante as falas
       break;
     }
+    case 'keys':                                    // Carreira, Bairro 7: o supervisor do Correio Ipê entrega a chave da van
+      if (keyScene) updateKeyScene(dt); else setState('walk');
+      break;
     case 'chat': {                                  // Medieval: conversa com um morador (não é entrega nem dica)
       if (chatNpc && chatNpc.x != null) walker.face(chatNpc.x, chatNpc.z, dt, true);   // vira para quem fala (com passinhos) e escuta, assentindo de leve
       else walker.idle(dt);
@@ -3277,6 +3530,8 @@ function update(dt, t) {
       if (fade <= 0) setState('map');
       break;
     case 'map':
+      if (!mapEv && !jobsPanel.isOpen && !lock.isOpen && !missions.isOpen && stateT > 0.15 && pendingRoleEvent()) startMapEvent(pendingRoleEvent());   // BiteHop / Correio Ipê
+      if (mapEv) { updateMapEvent(dt); careerMap.update(dt, 0, false); break; }   // cena do cargo: o veículo espera
       if (jobsPanel.isOpen) careerMap.update(dt, 0, false);   // painel de serviços aberto: a van espera (o painel cuida das teclas)
       else if (lock.isOpen) careerMap.update(dt, 0, false);   // digitando a senha: a van espera
       else if (missions.isOpen) {                        // lista aberta: a van espera; M fecha
@@ -3296,7 +3551,8 @@ function update(dt, t) {
       break;
     case 'fadeIn':
       fade = Math.max(0, 1 - stateT / FADE_TIME);
-      if (fade <= 0) { if (wsFoot) { wsFoot = false; actionLock = 0.4; setState('walk'); } else setState('drive'); }
+      if (keyScene) { keyCamUpdate(dt); walker.update(dt, { x: 0, z: 0 }, 'car', [], van); }   // Bairro 7: a cena da chave já aparece no fade-in
+      if (fade <= 0) { if (wsFoot) { wsFoot = false; actionLock = 0.4; setState('walk'); } else if (keyScene && keyScene.phase === 'wait') startKeyScene(); else setState('drive'); }
       break;
   }
 
@@ -3395,7 +3651,7 @@ function update(dt, t) {
   { const foot = state === 'walk';              // quem está perto: a van ou, a pé, o personagem
     jamSound.update(dt, IN_GAME.includes(state) && [6, 7, 10].includes(gameMode === 'career' ? careerLevel : freeLevel) && !missions.isOpen && !menu.isOpen,   // Bairros 7, 8 e 11 (Travessia)
       barriers.jamRects, foot ? walker.x : van.x, foot ? walker.z : van.z);
-    cityAmb.update(dt, (IN_GAME.includes(state) || foot || state === 'fadeIn') && (neighborhood === 'city7' || neighborhood === 'city8'), jamSound.debug.level / 0.7); }   // Bairros 7 e 8: cidade ao fundo (abaixa com a música dos engarrafamentos)
+    cityAmb.update(dt, (IN_GAME.includes(state) || foot || state === 'fadeIn' || state === 'keys') && (neighborhood === 'city7' || neighborhood === 'city8'), jamSound.debug.level / 0.7); }   // Bairros 7 e 8: cidade ao fundo (abaixa com a música dos engarrafamentos)
   // entregando (campainha/diálogo) ou com o balão "E — Entregar" à vista: a câmera se volta para a casa
   const focusH = (state === 'ring' || state === 'dialog') ? pending : state === 'drive' ? nearHouse : -1;
   const onFoot = state === 'walk' || state === 'chat' || state === 'grill' || (footDelivery && (state === 'ring' || state === 'dialog'));   // (Grillby's: na transição a câmera fica no personagem)              // a câmera segue o personagem a pé
@@ -3403,6 +3659,7 @@ function update(dt, t) {
   if (!insideOn && state === 'gstory') { rig.update(dt, { x: walker.x, z: walker.z, y: walker.floor, heading: walker.heading, speed: 0, focus: null }); grillStory.camOut(rig.camera); }
   else if (!insideOn) rig.update(dt, onFoot ? { x: walker.x, z: walker.z, y: walker.floor, heading: walker.heading, speed: walker.speed, focus: null } : { x: van.x, z: van.z, y: heli.altitude, heading: van.heading, speed: van.speed, focus: null });   // sem câmera automática: quem controla é o jogador
   if (state === 'talk') { rig.camera.position.copy(talkCam.pos); rig.camera.lookAt(talkCam.look); }   // enquadramento fixo da conversa
+  if (state === 'keys' || (state === 'fadeIn' && keyScene)) { rig.camera.position.copy(keyCam.pos); rig.camera.lookAt(keyCam.look); }      // entrega da chave (Bairro 7)
   if (state === 'wstory') wsStory.applyCam(rig.camera);
   if (state === 'mstory') massStory.applyCam(rig.camera);
   if (state === 'chseq' && chseq) churchSeqCam(rig.camera);
@@ -3431,6 +3688,7 @@ function update(dt, t) {
   if (state === 'map') audio.engine(careerMap.moving, 0.55, careerMap.vehicle);   // (bicicleta: sem motor)
   else audio.engine(state === 'drive' && !heli.landed, Math.min(1.15, Math.abs(van.speed) / van.maxSpeed), van.vehicle);
   updatePickupAnim(wdt); updateCargo(dt);            // Carreira: a sacola da retirada; cartas/leite/pedidos à vista no veículo
+  updateKeyActors(wdt);                              // Bairro 7: o supervisor do Correio Ipê e a chave
   input.endFrame();
 }
 
@@ -3443,7 +3701,7 @@ function touchFrame() {
   // A(controle, tecla, nome acessível, símbolo, segurada?, palavra no botão) — o controle define o lugar na tela (touch.js)
   const acts = [], A = (id, key, label, icon, hold, word) => acts.push({ id, key, label, icon, hold, word });
   let joystick = false, look = false;
-  const blocked = menu.isOpen || missions.isOpen || jobsPanel.isOpen || talkBox.open || lock.isOpen || fade > 0.5;
+  const blocked = menu.isOpen || missions.isOpen || jobsPanel.isOpen || talkBox.open || lock.isOpen || fade > 0.5 || (state === 'map' && !!mapEv);
   const cam = () => rig.mode === 'chase' ? A('cam', 'KeyC', 'Ver o bairro inteiro', 'overview') : A('cam', 'KeyC', state === 'walk' ? 'Câmera atrás do personagem' : `Câmera atrás da ${vehWord()}`, 'chase');
   const order = () => { if (game.lot && game.orderCard && game.pending > 1) A('pedido', 'KeyQ', 'Trocar pedido', 'swap', false, 'Trocar'); };   // Carreira (lotes): troca o pedido selecionado
   const missile = () => { if (gameMode === 'free' && !MOONV) A('missil', 'KeyF', 'Míssil', 'missile'); };
@@ -3471,22 +3729,22 @@ function touchFrame() {
 function updateHUD() {
   touchFrame();
   matchTimer.setBumps(bumpShown() ? bumps : null);   // visível só no Bairro 3 (no 2 conta por dentro: "Sem esbarrar")
-  matchTimer.show((TIMER_PLAY.includes(state) && !approachLock()) || (state === 'fadeOut' && endToMap));   // cenas e aproximação da igreja: escondido
+  matchTimer.show((TIMER_PLAY.includes(state) && !approachLock() && !keyWheel) || (state === 'fadeOut' && endToMap));   // cenas e aproximação da igreja: escondido
   music.setNowPlaying(nowPlaying());              // nome da faixa ao lado do botão de música
   music.setLift(talkBox.open);
-  back.set(state === 'levelSelect' || state === 'shop' || (state === 'extra' && extra.active && extra.phase !== 'out') || (state === 'battle' && battle.active) || (state === 'map' && !missions.isOpen) || (IN_GAME.includes(state) && !missions.isOpen));
+  back.set(state === 'levelSelect' || state === 'shop' || (state === 'extra' && extra.active && extra.phase !== 'out') || (state === 'battle' && battle.active) || (state === 'map' && !missions.isOpen && !mapEv) || (IN_GAME.includes(state) && !missions.isOpen));
   missionsBtn.set(gameMode === 'career' && IN_GAME.includes(state) && !missions.isOpen,
     `MISSÕES ${career.completedCount(careerLevel)}/5`);
   if (game.lot && gameMode === 'career') hud.setCounter(game.doneCount, game.total);   // Carreira (lotes): "1/3 entregues"
   else hud.setCounter(game.delivered);
   if (inMap()) {
     const nearJob = careerMap && careerMap.near >= 0 && careerMap.near <= JOB_LAST;   // Bairros 1–12: E abre os serviços
-    hud.setSub(`A: voltar  ·  D: avançar  ·  E: ${nearJob ? 'serviços' : 'jogar'}  ·  M: missões`, 'muted');
-    hud.setMain('Carreira — escolha um bairro na estrada', 'clue');
+    hud.setSub(mapEv ? '' : `A: voltar  ·  D: avançar  ·  E: ${nearJob ? 'serviços' : 'jogar'}  ·  M: missões`, 'muted');
+    hud.setMain(mapEv ? (mapEv.kind === 'bitehop' ? 'Uma proposta do BiteHop!' : 'Uma carta do Correio Ipê!') : 'Carreira — escolha um bairro na estrada', 'clue');
     hud.setOrder(null);
     hud.setPrompt(false);
     hintBtn.set('hidden');
-    lock.set(state === 'map' && !missions.isOpen && !jobsPanel.isOpen);
+    lock.set(state === 'map' && !missions.isOpen && !jobsPanel.isOpen && !mapEv);
     hud.setFade(fade);
     return;
   }
@@ -3513,7 +3771,7 @@ function updateHUD() {
     hud.setFade(fade);
     return;
   }
-  hintBtn.set(hintUsed || hintKey === game.targetKey ? 'used' : game.target == null ? 'busy' : state === 'drive' || (state === 'walk' && !walker.scripted) ? 'ready' : 'busy');   // (retirada num ponto sem casa: a seta não tem onde cair)
+  hintBtn.set(state === 'keys' || keyWheel || keyScene ? 'hidden' : hintUsed || hintKey === game.targetKey ? 'used' : game.target == null ? 'busy' : state === 'drive' || (state === 'walk' && !walker.scripted) ? 'ready' : 'busy');   // (retirada num ponto sem casa: a seta não tem onde cair)
   const walkNear = state === 'walk' && walker.nearVan(van) && !nearLounger() && !nearChurchK() && !nearVenK() && !missions.isOpen;
   // a pé no Bairro 1: pegar a caixa / entregar ao K / conversar (balão em cima do personagem)
   const wsWalk = state === 'walk' && !missions.isOpen ? massStory.walkPrompt() || wsStory.walkPrompt() : '';
@@ -3532,9 +3790,9 @@ function updateHUD() {
     const extraKeys = extraKeys0 + (gameMode === 'free' ? (MOONV ? '  ·  H: helicóptero' : '  ·  H: helicóptero  ·  F: míssil') : '  ·  M: missões');
     const fKey = gameMode === 'free' && !MOONV ? '  ·  F: míssil' : '';                          // (Lua: sem míssil)
     // cenas, conversas e momentos sem controle de direção: nada de teclas de dirigir na barra (cada cena mostra a própria dica)
-    const noKeys = ['talk', 'cine', 'trolley', 'trolleyBlack', 'laser', 'wstory', 'mstory', 'chseq', 'chat', 'boss', 'missile', 'fadeOut'].includes(state) || (state === 'fuel' && pickupNote);
+    const noKeys = ['talk', 'cine', 'trolley', 'trolleyBlack', 'laser', 'wstory', 'mstory', 'chseq', 'chat', 'boss', 'missile', 'fadeOut', 'keys'].includes(state) || (state === 'fuel' && pickupNote) || (state === 'fadeIn' && !!keyScene);
     hud.setSub(noKeys ? '' : state === 'walk'
-      ? (rig.mode === 'chase' ? `A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto da ${vehicle}): ${mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta` : `A PÉ  ·  WASD: andar  ·  E (perto da ${vehicle}): ${mount.toLowerCase()}  ·  C: câmera${qKey}`)
+      ? (rig.mode === 'chase' ? `A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto da ${vehicle}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta` : `A PÉ  ·  WASD: andar  ·  E (perto da ${vehicle}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: câmera${qKey}`)
       : heli.landed
       ? 'POUSADO NO PRÉDIO  ·  H: decolar' + (roofUnderVan() ? '  ·  L: descer na laje' : '') + fKey
       : heli.on
@@ -3548,7 +3806,8 @@ function updateHUD() {
     else if (state === 'boss') hud.setMain(monster.phase === 'driveOut' ? 'Todas as casas foram destruídas… algo despertou!' : 'O DEVORADOR DE BAIRROS acordou!', 'dialog');
     else if (state === 'missile') hud.setMain('Míssil disparado!', 'ring');
     else if (state === 'fuel') hud.setMain(pickupNote ? '🛍️ Pedidos na bag! Confira a comanda antes de sair.' : '⛽ Abastecendo… glub, glub, glub…', 'ring');
-    else if (state === 'talk' || state === 'cine' || state === 'wstory' || state === 'chseq' || state === 'mstory' || state === 'trolley' || state === 'trolleyBlack' || state === 'laser') hud.setMain('', 'clue');
+    else if (state === 'talk' || state === 'cine' || state === 'wstory' || state === 'chseq' || state === 'mstory' || state === 'trolley' || state === 'trolleyBlack' || state === 'laser' || state === 'keys' || (state === 'fadeIn' && keyScene)) hud.setMain('', 'clue');
+    else if (state === 'walk' && keyWheel) hud.setMain(walkNear && !walkAct ? (touchOn ? '🔑 A chave é sua! Toque em “Assumir o volante”.' : '🔑 A chave é sua! Aperte E para assumir o volante.') : '🔑 Sua van ADRESS espera por você. Volte até ela e assuma o volante.', 'clue');
     else if (state === 'walk' && carrying) hud.setMain(walker.nearVan(van) ? `${mount} na ${vehicle} devolve a caixa ao lugar dela.` : 'Carregando uma caixa… de quem será?', 'clue');
     // a pé: "perto da van" só quando E de fato entra nela (perto de uma porta, porteira ou alguém para conversar, o E faz aquilo);
     // Veneza e os bairros sem grade aceitam entrega a pé, então a pista continua na barra
@@ -3572,7 +3831,7 @@ function updateHUD() {
   }
   const wsDrive = state === 'drive' ? wsStory.drivePrompt() : '';
   const pk = pickupPending(), pickLabel = pk && game.lot ? 'Retirar pedidos' : 'Buscar encomenda';   // Carreira: a retirada antes das entregas
-  const promptLabel = wsDrive ? wsDrive : walkNear ? `${mountWord()} na ${vehWord()}` : state === 'drive' && nearGate >= 0 ? 'Abrir porteira' : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : 'Entregar') : 'Abastecer';
+  const promptLabel = wsDrive ? wsDrive : walkNear ? (keyWheel ? 'Assumir o volante' : `${mountWord()} na ${vehWord()}`) : state === 'drive' && nearGate >= 0 ? 'Abrir porteira' : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : 'Entregar') : 'Abastecer';
   if ((state === 'drive' && (nearHouse >= 0 || nearPump || nearGate >= 0 || nearPick || wsDrive)) || walkNear) {
     // Balão AO LADO da van, sobre a rua: acima dela ele cobriria o quintal da frente da casa (onde estão as pistas).
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -3702,6 +3961,11 @@ window.ADRESS = {
   /** (testes) o personagem a pé em (x, z), com o veículo parado onde está. */
   footAt(x, z, h = 0) { van.stop(); walker.pose(x, z, h); walker.setFloor(VENICE ? VENICE.walkH(x, z) : TERRAIN.h(x, z)); walker.show(true); actionLock = 0; setState('walk'); },
   get careerMap() { return careerMap; },
+  /** Cena do cargo no mapa (BiteHop / Correio Ipê): { kind, phase, t } ou null. */
+  get mapEvent() { return mapEv && { kind: mapEv.kind, phase: mapEv.phase, t: mapEv.t }; },
+  /** Bairro 7 (Carreira): cena da chave ({ phase, give, caught } ou null) e "Assumir o volante" pendente. */
+  get keyScene() { return keyScene && { phase: keyScene.phase, give: keyScene.give, caught: !!keyScene.caught }; }, get keyWheel() { return keyWheel; },
+  get keySup() { return keySup; },
   get careerLevel() { return careerLevel; },
   setCareerLevel(l) { careerLevel = l; },
   setFreeLevel(l) { freeLevel = l; },
@@ -3714,7 +3978,7 @@ window.ADRESS = {
   /** Pula o fade inicial e deixa o jogo no modo de direção. */
   skipFade() {
     if (title.visible) { title.hide(); if (rig.mode !== 'chase') rig.toggle(); rig.snap({ x: van.x, z: van.z, heading: van.heading, speed: 0 }); }
-    fade = 0; if (wsFoot) { wsFoot = false; setState('walk'); } else setState('drive');
+    fade = 0; if (wsFoot) { wsFoot = false; setState('walk'); } else if (keyScene && keyScene.phase === 'wait') startKeyScene(); else setState('drive');
   },
   /** Coloca a van parada no ponto de entrega da casa h, virada para leste. */
   placeVanAtDoor(h) { const p = doorPoint(game.slotOf[h]); van.teleport(p.x, p.z, 0); },

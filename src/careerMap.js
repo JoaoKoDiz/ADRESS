@@ -8,6 +8,8 @@ import { ROOF_COL, WALL_COL } from './data.js';
 import { LEVEL_NAMES, MISSIONS } from './missions.js';
 import { MINI_MODULES } from './minis/index.js';
 import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney } from './jobs.js';
+import { buildFigure, animatePerson } from './models/resident.js';
+import { createRide, BITEHOP, BITEHOP_CREAM } from './models/twoWheel.js';
 
 const ROAD_W = 6;
 const SPEED = 14;                 // unidades por segundo ao longo da estrada
@@ -817,7 +819,7 @@ export function createCareerMap(stageEl, audio) {
   stageEl.appendChild(wallet);
   let walletKey = '';
   function paintWallet() {
-    const r = jobs.role(), key = r + '|' + jobs.wallet;
+    const r = shownRole(), key = r + '|' + jobs.wallet;
     if (key === walletKey) return;
     walletKey = key;
     wallet.querySelector('.ic').textContent = ROLE_ICON[r];
@@ -905,8 +907,11 @@ export function createCareerMap(stageEl, audio) {
   van.setGhost(true);
   // veículo do cargo atual (bicicleta → moto do BiteHop → van do Correio Ipê); setVehicle vem de van.js quando existir
   let vehShown = '';
+  // eventos do cargo (BiteHop, Correio Ipê): até a cena mostrar a troca, o mapa segura o veículo/cargo de antes (holdRole)
+  let held = null;
+  function shownRole() { return held || jobs.role(); }
   function syncVehicle() {
-    const r = jobs.role();
+    const r = shownRole();
     if (r === vehShown || typeof van.setVehicle !== 'function') return;
     vehShown = r; van.setVehicle(r);
     van.object.scale.setScalar(r === 'van' ? 1 : 1.8);   // (de longe, a bicicleta e a moto em tamanho real sumiam na estrada)
@@ -933,7 +938,52 @@ export function createCareerMap(stageEl, audio) {
     const k = dt ? 1 - Math.exp(-4 * dt) : 1;
     camTarget.lerp(van.object.position, k);
     camera.position.copy(camTarget).addScaledVector(CAM_OFFSET, camScale);
+    if (ev || evK > 0) {                                     // cena do cargo: a câmera desce até o veículo (e quem está com ele) e depois volta
+      evK = THREE.MathUtils.clamp(evK + (ev && !ev.out ? 1 : -1) * (dt || 0) / 1.3, 0, 1);
+      const e = evK * evK * (3 - 2 * evK);
+      // tela em pé: recua como a câmera do mapa (camScale); tela baixa (celular deitado): mira mais embaixo, para quem fala
+      // ficar acima da caixa de fala
+      const short = stageEl.clientHeight < 520, k2 = camScale * (short ? 1.12 : 1);
+      _evL.copy(evCam.look); if (short) _evL.y -= 2.6;
+      _evA.copy(evCam.pos).sub(evCam.look).multiplyScalar(k2).add(_evL);
+      camera.position.lerp(_evA, e);
+      _evL.lerp(camTarget, 1 - e);
+      camera.lookAt(_evL);
+      if (!ev && evK <= 0) clearEventProps();
+      return;
+    }
     camera.lookAt(camTarget);
+  }
+
+  // ---- cena do cargo no mapa (main.js conduz as falas e o aviso) ----
+  // 'bitehop': a recrutadora do BiteHop ao lado da bicicleta, com uma moto do BiteHop estacionada; na troca, quem está na
+  // bicicleta passa para a moto. 'ipe': só a câmera perto do veículo; na troca, a moto vira a van do Correio Ipê.
+  let ev = null, evK = 0, evFig = null, evMoto = null, evPuff = null;
+  const evCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, _evL = new THREE.Vector3(), _evA = new THREE.Vector3();
+  function recruiter() {                                    // a Bia, recrutadora do BiteHop: camisa vermelha com gola creme, boné do BiteHop
+    if (evFig) return evFig;
+    evFig = buildFigure({ top: BITEHOP, collar: BITEHOP_CREAM, buttons: BITEHOP_CREAM, tag: BITEHOP_CREAM, pants: '#2f3440', shoes: '#f1ede4', sneakers: true,
+      hair: '#4a2a1a', hairStyle: 'long', hat: 'cap', hatColor: BITEHOP, capLogo: BITEHOP_CREAM, brows: '#4a2a1a', skin: '#d9a77c', k: 3, shadowDist: 0 });
+    evFig.root.name = 'bitehop-recruiter';
+    return evFig;
+  }
+  function clearEventProps() {
+    if (evFig && evFig.root.parent) evFig.root.parent.remove(evFig.root);
+    if (evMoto && evMoto.object.parent) evMoto.object.parent.remove(evMoto.object);
+    if (evPuff) { scene.remove(evPuff.g); evPuff = null; }
+  }
+  /** Fumacinha de troca (o veículo muda): bolinhas brancas que abrem e somem em ~0,8 s. */
+  function puff(at) {
+    if (evPuff) scene.remove(evPuff.g);
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false });
+    const bits = [];
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.45 + (i % 3) * 0.15, 10, 8), m);
+      b.position.set(Math.cos(a) * 1.2, (i % 4) * 0.5, Math.sin(a) * 1.2);
+      b.userData.v = new THREE.Vector3(Math.cos(a) * 3.2, 0.8 + (i % 4) * 0.6, Math.sin(a) * 3.2); bits.push(b); g.add(b);
+    }
+    g.position.copy(at); g.position.y += 0.9; scene.add(g);
+    evPuff = { g, bits, m, t: 0 };
   }
 
   const proj = new THREE.Vector3();
@@ -975,7 +1025,7 @@ export function createCareerMap(stageEl, audio) {
       near = -1; nearLocked = -1;
       for (let i = 0; i < stops.length; i++) if (Math.abs(stops[i].d - dist) < NEAR) { if (stops[i].locked) nearLocked = stops[i].level; else near = stops[i].level; }   // índice do nível (com os reservados)
       const shown = near >= 0 ? near : nearLocked;
-      if (shown >= 0) {
+      if (shown >= 0 && !ev && evK <= 0) {
         const lockedNow = near < 0, key = shown + (lockedNow ? 'L' : 'O');
         if (key !== promptKey) { promptKey = key; prompt.classList.toggle('locked', lockedNow); prompt.innerHTML = promptHtml(shown, lockedNow); }
         proj.copy(van.object.position); proj.y += vehShown && vehShown !== 'van' ? 5.2 : 4;   // (acima da cabeça do piloto)
@@ -1000,8 +1050,62 @@ export function createCareerMap(stageEl, audio) {
       });
     },
     get progress() { return dist / length; },
+    /** Mostra este cargo ('bike'|'moto'|'van') no lugar do atual até holdRole(null) (a cena do evento faz a troca). */
+    holdRole(r) { held = r || null; syncVehicle(); walletKey = ''; paintWallet(); },
+    get held() { return held; },
+    /** Começa a cena do evento do cargo ao lado do veículo ('bitehop' | 'ipe'). */
+    eventStart(kind) {
+      clearEventProps(); evK = 0;
+      const u = THREE.MathUtils.clamp(dist / length, 0, 1);
+      curve.getPointAt(u, p); curve.getTangentAt(u, tg);
+      const hd = Math.atan2(tg.z, tg.x), sd = tg.x >= 0 ? -1 : 1;          // lado da estrada longe da câmera (a câmera fica ao sul)
+      const ox = -tg.z * sd, oz = tg.x * sd, S = 1.8;                        // (mesma escala da bicicleta/moto no mapa)
+      ev = { kind, t: 0, out: false, x: p.x, z: p.z, ox, oz, hd };
+      if (kind === 'bitehop') {
+        const f = recruiter(), fx = p.x + ox * 3.4 + tg.x * 3.0, fz = p.z + oz * 3.4 + tg.z * 3.0;   // do outro lado da estrada, um pouco à frente
+        f.root.position.set(fx, 0.05, fz); f.root.scale.setScalar(S);
+        f.root.rotation.y = Math.atan2(p.x - fx, p.z - fz);                // de frente para quem está na bicicleta
+        scene.add(f.root);
+        evMoto = evMoto || createRide('moto'); evMoto.setRider(false); evMoto.setCargo(null);
+        evMoto.object.position.set(p.x + ox * 4.6 + tg.x * 7.4, 0.05, p.z + oz * 4.6 + tg.z * 7.4);   // a moto do BiteHop, estacionada atrás dela
+        evMoto.object.rotation.y = -hd + 0.5; evMoto.object.scale.setScalar(S);
+        scene.add(evMoto.object);
+        // de frente para os dois, do lado de cá da estrada (o rosto dela e o de quem está na bicicleta, de três quartos)
+        evCam.look.set(p.x + ox * 2.0 + tg.x * 2.6, 2.4, p.z + oz * 2.0 + tg.z * 2.6);
+        evCam.pos.set(evCam.look.x - ox * 17 + tg.x * 9, 8, evCam.look.z - oz * 17 + tg.z * 9);
+      } else {
+        evCam.look.set(p.x, 4.2, p.z);                                      // (o veículo fica na parte de baixo: o aviso, no meio da tela, não o cobre)
+        evCam.pos.set(p.x - ox * 15 - tg.x * 6, 8.5, p.z - oz * 15 - tg.z * 6);
+      }
+      prompt.style.display = 'none';
+    },
+    /** Quadro da cena: talk = a recrutadora falando; wave = acenando. */
+    eventPose(dt, o = {}) {
+      if (!ev) return;
+      ev.t += dt;
+      if (evFig && evFig.root.parent) {
+        const look = Math.atan2(van.x - evFig.root.position.x, van.z - evFig.root.position.z) - evFig.root.rotation.y;
+        animatePerson(evFig, { mode: 'idle', t: ev.t, act: o.wave ? 'wave' : o.talk ? 'talk' : null, talk: o.talk ? 1 : 0, lookYaw: Math.atan2(Math.sin(look), Math.cos(look)) });
+      }
+      if (evMoto && evMoto.object.parent) evMoto.tick(dt, { moved: 0, speed: 0, turnRate: 0, steer: 0, drive: 0, riderOn: false });
+      if (evPuff) {
+        const P = evPuff; P.t += dt;
+        for (const b of P.bits) { b.position.addScaledVector(b.userData.v, dt * Math.max(0, 1 - P.t * 1.2)); b.scale.setScalar(1 + P.t * 1.1); }
+        P.m.opacity = Math.max(0, 0.85 * (1 - P.t / 0.8));
+        if (P.t > 0.9) { scene.remove(P.g); evPuff = null; }
+      }
+    },
+    /** A troca: o veículo do cargo novo aparece no lugar (a moto estacionada vai junto), com uma fumacinha. */
+    eventSwap() {
+      held = null; syncVehicle(); walletKey = ''; paintWallet();
+      if (evMoto && evMoto.object.parent) evMoto.object.parent.remove(evMoto.object);
+      _evA.copy(van.object.position); puff(_evA);
+    },
+    /** Fim da cena: a câmera volta e a recrutadora some (quando a câmera já voltou). */
+    eventEnd() { if (ev) ev.out = true; ev = null; },
+    get eventOn() { return !!ev || evK > 0; },
     /** Cargo mostrado no mapa ('bike' | 'moto' | 'van'; o som do motor do mapa depende dele) e a van do mapa (testes). */
-    get vehicle() { return jobs.role(); },
+    get vehicle() { return shownRole(); },
     get van() { return van; },
   };
 }
