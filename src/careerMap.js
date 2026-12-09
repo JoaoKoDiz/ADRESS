@@ -7,6 +7,7 @@ import { box, cone, sphere, cyl, torus, at, mat, textTexture, bakeStatic } from 
 import { ROOF_COL, WALL_COL } from './data.js';
 import { LEVEL_NAMES, MISSIONS } from './missions.js';
 import { MINI_MODULES } from './minis/index.js';
+import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney } from './jobs.js';
 
 const ROAD_W = 6;
 const SPEED = 14;                 // unidades por segundo ao longo da estrada
@@ -22,6 +23,16 @@ const CSS = `
 .cmap-prompt .nm { display: block; margin-bottom: .3em; text-align: center; font-weight: 900; font-size: .92em; letter-spacing: .04em; color: #c2570c; }
 .cmap-prompt.locked .nm { color: #6e6e6e; }
 .cmap-prompt .ks { display: block; text-align: center; }
+/* carteira e cargo (canto superior direito do mapa) */
+.cmap-wallet { position: absolute; right: clamp(10px, 1.4vw, 20px); top: clamp(10px, 1.6vh, 18px); z-index: 3; display: none; align-items: center; gap: .6em;
+  padding: .35em .9em .35em .45em; border-radius: 16px; background: rgba(255,243,214,.95); border: 3px solid #ff7a1a; color: #3a2a1a; pointer-events: none;
+  font: 700 clamp(13px, 1.2vw, 17px) "Trebuchet MS","Segoe UI",system-ui,sans-serif; box-shadow: 0 4px 0 rgba(168,72,11,.3), 0 8px 18px rgba(0,0,0,.2); }
+body.on-map .cmap-wallet.on { display: flex; }
+.cmap-wallet .ic { width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; background: #ffe2b8; font-size: 1.15em; }
+.cmap-wallet .tx { display: flex; flex-direction: column; line-height: 1.15; }
+.cmap-wallet .tx small { font-size: .78em; font-weight: 800; color: #8a6a44; letter-spacing: .02em; }
+.cmap-wallet .tx b { font-size: 1.3em; font-weight: 900; color: #2e8048; }
+@media (max-width: 600px) { .cmap-wallet { font-size: 12px; } .cmap-wallet .tx small { max-width: 14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 `;
 
 function roadGeometry(curve, samples) {
@@ -786,15 +797,33 @@ export function createCareerMap(stageEl, audio) {
   prompt.className = 'cmap-prompt';
   // balão sobre a van: nome do bairro (mesmo título das placas e da tela de missões) + o que dá para fazer ali
   const TITLE = l => `${l === 9 ? 'Nível' : 'Bairro'} ${l + 1}`;
+  // Bairros 1–12: E abre o painel de serviços (jobsPanel.js) e o desbloqueio vem dos serviços do anterior; 13+ como antes
   const promptHtml = (l, locked) => {
     const nm = `<span class="nm">${TITLE(l).toUpperCase()}${LEVEL_NAMES[l] ? ' · ' + LEVEL_NAMES[l] : ''}</span>`;
-    if (!locked) return nm + '<span class="ks"><b>E</b> Jogar &nbsp; <b>M</b> Missões</span>';
+    if (!locked) return nm + `<span class="ks"><b>E</b> ${l <= JOB_LAST ? 'Serviços' : 'Jogar'} &nbsp; <b>M</b> Missões</span>`;
     let pv = l - 1; while (pv > 0 && !MINI_KINDS[pv]) pv--;
+    if (l <= JOB_LAST) return nm + `<span class="ks">🔒 Bloqueado — conclua os serviços do ${TITLE(pv)}</span>`;
     const none = !MISSIONS[pv] || MISSIONS[pv].every(m => !m.id);          // o anterior ainda não tem missões: não dá para liberar jogando
     return nm + `<span class="ks">🔒 ${none ? `Bloqueado — o ${TITLE(pv)} ainda não tem missões` : `Bloqueado — conclua as 5 missões do ${TITLE(pv)}`}</span>`;
   };
   let promptKey = '';
   stageEl.appendChild(prompt);
+  // carteira e cargo: só no mapa (enter/leave), atualizados quando um serviço é concluído ou o cadeado muda o progresso
+  const jobs = createJobs();
+  const ROLE_ICON = { bike: '🚲', moto: '🛵', van: '🚐' };
+  const wallet = document.createElement('div');
+  wallet.className = 'cmap-wallet';
+  wallet.innerHTML = '<span class="ic"></span><span class="tx"><small></small><b></b></span>';
+  stageEl.appendChild(wallet);
+  let walletKey = '';
+  function paintWallet() {
+    const r = jobs.role(), key = r + '|' + jobs.wallet;
+    if (key === walletKey) return;
+    walletKey = key;
+    wallet.querySelector('.ic').textContent = ROLE_ICON[r];
+    wallet.querySelector('small').textContent = ROLE_NAME[r];
+    wallet.querySelector('b').textContent = formatMoney(jobs.wallet);
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bfe3f5');
@@ -874,6 +903,15 @@ export function createCareerMap(stageEl, audio) {
   // a van do jogo, levada pela estrada
   const van = createVan(scene);
   van.setGhost(true);
+  // veículo do cargo atual (bicicleta → moto do BiteHop → van do Correio Ipê); setVehicle vem de van.js quando existir
+  let vehShown = '';
+  function syncVehicle() {
+    const r = jobs.role();
+    if (r === vehShown || typeof van.setVehicle !== 'function') return;
+    vehShown = r; van.setVehicle(r);
+    van.object.scale.setScalar(r === 'van' ? 1 : 1.8);   // (de longe, a bicicleta e a moto em tamanho real sumiam na estrada)
+  }
+  onJobsChange(() => { walletKey = ''; paintWallet(); syncVehicle(); });
   let dist = stops[0].d - 10;             // começa um pouco antes do primeiro bairro
   let moving = 0, near = -1, nearLocked = -1, entered = false;
 
@@ -902,11 +940,12 @@ export function createCareerMap(stageEl, audio) {
       if (startAt !== undefined) { const s = stops.filter(q => q.level <= startAt).pop() || stops[0]; dist = s.d; }
       else if (!entered) dist = stops[0].d - 10;
       entered = true;
+      syncVehicle(); walletKey = ''; paintWallet(); wallet.classList.add('on');
       placeVan();
       camTarget.copy(van.object.position);
       updateCamera(0);
     },
-    leave() { prompt.style.display = 'none'; },
+    leave() { prompt.style.display = 'none'; wallet.classList.remove('on'); },
     resize(w, h) {
       camera.aspect = w / Math.max(1, h);
       // tela em pé/estreita: garante ~34° de abertura na horizontal (antes só cabia um pedaço da estrada e as placas saíam cortadas)
@@ -935,7 +974,7 @@ export function createCareerMap(stageEl, audio) {
       if (shown >= 0) {
         const lockedNow = near < 0, key = shown + (lockedNow ? 'L' : 'O');
         if (key !== promptKey) { promptKey = key; prompt.classList.toggle('locked', lockedNow); prompt.innerHTML = promptHtml(shown, lockedNow); }
-        proj.copy(van.object.position); proj.y += 4;
+        proj.copy(van.object.position); proj.y += vehShown && vehShown !== 'van' ? 5.2 : 4;   // (acima da cabeça do piloto)
         proj.project(camera);
         prompt.style.display = 'block';
         prompt.style.left = ((proj.x + 1) / 2 * stageEl.clientWidth) + 'px';
@@ -947,6 +986,8 @@ export function createCareerMap(stageEl, audio) {
     get near() { return near; },
     /** Marca quais fases estão bloqueadas (cinza, sem interação). */
     setLocked(isLocked) {
+      promptKey = '';                                         // (o balão é refeito: o texto depende da regra e do progresso)
+      syncVehicle(); paintWallet();
       stops.forEach((s, i) => {
         s.locked = isLocked(s.level);
         s.hood.visible = !s.locked; s.hoodGray.visible = s.locked;
@@ -955,5 +996,8 @@ export function createCareerMap(stageEl, audio) {
       });
     },
     get progress() { return dist / length; },
+    /** Cargo mostrado no mapa ('bike' | 'moto' | 'van'; o som do motor do mapa depende dele) e a van do mapa (testes). */
+    get vehicle() { return jobs.role(); },
+    get van() { return van; },
   };
 }

@@ -104,6 +104,8 @@ import { buildPewReader, kTalk, kGesture, kGestureReset } from './models/reader.
 import { createBackButton } from './backButton.js';
 import { createMissions, createMissionsButton, MISSIONS, RESERVED } from './missions.js';
 import { createCareer } from './career.js';
+import { createJobs } from './jobs.js';
+import { createJobsPanel } from './jobsPanel.js';
 
 const hudEl = document.getElementById('hud');
 const stage = document.getElementById('stage');
@@ -1174,6 +1176,11 @@ const ENTRANCE_WALL = { x0: ENTRANCE.x0, z0: -0.5, x1: ENTRANCE.x1, z1: HEDGE };
 const back = createBackButton(goBack);
 const career = createCareer();          // progresso das missões e desbloqueio das fases (salvo no navegador)
 const missions = createMissions(career); // Carreira: M perto da maquete abre as missões do bairro
+// Serviços da Carreira (Bairros 1–12): progresso, carteira e eventos do cargo (jobs.js) e o painel de escolha (jobsPanel.js).
+// (integração pendente: o mapa ainda não abre o painel; onPick só guarda a escolha para os testes)
+const jobs = createJobs();
+let jobsPick = null;
+const jobsPanel = createJobsPanel(jobs, { onPick: (l, id) => { jobsPick = { l, id }; }, onClose: () => {} });
 // cadeado no mapa da Carreira (no lugar do botão DICA): a senha certa desbloqueia todos os bairros
 // Checkpoints de teste da história secundária (no cadeado, depois da senha): grava no progresso salvo as etapas até a
 // escolhida e apaga as posteriores. Cada cena lê esse progresso ao começar (caixa, K no terraço, igreja e sinos, bonde, Veneza).
@@ -3481,7 +3488,7 @@ window.ADRESS = {
   get cine() { return cine; }, get whiteOn() { return !!unwhite; }, get talkMusicTime() { return talkMusic.time; }, startChurchTalk, talkBox,
   get churchState() { return { on: churchOn, t: churchT, a: churchA, shown: churchShown }; },
   get gameMode() { return gameMode; },
-  career, missions,
+  career, missions, jobs, jobsPanel, get jobsPick() { return jobsPick; },
   get careerMap() { return careerMap; },
   get careerLevel() { return careerLevel; },
   setCareerLevel(l) { careerLevel = l; },

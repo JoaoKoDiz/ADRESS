@@ -2,6 +2,8 @@
 // Quase a tela inteira; nas bordas aparece o mapa desfocado. 5 missões por bairro, cada uma com
 // nome, descrição, barra de progresso (cinza → verde) e contagem; no canto, quantas das 5 foram concluídas.
 
+import { JOB_LAST } from './jobs.js';
+
 // Missões por fase (nível). id liga a missão à regra em career.js; goal = quanto precisa para concluir.
 // Fases sem missões definidas usam o modelo (sem id: não avançam ainda).
 const PLACEHOLDER = () => Array.from({ length: 5 }, () => ({ id: null, name: 'MISSÃO', desc: 'Descrição breve da missão.', goal: 5 }));
@@ -180,7 +182,9 @@ export function createMissions(store) {
     title.textContent = `MISSÕES · ${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}${LEVEL_NAMES[i] ? ' — ' + LEVEL_NAMES[i].toUpperCase() : ''}`;
     count.textContent = `${ms.filter((m, k) => prog[k] >= m.goal).length}/${ms.length}`;
     if (ms.every(m => !m.id)) {                                   // bairro ainda sem missões definidas (modelo vazio): explica em vez de mostrar 5 linhas genéricas
-      list.innerHTML = '<div class="missions-none"><b>Missões em preparação</b>Este bairro ainda não tem missões. Elas serão adicionadas em breve' + (i < MISSIONS.length - 1 ? '; até lá, o próximo bairro continua bloqueado.' : '.') + '</div>';   // (o último bairro não tem "próximo")
+      // (Bairros 1–11: o próximo abre pelos serviços; do 12 em diante, só pelas missões; o último bairro não tem "próximo")
+      const tail = i < JOB_LAST ? '. Enquanto isso, conclua os serviços deste bairro para liberar o próximo.' : i < MISSIONS.length - 1 ? '; até lá, o próximo bairro continua bloqueado.' : '.';
+      list.innerHTML = '<div class="missions-none"><b>Missões em preparação</b>Este bairro ainda não tem missões. Elas serão adicionadas em breve' + tail + '</div>';
       return;
     }
     list.innerHTML = ms.map((m, k) => {
