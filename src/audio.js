@@ -6,12 +6,19 @@ let musicVol = 1, sfxVol = 1, musicBus = null, fxHold = false;   // fxHold: efei
 const ENGINE_MIN = 0.012, ENGINE_RANGE = 0.022;   // volume do motor: parado → velocidade máxima
 const ENGINE_HZ = 42, ENGINE_HZ_RANGE = 63;       // tom do motor (a 2ª onda toca uma oitava abaixo)
 const ENGINE_LP = 250, ENGINE_LP_RANGE = 120;     // filtro passa-baixa abre um pouco com a velocidade
+// Perfis do motor por veículo (engine(..., kind)): a van é a de sempre; a moto do BiteHop é uma scooter (mais aguda, zumbido
+// com a 2ª onda uma oitava ACIMA e o filtro bem mais aberto, um pouco mais baixa); a bicicleta não tem motor.
+const ENGINES = {
+  van: { MIN: ENGINE_MIN, RANGE: ENGINE_RANGE, HZ: ENGINE_HZ, HZR: ENGINE_HZ_RANGE, LP: ENGINE_LP, LPR: ENGINE_LP_RANGE, k2: 0.5, w1: 'sawtooth', w2: 'square' },
+  moto: { MIN: 0.008, RANGE: 0.018, HZ: 74, HZR: 118, LP: 620, LPR: 1100, k2: 2, w1: 'square', w2: 'sawtooth' },
+  bike: null,
+};
 
 export function createAudio() {
   const Ctor = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
   let ac = null, master = null, eng = null, traf = null, fall = null, trafGain = -1, broken = !Ctor;
   // últimos alvos agendados no motor (evita empilhar automações a cada quadro)
-  let engGain = -1, engHz = -1;
+  let engGain = -1, engHz = -1, engKind = 'van';
 
   const resume = () => {
     try {
@@ -356,23 +363,30 @@ export function createAudio() {
       fall.last = k; const t = ac.currentTime;
       fall.wg.gain.setTargetAtTime(0.42 * k, t, 0.3); fall.wf.frequency.setTargetAtTime(500 + 1600 * k, t, 0.3);
     }),
-    /** Ronco do motor: segue a velocidade (0..1) enquanto `running`; senão desaparece suavemente. */
-    engine: safe((running, speed01) => {
+    /** Ronco do motor: segue a velocidade (0..1) enquanto `running`; senão desaparece suavemente.
+     *  kind: 'van' (padrão), 'moto' (scooter do BiteHop) ou 'bike' (sem motor: fica em silêncio). */
+    engine: safe((running, speed01, kind = 'van') => {
       if (!eng) return;
+      const E = ENGINES[kind] === undefined ? ENGINES.van : ENGINES[kind];
+      if (!E) running = false;                                                     // bicicleta: sem motor
+      else if (kind !== engKind) {                                                  // trocou de veículo: outro timbre
+        engKind = kind; engHz = -1;
+        try { eng.o.type = E.w1; eng.o2.type = E.w2; } catch (e) { /* ignora */ }
+      }
       const s = running ? Math.min(1, Math.max(0, Number(speed01) || 0)) : 0;
-      const gain = running ? ENGINE_MIN + ENGINE_RANGE * s : 0;
+      const gain = running ? E.MIN + E.RANGE * s : 0;
       const t = ac.currentTime;
       if (Math.abs(gain - engGain) > 0.0005) {
         engGain = gain;
         eng.g.gain.setTargetAtTime(gain, t, 0.12);
       }
       if (running) {
-        const hz = ENGINE_HZ + ENGINE_HZ_RANGE * s;
+        const hz = E.HZ + E.HZR * s;
         if (Math.abs(hz - engHz) > 0.4) {
           engHz = hz;
           eng.o.frequency.setTargetAtTime(hz, t, 0.1);
-          eng.o2.frequency.setTargetAtTime(hz * 0.5, t, 0.1);
-          eng.f.frequency.setTargetAtTime(ENGINE_LP + ENGINE_LP_RANGE * s, t, 0.1);
+          eng.o2.frequency.setTargetAtTime(hz * E.k2, t, 0.1);
+          eng.f.frequency.setTargetAtTime(E.LP + E.LPR * s, t, 0.1);
         }
       }
     }),

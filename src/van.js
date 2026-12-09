@@ -572,7 +572,7 @@ export function createVan(scene, opts) {
   /** Troca o veículo desta instância: física, colisão e modelo. Mantém posição e direção; para (velocidade 0) e zera as animações. */
   function setVehicle(kind) {
     if (!PROFILES[kind]) kind = 'van';
-    if (kind === vkind) return;
+    if (kind === vkind) { applyVis(); return; }                    // (mesmo veículo: só garante o que aparece)
     vkind = kind; P = PROFILES[kind];
     if (ride) { root.remove(ride.object); ride = null; }          // (fora de uso, a bicicleta/moto sai da cena: a van fica como era)
     if (kind !== 'van') {

@@ -127,7 +127,7 @@ body.touch-on .jobs-btn { min-height: 44px; }
 }
 /* tela baixa (celular deitado): 2 colunas, tudo mais compacto */
 @media (max-height: 520px) {
-  .jobs-panel { width: min(980px, calc(100vw - 20px)); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); padding: 9px 14px; gap: 7px; border-width: 3px; border-radius: 16px; }
+  .jobs-panel { width: min(980px, calc(100vw - 20px)); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); padding: 8px 14px; gap: 6px; border-width: 3px; border-radius: 16px; }
   .jobs-head { gap: 10px; }
   .jobs-titles { order: 0; flex: 1; }
   .jobs-brand { font-size: 13px; padding: .25em .7em .25em .4em; }
@@ -135,9 +135,9 @@ body.touch-on .jobs-btn { min-height: 44px; }
   .jobs-role { display: none; }                    /* (a marca já diz o cargo) */
   .jobs-wallet { padding: .15em .75em; }
   .jobs-wallet b { font-size: 17px; }
-  .jobs-goal { font-size: 12px; padding: .32em .7em; }
-  .jobs-list { grid-template-columns: 1fr 1fr; gap: 7px; }
-  .job-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 7px 9px; border-radius: 13px; align-items: start; }
+  .jobs-goal { font-size: 12px; padding: .26em .7em; }
+  .jobs-list { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .job-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 5px 9px; border-radius: 13px; align-items: start; }
   .job-ico { width: 34px; height: 34px; font-size: 18px; border-radius: 10px; }
   .job-fee { grid-column: auto; flex-direction: column; align-items: center; padding: .15em .4em; min-width: 3.6em; }
   .job-fee b { font-size: 15px; }
@@ -147,7 +147,7 @@ body.touch-on .jobs-btn { min-height: 44px; }
   .job-chip .lg, .jobs-note .lg { display: none; }
   .job-chip .sh, .jobs-note .sh { display: inline; }
   .job-chip { font-size: 11px; padding: .08em .45em; }
-  .job-state { margin-top: .25em; font-size: 11px; }
+  .job-state { margin-top: .25em; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* (o objetivo no topo já explica) */
   .jobs-foot { flex-wrap: nowrap; }
   .jobs-note { flex: 1; font-size: 11px; }
   .jobs-btn { flex: none; font-size: 14px; padding: .35em 1em; min-height: 0; }

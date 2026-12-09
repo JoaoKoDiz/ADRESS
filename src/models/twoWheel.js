@@ -19,7 +19,6 @@ const SC = 0.9;                                    // escala do personagem (a me
 const L1 = 0.25, L2 = 0.22;                        // coxa e canela (unidades do corpo)
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 // ---- cores e materiais (lisos) ----
 export const BITEHOP = '#E8431E', BITEHOP_CREAM = '#FFF3D6';
@@ -36,7 +35,8 @@ const mTail = M('#e0262a', { emissive: '#b0101a', emissiveIntensity: 0.5, roughn
 const mAmber = M('#ffab2e', { emissive: '#d77a00', emissiveIntensity: 0.35, roughness: 0.3 });
 const mGlass = M('#bcd7ee', { roughness: 0.08, metalness: 0.4 });
 const mLining = M('#c3c9d0', { roughness: 0.35, metalness: 0.5, side: THREE.BackSide });
-const mKraft = M('#c79a64', { roughness: 0.85 }), mKraftDk = M('#a77a48', { roughness: 0.85 });
+const mKraft = M('#c79a64', { roughness: 0.85 }), mKraftDk = M('#a77a48', { roughness: 0.85 }), mTape = M('#e8d29e', { roughness: 0.6 });
+const mPizza = M('#f3ead8', { roughness: 0.8 }), mCup = M('#fbf6ec', { roughness: 0.5 }), mCupLid = M('#f2f6f8', { roughness: 0.2 });
 // quadro da bicicleta: a cor é a MESMA instância de cor da tinta da van (Shop → Pintura), sem facetas
 const mFrame = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.08 });
 mFrame.color = PAINT.color;
@@ -117,10 +117,15 @@ function logoTex(w, h, fg, bg = null, pad = 0.08) {
 let LOGO_RED = null, LOGO_CREAM = null;
 const logoRed = () => LOGO_RED || (LOGO_RED = logoTex(512, 128, BITEHOP));
 const logoCream = () => LOGO_CREAM || (LOGO_CREAM = logoTex(512, 128, BITEHOP_CREAM));
-const decal = (tex, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+const decalMats = new Map();                                      // (um material por textura, reaproveitado)
+const decal = (tex, w, h) => {
+  let m = decalMats.get(tex);
+  if (!m) decalMats.set(tex, m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+};
 
 let ENV_TEX = null;
-/** 3 envelopes diferentes (frente): papel creme/branco, selo, linhas do endereço; um com a borda do correio aéreo. */
+/** 3 envelopes diferentes (material da frente): papel creme/branco, selo, linhas do endereço; um com a borda do correio aéreo. */
 function envelopeTextures() {
   if (ENV_TEX) return ENV_TEX;
   const make = (paper, air, stamp) => canvasTex(256, 176, (g, w, h) => {
@@ -134,7 +139,8 @@ function envelopeTextures() {
     g.strokeStyle = 'rgba(40,40,60,0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(w - 72, 52, 16, 0, Math.PI * 2); g.stroke();   // carimbo
     g.fillStyle = '#5b5f70'; for (let i = 0; i < 3; i++) g.fillRect(70, 96 + i * 20, 120 - i * 18, 7);   // endereço
   });
-  ENV_TEX = [make('#fbf5e6', false, '#2f8f5b'), make('#ffffff', true, '#d2452c'), make('#f4e7cc', false, '#3a6bc4')];
+  ENV_TEX = [make('#fbf5e6', false, '#2f8f5b'), make('#ffffff', true, '#d2452c'), make('#f4e7cc', false, '#3a6bc4')]
+    .map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));                               // (materiais das frentes, reaproveitados)
   return ENV_TEX;
 }
 let PLATE_TEX = null;
@@ -315,7 +321,8 @@ function buildBag() {
   { const p = decal(lr, 0.44, 0.11); p.position.set(W / 2 + BO + 0.002, bandY, 0); p.rotation.y = Math.PI / 2; g.add(p); }
   // alças laterais e tiras que prendem no bagageiro
   for (const s of [-1, 1]) {
-    g.add(ribbon(0.07, 0.15, Math.PI - 0.15, 0.022, mBlack, 12, 0.008).translateY(Hb - 0.08).translateZ(s * (D / 2 + 0.012)));
+    g.add(at(mesh(new RoundedBoxGeometry(0.2, 0.026, 0.014, 2, 0.006), mBlack), 0, Hb - 0.07, s * (D / 2 + 0.012)));   // alça reta
+    for (const x of [-0.09, 0.09]) g.add(at(mesh(new THREE.BoxGeometry(0.03, 0.04, 0.012), mBlack), x, Hb - 0.07, s * (D / 2 + 0.006)));
     for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.006)));
   }
   // tampa (dobradiça na aresta de trás): abre levantando a frente
@@ -326,7 +333,8 @@ function buildBag() {
   lid.add(at(mesh(new THREE.BoxGeometry(W + 0.018, 0.012, D + 0.018), mBlack), 0, -0.005, 0));                         // zíper
   { const p = decal(logoCream(), 0.36, 0.09); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.069, 0); lid.add(p); }   // logotipo no topo
   lid.add(ribbon(0.06, 0.25, Math.PI - 0.25, 0.03, mBHcream, 12, 0.01).translateY(0.04));                              // alça de mão
-  const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.035, 0); g.add(food);
+  g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.01, 0.012, D - 2 * t - 0.01), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));   // divisória (prateleira)
+  const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return { group: g, hinge, food, H: Hb + 0.07 };
 }
@@ -399,8 +407,8 @@ function buildMotoModel() {
     sp.add(rod(a, b, 0.021, mBlack, 14)); sp.add(ball(0.022, mDark, b.x, b.y, b.z));
     sp.add(rod(V(0.375, 0.955, s * 0.21), V(0.43, 0.945, s * 0.31), 0.006, mChrome, 6));               // manete
     const gp = new THREE.Object3D(); gp.position.lerpVectors(a, b, 0.5); gp.name = s < 0 ? 'grip-L' : 'grip-R'; sp.add(gp); grips.push(gp);
-    const mr = V(0.33, 1.14, s * 0.3);                                                                  // retrovisor
-    sp.add(tube([V(0.37, 0.96, s * 0.19), V(0.36, 1.05, s * 0.25), mr], 0.007, mChrome, 12, 6));
+    const mr = V(0.33, 1.14, s * 0.245);                                                                // retrovisor (haste por dentro das mãos)
+    sp.add(tube([V(0.37, 0.96, s * 0.15), V(0.36, 1.05, s * 0.19), mr], 0.007, mChrome, 12, 6));
     const head = mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.022, 22), mDark); head.position.copy(mr); head.rotation.set(0, 0, Math.PI / 2); head.rotateX(s * 0.25); sp.add(head);
     const glass = mesh(new THREE.CircleGeometry(0.041, 20), mGlass); glass.position.set(mr.x - 0.012, mr.y, mr.z); glass.rotation.y = -Math.PI / 2 + s * 0.25; sp.add(glass);
   }
@@ -433,17 +441,17 @@ function buildHelmet(r) {
   { const e = mesh(new THREE.TorusGeometry(R * Math.sin(1.02), r * 0.035, 8, 44, 2 * 1.2), mBHdk);       // borda da testa
     e.rotation.set(Math.PI / 2, 0, -1.2); e.position.y = R * Math.cos(1.02); g.add(e); }
   // listra creme da testa à nuca
-  { const s = ribbon(R * 1.006, 0.42, Math.PI + 0.42, r * 0.13, mBHcream, 40); g.add(s); }
+  { const s = ribbon(R * 1.006, 0.42, Math.PI - 0.62, r * 0.13, mBHcream, 40); g.add(s); }               // (termina acima do logotipo da nuca)
   // pala curta
-  { const sh = new THREE.Shape(), a = 0.95, ri = R * Math.sin(1.02) * 0.92, ro = ri + r * 0.42;
+  { const sh = new THREE.Shape(), a = 0.9, ri = R * Math.sin(1.02) * 0.9, ro = ri + r * 0.3;
     for (let i = 0; i <= 20; i++) { const t = -a + 2 * a * i / 20; (i ? sh.lineTo.bind(sh) : sh.moveTo.bind(sh))(ri * Math.cos(t), ri * Math.sin(t)); }
     for (let i = 20; i >= 0; i--) { const t = -a + 2 * a * i / 20, e = ri + (ro - ri) * Math.cos(t / a * Math.PI / 2) ** 0.8; sh.lineTo(e * Math.cos(t), e * Math.sin(t)); }
-    const pg = new THREE.ExtrudeGeometry(sh, { depth: r * 0.04, bevelEnabled: true, bevelThickness: r * 0.012, bevelSize: r * 0.012, bevelSegments: 2, curveSegments: 8 });
-    pg.rotateX(Math.PI / 2); pg.computeVertexNormals();
-    const p = mesh(pg, mBHcream); p.position.y = R * Math.cos(1.02) + r * 0.02; p.rotation.z = -0.22; g.add(p); }
+    const pg = new THREE.ExtrudeGeometry(sh, { depth: r * 0.05, bevelEnabled: true, bevelThickness: r * 0.025, bevelSize: r * 0.02, bevelSegments: 3, curveSegments: 8 });
+    pg.rotateX(Math.PI / 2); pg.translate(-ri, 0, 0); pg.computeVertexNormals();                    // (gira em volta da raiz, na borda da calota)
+    const p = mesh(pg, mBHcream); p.position.set(ri, R * Math.cos(1.02) + r * 0.03, 0); p.rotation.z = -0.12; g.add(p); }
   // jugular (fita até embaixo do queixo)
   for (const s of [-1, 1]) g.add(tube([V(-0.02 * r, -0.3 * R, s * 0.95 * R * Math.sin(1.9)), V(0.32 * r, -0.72 * r, s * 0.62 * r), V(0.5 * r, -0.9 * r, s * 0.2 * r), V(0.52 * r, -0.93 * r, 0)], r * 0.026, mBlack, 16, 6));
-  { const p = decal(logoCream(), r * 0.62, r * 0.155); p.position.set(-R - r * 0.03, r * 0.2, 0); p.rotation.y = -Math.PI / 2; g.add(p); }
+  { const p = decal(logoCream(), r * 0.66, r * 0.165); p.position.set(-R - r * 0.025, r * 0.02, 0); p.rotation.y = -Math.PI / 2; g.add(p); }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
   return g;
 }
@@ -455,13 +463,13 @@ function buildLetters(n) {
   if (n <= 0) return g;
   const base = Math.min(3, Math.ceil(n / 4));                                                            // maço deitado (amarrado com barbante)
   for (let i = 0; i < base; i++) {
-    const t = tex[i % 3], m = [mCream, mCream, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }), mCream, mCream, mCream];
+    const m = [mCream, mCream, tex[i % 3], mCream, mCream, mCream];
     const e = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.012, 0.18), m); e.position.set(0.01 * (i % 2), 0.007 + i * 0.013, 0.01 * ((i + 1) % 2)); e.rotation.y = (i - 1) * 0.12; g.add(e);
   }
   g.add(at(mesh(new THREE.BoxGeometry(0.006, base * 0.013 + 0.004, 0.19), mWickerDk), 0, base * 0.0065, 0));
   const up = Math.min(7, n), h0 = base * 0.013 + 0.004;
   for (let i = 0; i < up; i++) {                                                                        // em pé, um pouco abertos em leque
-    const t = tex[(i + 1) % 3], f = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
+    const f = tex[(i + 1) % 3];
     const e = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.15, 0.22), [f, f, mCream, mCream, mCream, mCream]);
     const x = -0.12 + (i + 0.5) * (0.26 / up);
     e.position.set(x, h0 + 0.075, ((i * 37) % 7 - 3) * 0.006); e.rotation.set(((i * 13) % 5 - 2) * 0.03, 0, 0.14 - i * 0.04);
@@ -494,15 +502,38 @@ function buildBottles(n) {
   g.traverse(o => { if (o.isMesh && o.material !== B.mGlass) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
-/** Caixinhas de papel pardo (encomenda/comida); na bag, uma pilha com selo do BiteHop. */
-function buildBoxes(n, bh) {
-  const g = new THREE.Group(), k = Math.min(bh ? 3 : 2, n);
+/** Caixinhas de papel pardo (encomendas) na cesta da bicicleta. */
+function buildParcels(n) {
+  const g = new THREE.Group(), k = Math.min(2, n);
   for (let i = 0; i < k; i++) {
-    const w = bh ? [0.3, 0.2, 0.22][i] : 0.2, h = bh ? [0.055, 0.12, 0.1][i] : 0.11, d = bh ? [0.3, 0.17, 0.2][i] : 0.15;
-    const b = at(mesh(new RoundedBoxGeometry(w, h, d, 1, 0.008), i % 2 ? mKraftDk : mKraft), bh ? [0, -0.06, 0.08][i] : (i - 0.5) * 0.08, (bh ? [0, 0.055, 0.055][i] : i * 0.11) + h / 2, bh ? [0, -0.06, 0.09][i] : 0, 0, i * 0.3, 0);
+    const b = at(mesh(new RoundedBoxGeometry(0.2, 0.11, 0.15, 1, 0.008), i % 2 ? mKraftDk : mKraft), (i - 0.5) * 0.08, i * 0.11 + 0.055, 0, 0, i * 0.3, 0);
     g.add(b);
-    g.add(at(mesh(new THREE.BoxGeometry(w * 0.35, 0.004, d * 0.35), mBH), b.position.x, b.position.y + h / 2 + 0.002, b.position.z, 0, i * 0.3, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.2, 0.004, 0.03), mTape), b.position.x, b.position.y + 0.057, 0, 0, i * 0.3, 0));
   }
+  return g;
+}
+/** Pedidos do BiteHop dentro da bag (vistos com a tampa aberta): caixa de pizza, saco de papel e copo com tampa e canudo. */
+function buildFood(n) {
+  const g = new THREE.Group(), k = Math.min(3, n);
+  if (k >= 1) {                                                                                          // caixa de pizza com o selo
+    g.add(at(mesh(new RoundedBoxGeometry(0.3, 0.05, 0.3, 2, 0.008), mPizza), 0.02, 0.025, -0.02, 0, 0.12, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.004, 24), mBH), 0.02, 0.052, -0.02));
+    const l = decal(logoCream(), 0.09, 0.024); l.rotation.set(-Math.PI / 2, 0, 0.12); l.position.set(0.02, 0.055, -0.02); g.add(l);
+  }
+  if (k >= 2) {                                                                                          // saco de papel dobrado
+    const b = new THREE.Group(); b.position.set(-0.08, 0.05, 0.1); b.rotation.y = -0.35; g.add(b);
+    b.add(at(mesh(new RoundedBoxGeometry(0.17, 0.17, 0.11, 1, 0.01), mKraft), 0, 0.085, 0));
+    b.add(at(mesh(new THREE.BoxGeometry(0.168, 0.05, 0.04), mKraftDk), 0, 0.18, 0, 0.25, 0, 0));
+    b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.004), mBH), 0, 0.1, 0.057));
+  }
+  if (k >= 3) {                                                                                          // copo com tampa e canudo
+    const c = new THREE.Group(); c.position.set(0.1, 0.05, 0.11); g.add(c);
+    c.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.038, 0.14, 24), mCup), 0, 0.07, 0));
+    c.add(at(mesh(new THREE.CylinderGeometry(0.0505, 0.0465, 0.04, 24), mBH), 0, 0.075, 0));
+    c.add(at(mesh(new THREE.SphereGeometry(0.052, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), mCupLid), 0, 0.14, 0, 0, 0, 0));
+    c.add(rod(V(0, 0.15, 0), V(0.02, 0.25, 0.012), 0.007, mBH, 8));
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
 
@@ -519,7 +550,7 @@ function buildRider(kind) {
   return { group: g, body, rig, cap, helmet };
 }
 
-// IK do braço (ombro → cotovelo → punho) no espaço do tronco, com o cotovelo para o lado do polo; a mão segue hd.
+// IK do braço (ombro → cotovelo → punho) no espaço do tronco, com o cotovelo para o lado do polo. Retorna a dobra do cotovelo.
 const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _fd = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _zz = new THREE.Vector3(0, 0, 1);
@@ -557,7 +588,7 @@ const HAND_F = new THREE.Vector3(1, -0.32, 0).normalize();
 // ---------------------------------------------------------------------------------------------------------------------
 /**
  * Bicicleta ou moto com o personagem: object (grupo para pôr na raiz da van), tick(dt, s) a cada quadro, reset(), setRider(on),
- * setCargo({ kind, n, open }), cargoLocal (ponto de onde sai a carga, no espaço do veículo), jolt(k).
+ * setCargo({ kind, n, open }), cargoWorld(out) (ponto do mundo de onde sai a carga), jolt(k).
  * s: { moved (andado no quadro, + à frente), speed, turnRate (rad/s), steer (−1..1 do volante, ou null = pela curva), drive
  *      (acelerador: >0 pedala/acelera, 0 solto, <0 freia/ré), riderOn }
  */
@@ -688,9 +719,8 @@ export function createRide(kind) {
       const pedalling = on && drive > 0 && speed > -0.05 && stand < 0.5;
       pedalAmt += ((pedalling ? 1 : 0) - pedalAmt) * Math.min(1, dt * 6);
       if (pedalling) crank += Math.max(0.02 * dt * 6, Math.max(0, moved) / Vm.RW / 2.5);
-      else {
-        const goal = stand > 0.5 ? Math.PI / 2 : Math.PI / 2;
-        const tgt = goal + Math.round((crank - goal) / Math.PI) * Math.PI;
+      else {                                                                                             // pedais nivelados (parado: o direito à frente)
+        const per = stand > 0.5 ? 2 * Math.PI : Math.PI, tgt = Math.PI / 2 + Math.round((crank - Math.PI / 2) / per) * per;
         crank += (tgt - crank) * Math.min(1, dt * 3.5);
       }
       crank = crank % (Math.PI * 4);
@@ -727,8 +757,8 @@ export function createRide(kind) {
     const slot = Vm.cargo;
     while (slot.children.length) { const o = slot.children[0]; slot.remove(o); o.traverse(x => { if (x.isMesh && x.geometry && !x.geometry.userData.keep && x.geometry !== (BOTTLE && BOTTLE.glass) && x.geometry !== (BOTTLE && BOTTLE.milk) && x.geometry !== (BOTTLE && BOTTLE.cap)) x.geometry.dispose(); }); }
     if (!k || n <= 0) return;
-    if (bike) slot.add(k === 'carta' ? buildLetters(n) : k === 'leite' ? buildBottles(n) : buildBoxes(n, false));
-    else slot.add(buildBoxes(n, true));
+    if (bike) slot.add(k === 'carta' ? buildLetters(n) : k === 'leite' ? buildBottles(n) : buildParcels(n));
+    else slot.add(buildFood(n));
   }
 
   reset(true);

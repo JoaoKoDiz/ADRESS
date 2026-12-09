@@ -41,6 +41,8 @@ export function createInput(onFirstKey) {
     lift: () => (any('Space') ? 1 : 0) - (any('ShiftLeft', 'ShiftRight') ? 1 : 0),
     fire: () => pressed.has('KeyF'),
     missions: () => pressed.has('KeyM'),
+    /** Carreira (lotes do BiteHop): troca o pedido selecionado. */
+    order: () => pressed.has('KeyQ'),
     endFrame: () => pressed.clear(),
     // usados pelos testes automatizados
     _press(code) { pressed.add(code); },
