@@ -1461,7 +1461,7 @@ const LOT_VOICE = {
     wrong: [x => `${x.o.N}? Não, eu pedi ${x.w.a}.`, x => `Não é ${x.o.esse}. Meu pedido é ${x.w.a}.`],
     notClient: [x => `${x.o.N}? Não pedi nada hoje.`, () => 'Não pedi comida. Deve ser de outra pessoa.'],
     already: [x => `${cap(x.w.meu)} já ${x.w.chegou}. Obrigad{o}.`, () => 'O meu já chegou. Obrigad{o}.'],
-    ok: [x => `É ${x.o.a} que eu pedi. Valeu!`, x => `${x.o.N} certinh${x.o.end}. Obrigad{o}.`],
+    ok: [x => `${x.o.pl ? 'São' : 'É'} ${x.o.a} que eu pedi. Valeu!`, x => `${x.o.N} certinh${x.o.end}. Obrigad{o}.`],
     okAgain: [x => `Agora sim: ${x.o.esse} é ${x.o.mine}.`, () => 'Agora sim, esse é o meu pedido.'],
   },
   distraido: {
@@ -1476,7 +1476,7 @@ const LOT_VOICE = {
   falante: {
     pickup: [x => `Caprichamos hoje: ${x.list}. Vai com cuidado!`, x => `Olha só que pedido bonito: ${x.list}. Boa entrega!`],
     again: ['Voltou pra conversar? Já levou tudo, mas pode voltar sempre!', 'Já tá tudo com você! Corre, que o povo tá com fome.'],
-    wrong: [x => `${x.o.N}? Ah, não! Eu pedi ${x.w.a}, e tô morrendo de fome.`, x => `Que cheiro bom, mas eu pedi ${x.w.a}. ${x.o.N}, aposto que é ${x.deWho}.`],
+    wrong: [x => `${x.o.N}? Ah, não! Eu pedi ${x.w.a}, e tô morrendo de fome.`, x => `Que cheiro bom, mas eu pedi ${x.w.a}. ${x.o.N}, aposto que ${x.o.pl ? 'são' : 'é'} ${x.deWho}.`],
     notClient: [x => `Não pedi nada, mas que cheiro bom! Deve ser ${x.praWho}.`, x => `${x.o.N}? Não é meu, mas agora fiquei com vontade.`],
     already: [x => `${cap(x.w.meu)} já ${x.w.chegou} e já ${x.w.ta} pela metade! Obrigad{o} de novo.`],
     ok: [x => `${x.o.N}! Já tava contando os minutos.`, x => `Que maravilha, ${x.o.a} ${x.o.temp}! Vou contar pra todo mundo.`],
@@ -1485,7 +1485,7 @@ const LOT_VOICE = {
   brincalhao: {
     pickup: [x => `Toma: ${x.list}. Se sobrar, é meu!`, x => `Leva ${x.list}. E nada de beliscar no caminho, hein?`],
     again: ['Veio buscar sobremesa? Já levou tudo!', 'Esqueceu de mim? Já tá tudo com você.'],
-    wrong: [x => `${x.o.N}? Bem que eu queria, mas pedi ${x.w.a}.`, x => `Tentador, ${x.o.esse}… mas o meu é ${x.w.a}.`],
+    wrong: [x => `${x.o.N}? Bem que eu queria, mas pedi ${x.w.a}.`, x => `Tentador${x.o.f ? 'a' : x.o.pl ? 'e' : ''}${x.o.pl ? 's' : ''} ${x.o.esse}… mas o meu é ${x.w.a}.`],
     notClient: [x => `Se eu tivesse pedido ${x.o.a}, já tinha aberto a porta correndo.`, () => 'Não pedi nada… mas aceito uma provinha!'],
     already: [() => 'O meu já chegou! Agora só se for sobremesa.', x => `${cap(x.w.meu)} já ${x.w.ta} aqui! Quer repetir a entrega?`],
     ok: [x => `${x.o.N} ${x.o.temp}! Melhor parte do dia.`, x => `Chegou ${x.o.a}! Vou até dançar.`],
@@ -1503,7 +1503,7 @@ const LOT_VOICE = {
   desconfiado: {
     pickup: [x => `Confere aí: ${x.list}. Tudo lacrado.`, x => `Pode contar: ${x.list}. Nada faltando.`],
     again: ['Já levou tudo. Voltou por quê?', 'Hmm. Já entreguei tudo pra você.'],
-    wrong: [x => `${x.o.N}? Eu pedi ${x.w.a}. Confere esse pedido aí.`, x => `Hmm. Isso é ${x.o.a}, e eu pedi ${x.w.a}.`],
+    wrong: [x => `${x.o.N}? Eu pedi ${x.w.a}. Confere esse pedido aí.`, x => `Hmm. Isso ${x.o.pl ? 'são' : 'é'} ${x.o.a}, e eu pedi ${x.w.a}.`],
     notClient: [() => 'Não pedi nada. E não vou pagar o que não pedi.', () => 'Hmm. Ninguém aqui pediu comida.'],
     already: [() => 'Já recebi o meu. Tá querendo entregar duas vezes?', x => `${cap(x.w.meu)} já ${x.w.chegou}. Conferi.`],
     ok: [x => `Lacrad${x.o.end} e ${x.o.temp}. Pode deixar.`, x => `${x.o.N}… confere. Obrigad{o}.`],

@@ -296,6 +296,34 @@ function buildCore(houseIndex, { shirt, hair, ven = false, look = null, V = VEN_
   pkg.add(at(box(0.12, 0.505, 0.51, TAPE), 0, 0, 0));
   pkg.add(at(box(0.73, 0.06, 0.51, TAPE), 0, 0.12, 0));
   body.add(pkg);
+  // Carreira de bicicleta/moto: o que chega às mãos segue a carga (handoff.kind) — maço de cartas, garrafas de leite ou a
+  // sacola do BiteHop; sem kind (van, Modo Livre), a caixa de sempre. Cada uma é montada só na 1ª vez que aparece.
+  const alts = {};
+  let held = pkg;
+  const altPkg = kind => {
+    if (kind in alts) return alts[kind];
+    let g = null;
+    if (kind === 'carta') {
+      g = new THREE.Group();
+      for (let k = 0; k < 3; k++) g.add(at(box(0.46, 0.3, 0.025, k === 1 ? '#f1e4c4' : '#fbf6ea'), 0.02 * (k - 1), 0.012 * k, 0.03 * (k - 1), 0, 0, 0.06 * (k - 1)));
+      g.add(at(box(0.07, 0.085, 0.012, '#c0392b'), 0.16, 0.1, 0.05));                          // selo
+      g.add(at(box(0.48, 0.03, 0.1, '#b98a4e'), 0, 0.02, 0));                                   // barbante do maço
+    } else if (kind === 'leite') {
+      g = new THREE.Group();
+      for (const x of [-0.1, 0.1]) {
+        g.add(at(cyl(0.085, 0.095, 0.32, '#f6f6f0', 12), x, -0.02, 0));
+        g.add(at(cyl(0.048, 0.08, 0.1, '#f6f6f0', 12), x, 0.19, 0));
+        g.add(at(cyl(0.054, 0.054, 0.035, x < 0 ? '#2f7fd0' : '#d0402f', 12), x, 0.255, 0)); // tampinha colorida
+      }
+    } else if (kind === 'comida') {
+      g = new THREE.Group();
+      g.add(box(0.4, 0.46, 0.26, '#c9a070'));
+      g.add(at(box(0.41, 0.06, 0.27, '#b0875a'), 0, 0.23, 0));                                 // dobra da sacola
+      g.add(at(box(0.18, 0.13, 0.01, '#E8431E'), 0, 0.02, 0.135));                             // selo do BiteHop
+    }
+    if (g) { dynamic(g); g.visible = false; g.position.copy(pkg.position); body.add(g); bakeStatic(g); }
+    return (alts[kind] = g);
+  };
 
   // balões: um sprite só; a textura muda com o humor/temperamento
   const bubble = new THREE.Sprite(bubbleMaterial('angry'));
@@ -341,7 +369,7 @@ function buildCore(houseIndex, { shirt, hair, ven = false, look = null, V = VEN_
     const happy = mood === 'happy', door = mood === 'door';
     bubble.material = bubbleMaterial(happy ? 'happy' : temper || 'angry');
     bubble.visible = !door && !happy;                            // (coração: só quando a encomenda chega às mãos)
-    pkg.visible = false;
+    held.visible = false; held = pkg;
     src = null; ptQ = null;
     if (nm === 'angry' && pointAt) {                            // a fala diz onde fica ("na quadra da frente", "aqui do lado"…): aponta para lá
       root.updateMatrixWorld(true);
@@ -356,6 +384,7 @@ function buildCore(houseIndex, { shirt, hair, ven = false, look = null, V = VEN_
     pointAt = null;
     if (happy) {
       const H = handoff; handoff = null;
+      if (H && H.kind) held = altPkg(H.kind) || pkg;               // (bicicleta/moto: cartas, leite, comida)
       if (H) {                                                   // ponto de partida: o lado da van (ou as mãos do personagem) virado para o morador
         root.updateMatrixWorld(true);
         const me = root.getWorldPosition(_v), dx = me.x - H.x, dz = me.z - H.z, d = Math.hypot(dx, dz) || 1;
@@ -474,10 +503,10 @@ function buildCore(houseIndex, { shirt, hair, ven = false, look = null, V = VEN_
     // encomenda: do lado da van (ou de perto do portão) até as mãos, num arco curto; depois, junto ao peito
     if (mood === 'happy') {
       const from = src || pkgFrom, e = ss(tau / 0.45);
-      pkg.visible = true;
+      held.visible = true;
       _v.copy(from).lerp(HOLD, e); _v.y += Math.sin(Math.PI * e) * (src ? 1.1 : 0.4);
-      pkg.position.copy(_v);
-      pkg.rotation.set(0, (1 - e) * 1.6, (1 - e) * 0.5 + Math.sin(clock * 6) * 0.04 * ss((tau - 0.75) / 0.3));
+      held.position.copy(_v);
+      held.rotation.set(0, (1 - e) * 1.6, (1 - e) * 0.5 + Math.sin(clock * 6) * 0.04 * ss((tau - 0.75) / 0.3));
       if (tau >= 0.45 && !bubble.visible) { bubble.visible = true; popT = 0; }
     }
     const pop = popT < 0.3 ? 0.55 + 0.45 * ss(popT / 0.16) + 0.12 * Math.sin(Math.min(1, popT / 0.3) * Math.PI) : 1;

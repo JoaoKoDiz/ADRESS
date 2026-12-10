@@ -1219,7 +1219,7 @@ function showRoleNote(E) {
   const bi = E.kind === 'bitehop';
   const box = document.querySelector('.gamenote'); if (box) box.classList.add('rolenote');   // (duas linhas: o cargo e o que mudou)
   talkBox.note('NOVO TRABALHO', bi ? [{ b: 'Entregador do BiteHop' }, '\nMoto liberada e Bairro 4 aberto.']
-    : ['Você foi contratado pelo ', { b: 'Correio Ipê' }, '!\nSua primeira van ADRESS espera no Bairro 7.'], () => {
+    : ['Você foi contratado pelo ', { b: 'Correio\u00a0Ipê' }, '!\nSua primeira van ADRESS espera no Bairro\u00a07.'], () => {
     if (box) box.classList.remove('rolenote');
     jobs.markSeen(E.kind);
     if (!bi) { careerMap.eventSwap(); audio.success(); }   // Ipê: depois do aviso, a moto vira a van
@@ -1346,7 +1346,7 @@ function showComanda() {
   pickupNote = true; setState('fuel');
   const parts = [];
   os.forEach((o, i) => parts.push((i ? '\n' : '') + (o.icon ? o.icon + ' ' : ''), { b: o.n }, ` para ${o.name}: ${o.clueText}.`));
-  parts.push(`\n\nEntregue na ordem que quiser. ${touchOn ? 'Toque no pedido (ou em “Trocar pedido”) para trocar.' : 'Aperte Q ou clique no pedido para trocar.'}`);
+  parts.push(`\n\nEntregue na ordem que quiser. ${touchOn ? 'Toque no pedido (ou em “Trocar”) para trocar.' : 'Aperte Q ou clique no pedido para trocar.'}`);
   const box = document.querySelector('.gamenote'); if (box) box.classList.add('comanda');
   talkBox.note(`COMANDA · ${(pk && pk.label ? pk.label : 'Pedidos').toUpperCase()}`, parts, () => {
     if (box) box.classList.remove('comanda');
@@ -1355,6 +1355,9 @@ function showComanda() {
 }
 { const st = document.createElement('style');            // comanda: uma linha por pedido, alinhada à esquerda
   st.textContent = '.gamenote.comanda { width: min(660px, 92%); } .gamenote.comanda .gamenote-text { white-space: pre-line; text-align: left; font-size: .92em; }'
+    // celular deitado (tela baixa): mais larga e mais baixa, para caber entre MISSÕES (em cima) e MENU/música/DICA (embaixo)
+    + ' @media (orientation: landscape) and (max-height: 460px) { .gamenote.comanda { width: min(820px, 94%); padding: 10px 22px 26px; top: calc(50% - 6px); }'
+    + ' .gamenote.comanda .gamenote-label { margin-bottom: 5px; } .gamenote.comanda .gamenote-text { font-size: .86em; line-height: 1.34; } }'
     + ' .gamenote.rolenote .gamenote-text { white-space: pre-line; line-height: 1.55; }'                 // aviso do novo trabalho (mapa)
     + ' body.scene-nocount .ahud-count { visibility: hidden; }';                                          // cena da chave (Bairro 7): sem o contador
   document.head.appendChild(st); }
@@ -3388,7 +3391,12 @@ function update(dt, t) {
         } else if (!dialog.narrator) {
           // entrega certa: a encomenda sai do lado da van (ou das mãos do personagem, a pé) e vai para as mãos do morador;
           // errada: a reação segue o temperamento dele (e reconhece quando o jogador insiste na mesma casa)
-          if (ok) setResidentHandoff(footDelivery ? { x: walker.x, y: walker.floor + 1.1, z: walker.z, r: 0.45 } : van.cargoPoint());
+          if (ok) {
+            const hp = footDelivery ? { x: walker.x, y: walker.floor + 1.1, z: walker.z, r: 0.45 } : van.cargoPoint();
+            // Carreira: cartas/leite/comida chegam às mãos como são (bicicleta/moto já dizem; van e entregas a pé, pelo serviço)
+            if (!hp.kind && gameMode === 'career' && game.job && game.job.cargo !== 'encomenda') hp.kind = game.job.cargo;
+            setResidentHandoff(hp);
+          }
           if (ok && game.lot) cargoOpenT = 1.4;                       // (a tampa da bag abre na entrega)
           // aponta para a próxima casa só quando a própria fala já diz onde ela fica (quadra da frente, do lado, perto, outro lado do canal)
           setResidentPoint(!ok && dialog.info && (dialog.facts || []).some(f => POINT_REL.has(f)) ? doorPoint(game.slotOf[dialog.info.h]) : null);
@@ -3812,7 +3820,7 @@ function updateHUD() {
   let orderCard = null;                              // Carreira (lotes): o pedido selecionado no lugar da pista
   if (state === 'dialog') {
     const part = !!dialog.ok && !dialog.success;     // pedido certo no meio do lote
-    hud.setSub(dialog.success ? (jobRes ? '✔ Serviço concluído!  ·  [E] continuar' : '✔ Entrega concluída!  ·  [E] continuar') : part ? `✔ Pedido entregue (${game.doneCount}/${game.total})  ·  [E] continuar` : '[E] ou Espaço: continuar',
+    hud.setSub(dialog.success ? (jobRes ? `✔ Serviço concluído! +${formatMoney(jobRes.fee)}  ·  [E] continuar` : '✔ Entrega concluída!  ·  [E] continuar') : part ? `✔ Pedido entregue (${game.doneCount}/${game.total})  ·  [E] continuar` : '[E] ou Espaço: continuar',
       dialog.success || part ? 'success' : 'cont');
     hud.setMain(dialog.narrator ? dialog.text : `${dialog.name}: “${dialog.text}”`, dialog.success || part ? 'success' : 'dialog');   // narrador: só o pensamento, entre parênteses
   } else {

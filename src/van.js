@@ -647,7 +647,7 @@ export function createVan(scene, opts) {
     get camScale() { return P.cam; },
     /** Ponto do mundo de onde sai a carga entregue ({ x, y, z, r }: r = afastamento para o lado do morador). Van: como antes. */
     cargoPoint() {
-      if (ride && !hullHidden) { const p = ride.cargoWorld(_cp); return { x: p.x, y: p.y, z: p.z, r: vkind === 'bike' ? 0.22 : 0.3 }; }
+      if (ride && !hullHidden) { const p = ride.cargoWorld(_cp); return { x: p.x, y: p.y, z: p.z, r: vkind === 'bike' ? 0.22 : 0.3, kind: cargo ? cargo.kind : null }; }   // (kind: o que chega às mãos do morador — cartas, leite, comida)
       return { x, y: root.position.y + 1.6, z, r: 1.35 };
     },
     /** Carga visível: { kind: 'carta'|'leite'|'comida'|'encomenda'|null, n, open } — cartas ou garrafas de leite na cesta da

@@ -369,6 +369,13 @@ export class Game {
       const want = job.pick ? test(job.pick) : () => true;
       const ord = shuffle(dest.filter(h => client(h) && want(h))).concat(shuffle(dest.filter(h => client(h) && !want(h))), shuffle(dest.filter(h => !client(h))));
       this.lot = { sel: 0, orders: items.map((item, i) => ({ i, item, h: ord[i], name: speaker(ord[i]), clue: makeClue(ord[i], this.pool), done: false })).filter(o => o.h != null) };
+      if (this.ensure && !job.pick && this.lot.orders.length) {          // garantias das missões (Bairro 6: "Confundi as cores") também no lote:
+        const os = this.lot.orders, r0 = this.route, c0 = this.clues;  // os clientes fazem o papel da rota (casa vermelha/azul com a cor na pista)
+        this.route = os.map(o => o.h); this.clues = os.map(o => o.clue);
+        try { this.ensure(this, dest.filter(client)); } catch (e) { /* fica o sorteio */ }
+        os.forEach((o, i) => { const h = this.route[i]; if (h != null && h !== o.h) { o.h = h; o.name = speaker(h); } if (this.clues[i]) o.clue = this.clues[i]; });
+        this.route = r0; this.clues = c0;
+      }
       this.jobSync();
       return { kind: 'lot', orders: this.orders, pickup: this.pickup };
     }

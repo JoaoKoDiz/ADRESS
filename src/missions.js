@@ -2,7 +2,7 @@
 // Quase a tela inteira; nas bordas aparece o mapa desfocado. 5 missões por bairro, cada uma com
 // nome, descrição, barra de progresso (cinza → verde) e contagem; no canto, quantas das 5 foram concluídas.
 
-import { JOB_LAST } from './jobs.js';
+import { JOB_LAST, vehicleWord } from './jobs.js';
 
 // Missões por fase (nível). id liga a missão à regra em career.js; goal = quanto precisa para concluir.
 // Fases sem missões definidas usam o modelo (sem id: não avançam ainda).
@@ -177,6 +177,8 @@ export function createMissions(store) {
   closeBtn.addEventListener('click', () => close());
 
   let open = false;
+  // Bairros 1–6 da Carreira são jogados de bicicleta/moto (o serviço define o veículo): as descrições dizem o veículo certo
+  const descFor = (i, d) => (i <= 5 ? d.replace(/Saia da van/g, 'Desça da van').replace(/\bvan\b/g, vehicleWord(i)) : d);
   function render(i) {
     const ms = MISSIONS[i], prog = store.progress[i];
     title.textContent = `MISSÕES · ${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}${LEVEL_NAMES[i] ? ' — ' + LEVEL_NAMES[i].toUpperCase() : ''}`;
@@ -193,7 +195,7 @@ export function createMissions(store) {
       const pend = p < m.goal && store.isPending && store.isPending(i, k);   // cumprida nesta partida: falta terminar com a entrega certa
       return `<div class="mission${p >= m.goal ? ' done' : ''}">
         <div class="mission-name">${m.name}</div>
-        <div class="mission-desc">${m.desc}</div>
+        <div class="mission-desc">${descFor(i, m.desc)}</div>
         <div class="mission-row"><div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
         <div class="mission-num">${Math.min(p, m.goal)}/${m.goal}</div></div>
         ${pend ? '<div class="mission-pend">Pendente: conclua esta partida com a entrega certa para salvar.</div>' : ''}
