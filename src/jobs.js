@@ -36,6 +36,12 @@ const ITEM = {
   lunchbox: I('Marmita', 'a marmita', '🍱'), juice: I('Suco', 'o suco', '🧃'),
   soup: I('Sopa', 'a sopa', '🥣'), homeBread: I('Pão caseiro', 'o pão caseiro', '🍞'),
   feijoada: I('Feijoada', 'a feijoada', '🍲'),
+  // lotes com o mesmo tipo de prato: sabores diferentes (cada cliente pediu o seu; oferecer o outro é pedido errado)
+  pizzaCal: I('Pizza de calabresa', 'a pizza de calabresa', '🍕'), pizzaCheese: I('Pizza de queijo', 'a pizza de queijo', '🍕'),
+  boxChicken: I('Marmita de frango', 'a marmita de frango', '🍱'), boxBeef: I('Marmita de carne', 'a marmita de carne', '🍱'),
+  boxFish: I('Marmita de peixe', 'a marmita de peixe', '🍱'), boxVeg: I('Marmita vegetariana', 'a marmita vegetariana', '🥗'),
+  soupVeg: I('Sopa de legumes', 'a sopa de legumes', '🥣'), soupGreen: I('Caldo verde', 'o caldo verde', '🥣'),
+  kale: I('Couve com farofa', 'a couve com farofa', '🥬'),
 };
 // ---- pontos de retirada (label = nome curto; where = "na Lanchonete"; foot = retirada a pé) ----
 const SHOP = (h, label) => ({ type: 'shop', h, label, where: 'na ' + label });
@@ -79,17 +85,17 @@ export const JOBS = [
   ],
   // Bairro 5 — Ofício (lotes de 3)
   [
-    lot('pizza', 'Noite da pizza', 'Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 58, [ITEM.pizza, ITEM.pizza, ITEM.soda], PICK_LANCH),
+    lot('pizza', 'Noite da pizza', 'Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 58, [ITEM.pizzaCal, ITEM.pizzaCheese, ITEM.soda], PICK_LANCH),
     lot('padaria', 'Encomendas da Padaria', 'Sonho, pão e bolo para três casas diferentes.', 55, [ITEM.sonho, ITEM.bread, ITEM.cake], PICK_PADARIA),
     lot('sorvetes', 'Sorvetes da Sorveteria', 'Só dois pedidos, mas corra antes que derretam!', 44, [ITEM.acai, ITEM.popsicle], PICK_SORV),
     lot('rush', 'Hora do rush', 'O pedido grande do dia: três clientes com fome esperando.', 90, [ITEM.burger, ITEM.pizza, ITEM.pastel], PICK_LANCH, { special: true }),
   ],
   // Bairro 6 — Mirante (retirada no portão da Dona Cotinha)
   [
-    lot('marmitas', 'Marmitas da Dona Cotinha', 'A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 60, [ITEM.lunchbox, ITEM.lunchbox, ITEM.juice], PICK_COTINHA),
-    lot('sopa', 'Sopa de inverno', 'Sopa quentinha e pão caseiro para os dias frios.', 58, [ITEM.soup, ITEM.soup, ITEM.homeBread], PICK_COTINHA),
-    lot('feijoada', 'Feijoada de sábado', 'Duas feijoadas caprichadas para o almoço de sábado.', 50, [ITEM.feijoada, ITEM.feijoada], PICK_COTINHA),
-    lot('almocoPredio', 'Almoço do prédio', 'Três marmitas para moradores dos prédios. Haja elevador!', 95, [ITEM.lunchbox, ITEM.lunchbox, ITEM.lunchbox], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
+    lot('marmitas', 'Marmitas da Dona Cotinha', 'A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 60, [ITEM.boxChicken, ITEM.boxBeef, ITEM.juice], PICK_COTINHA),
+    lot('sopa', 'Sopa de inverno', 'Sopa quentinha e pão caseiro para os dias frios.', 58, [ITEM.soupVeg, ITEM.soupGreen, ITEM.homeBread], PICK_COTINHA),
+    lot('feijoada', 'Feijoada de sábado', 'Feijoada caprichada e a couve com farofa, para dois clientes no sábado.', 50, [ITEM.feijoada, ITEM.kale], PICK_COTINHA),
+    lot('almocoPredio', 'Almoço do prédio', 'Três marmitas para moradores dos prédios. Haja elevador!', 95, [ITEM.boxChicken, ITEM.boxFish, ITEM.boxVeg], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
   ],
   // Bairro 7 — Altitude (van do Correio Ipê)
   [
