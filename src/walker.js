@@ -32,8 +32,10 @@ export function createWalker(scene) {
   const hits = (x, z, boxes) => (area && !area(x, z)) || boxes.some(b => x > b.x0 - RADIUS && x < b.x1 + RADIUS && z > b.z0 - RADIUS && z < b.z1 + RADIUS && (!b.r || Math.hypot(x - b.cx, z - b.cz) < b.r + RADIUS) && (!b.obb || obbHits(b.obb, x, z, RADIUS)));   // (b.obb: casa girada)   // (b.r: obstáculo redondo, Órbita)
   // a van é um círculo (raio van.footR: 2,5 na van, menor na bicicleta/moto); se o personagem já está dentro dele (acabou de
   // descer), só impede de entrar mais fundo
+  // (veículos compridos — caminhonete, trenó, carruagem com o cavalo — são uma cápsula: van.footDist)
   const footR = van => (van.footR !== undefined ? van.footR : 2.5);
-  const hitsVan = (x, z, van) => { const d = Math.hypot(x - van.x, z - van.z); return d < footR(van) + RADIUS && d < Math.hypot(st.x - van.x, st.z - van.z) - 1e-6; };
+  const footD = (x, z, van) => (van.footDist ? van.footDist(x, z) : Math.hypot(x - van.x, z - van.z) - footR(van));
+  const hitsVan = (x, z, van) => { const d = footD(x, z, van); return d < RADIUS && d < footD(st.x, st.z, van) - 1e-6; };
   const blocked = (x, z, boxes, van) => hits(x, z, boxes) || hitsVan(x, z, van);
 
   let floorY = 0;                              // altura do chão (0; no terraço de um prédio, a laje)
@@ -228,7 +230,7 @@ export function createWalker(scene) {
     placeBesideVan(van, boxes, strict = false) {
       const fx = Math.cos(van.heading), fz = Math.sin(van.heading);
       lastSide = 0; vel = 0; script = null; visOff = 0;
-      const two = van.vehicle !== undefined && van.vehicle !== 'van';  // bicicleta/moto: desce direto ao lado (sem o passo pela porta da cabine)
+      const two = van.door !== undefined ? !van.door : van.vehicle !== undefined && van.vehicle !== 'van';  // bicicleta/moto/trenó: desce direto ao lado (sem o passo pela porta)
       for (const d of van.sideDist || [3.4, 4.2, 5.0]) for (const side of [1, -1]) {
         yAbs = -999;                                                   // (gravidade baixa: começa apoiado no chão)
         const x = van.x + side * fz * d, z = van.z - side * fx * d;

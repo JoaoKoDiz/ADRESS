@@ -81,6 +81,20 @@ export function phrase(tags) {
 // ---------------------------------------------------------------------------------------------------------------------
 // nome + fala: até 2 linhas no computador e no celular deitado; no celular em pé (tela estreita), mais curta
 const limit = () => (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 600 ? 126 : 150);
+/** Comentário da DICA: até onde nome + fala podem ir sem a barra ganhar uma linha (o HUD reduz a fonte até a mínima; medido
+ *  na barra real: celular em pé 360 px → 131, 390 → 144; celular deitado → 148; janela de 600 px → 148, 640 → 153, 700 → 168,
+ *  800 → 197, 1000 ou mais → 250; aqui com 1–3 de folga e no máximo 200). Assim o morador comenta mesmo quando a pista é
+ *  longa; se nem o mais curto couber, entra a versão bem curta (HIT_TINY) assim mesmo: o comentário nunca fica de fora. */
+const HIT_W = [[600, 146], [640, 151], [700, 165], [800, 194], [1000, 240]];
+const hitMax = () => {
+  if (typeof window === 'undefined' || !(window.innerWidth > 0)) return 172;
+  const w = window.innerWidth, h = window.innerHeight || 800;
+  if (w < 600) return Math.min(143, 130 + (w - 360) * 0.43);
+  if (h <= 560 && w > h) return 147;
+  let i = 1; while (i < HIT_W.length - 1 && w > HIT_W[i][0]) i++;
+  const [x0, y0] = HIT_W[i - 1], [x1, y1] = HIT_W[i];
+  return Math.min(200, Math.floor(y0 + (y1 - y0) * Math.max(0, Math.min(1, (w - x0) / (x1 - x0)))));
+};
 const FEM = /^(Dona|Signora|Dra\.|Mestra|Taverneira|Porteira|Padeira|Florista|Atendente da|Balconista)\b/;
 const SMALL = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'em']);
 const titleCase = s => s.toLowerCase().split(' ').map((w, i) => (/\d/.test(w) ? w.toUpperCase() : i && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
@@ -174,7 +188,18 @@ function fit(name, parts, used) {
   const idx = pri => P.map((p, i) => i).filter(i => P[i].pri === pri);
   for (const i of [2, 0, 1].flatMap(idx)) { if (total() <= max) break; const s = P[i].alts.map(P[i].pri === 1 ? shortReact : x => x).reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }   // 1º encurta: lugar, informação, reação
   for (const i of [2, 1].flatMap(idx)) { if (total() <= max) break; ch[i] = null; }                                                                 // depois tira: lugar, reação
+  for (const i of idx(3)) { if (total() <= max) break; const s = P[i].alts.reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }   // comentário da DICA: encurta por último
+  const roomy = () => total() <= Math.max(max, hitMax() - name.length - 4);                                                       // (o comentário pode passar do limite até o que ainda cabe na barra, hitMax)
+  for (const i of idx(3)) { if (roomy()) break; if (P[i].tiny && P[i].tiny.length < ch[i].length) ch[i] = P[i].tiny; }   // último recurso: a versão bem curta, que entra sempre (no celular estreito, com pista longa, a barra pode ganhar uma linha)
   return ch.filter(Boolean).join(' ');
+}
+/** Reação à DICA (pri 3, sempre antes da resposta): palavras para a construção do morador. */
+const HIT_OWN = new Set(['house', 'ven', 'fav', 'gard', 'mdh', 'row', 'mvh']);
+function hitWords(h) {
+  const H = HOUSES[h], k = H.kind || 'house';
+  if (k === 'fav') return { casa: 'a minha casa', no: 'na minha laje', tel: 'minha laje', o: 'a laje' };   // Morro: casas de laje
+  if (HIT_OWN.has(k) || (k === 'farm' && H.type === 'house')) return { casa: 'a minha casa', no: 'no meu telhado', tel: 'meu telhado', o: 'o telhado' };
+  return { casa: ref(h).a, no: 'no telhado', tel: 'o telhado', o: 'o telhado' };                           // prédio, loja, oficina, celeiro, módulo…
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -275,6 +300,8 @@ export class Game {
     if (this.ensure) this.ensure(this, this.pool);           // garantias do bairro (ex.: Bairro 6)
     this.step = 0;                            // índice da casa indicada atualmente
     this.hintByNarrator = false;
+    this.hintHits = new Set();                // casas que a seta da DICA realmente atingiu nesta partida (o morador comenta uma vez)
+    this.hitNow = -1;
     this.visits = new Map();                  // visitas a cada casa nesta entrega
     this.people = new Map();                  // moradores desta partida: temperamento, atividade, falas já usadas
     this.usedActs = new Set();
@@ -307,6 +334,29 @@ export class Game {
   }
 
   get recipient() { return this.route[this.route.length - 1]; }
+
+  // ===================================================================================================================
+  // Reação à DICA: o main registra a casa no impacto da seta (hint.onLand). Na próxima tentativa de entrega ALI (visit),
+  // o morador comenta antes da resposta de sempre, na mesma fala, e o registro daquela casa some. Vizinhos não reagem.
+  // newRound (partida nova) apaga tudo; newDelivery (Livre, próxima encomenda na mesma partida) mantém.
+  // ===================================================================================================================
+  /** Fora dos serviços: o veículo local troca a palavra nas falas de sempre ("lembro da van" → "lembro do trenó"); com a van
+   *  (e nos menus) nada muda. Os serviços da Carreira têm a própria troca (jobSwap). */
+  setVehicle(kind) {
+    const w = { pickup: 'caminhonete', sled: 'trenó', cart: 'carruagem' }[kind], masc = kind === 'sled';
+    this.vehSwap = w ? s => s.replace(/\b(da|a|na|de) van\b/g, (m, p) => (masc ? { da: 'do', a: 'o', na: 'no', de: 'de' }[p] : p) + ' ' + w) : null;
+  }
+  markHintHit(h) { if (h != null && h >= 0 && HOUSES[h]) this.hintHits.add(h); }
+  clearHintHits() { this.hintHits.clear(); this.hitNow = -1; }
+  /** Comentário do morador da casa h sobre a seta (parte da fala, pri 3), só se a seta acertou esta casa e esta é a visita. */
+  hitPart(h, P) {
+    if (h == null || h < 0 || this.hitNow !== h || !P) return null;
+    const V = TALK.HIT[P.voice] || TALK.HIT.base, L = (V[P.t] && V[P.t].length ? V[P.t] : TALK.HIT.base[P.t]) || TALK.HIT.base.direto, w = hitWords(h);
+    const TV = TALK.HIT_TINY[P.voice] || TALK.HIT_TINY.base, tiny = TV[P.t] || TALK.HIT_TINY.base[P.t] || null;
+    const alts = L.map(f => (typeof f === 'function' ? f(w) : f));
+    this.hitAlts = tiny ? alts.concat(tiny) : alts;   // (visit confere qual entrou)
+    return { alts, tiny, pri: 3 };
+  }
 
   // ===================================================================================================================
   // Carreira (Bairros 1–12): o SERVIÇO da partida. newRound/newDelivery apagam o serviço; o main chama startJob de novo
@@ -488,8 +538,9 @@ export class Game {
     const name = pk.h != null ? pickupWho(pk, P.name) : P.name, T = TALK.LOT[P.t] || TALK.LOT.direto;
     const open = TALK.PICKUP_OPEN[pk.label] || TALK.PICKUP_OPEN[pk.type] || TALK.PICKUP_OPEN.shop;
     const x = { list: L ? itemList(L.orders.map(o => o.item)) : 'a encomenda', n: L ? L.orders.length : 1 };
-    const parts = again ? [{ alts: T.again, pri: 0 }]
-      : L ? [{ alts: open, pri: 2 }, { alts: T.pickup.map(f => f(x)), pri: 0 }] : [{ alts: open, pri: 0 }, { alts: TALK.PICKUP_ONE, pri: 2 }];
+    const hp = pk.h != null ? this.hitPart(pk.h, P) : null;             // (a seta da DICA acertou a loja/casa da retirada)
+    const parts = [hp].concat(again ? [{ alts: T.again, pri: 0 }]
+      : L ? [{ alts: open, pri: 2 }, { alts: T.pickup.map(f => f(x)), pri: 0 }] : [{ alts: open, pri: 0 }, { alts: TALK.PICKUP_ONE, pri: 2 }]);
     const text = fit(name, parts, P.used).replace(/\{o\}/g, P.fem ? 'a' : 'o');
     P.met = true;
     return { h: pk.h, name, text, success: false, ok: false, kind: again ? 'pickupDone' : 'pickup', order: -1, info: null, facts: [], temper: P.t, comanda: this.comanda() };
@@ -507,7 +558,7 @@ export class Game {
     const P = this.persona(h, lv), T = TALK.LOT[P.t] || TALK.LOT.direto;
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
     const done = (kind, alts, extra = {}) => {
-      const text = fit(P.name, [{ alts, pri: 0 }], P.used).replace(/\{o\}/g, P.fem ? 'a' : 'o');
+      const text = fit(P.name, [this.hitPart(h, P), { alts, pri: 0 }], P.used).replace(/\{o\}/g, P.fem ? 'a' : 'o');
       if (kind !== 'locked') P.met = true; else this.visits.set(h, n - 1);   // (antes da retirada não conta como visita)
       return { ...base, ...extra, name: P.name, kind, text, temper: P.t };
     };
@@ -584,24 +635,39 @@ export class Game {
   narratorVisit(h) {
     let text, success = false, kind = 'nohint';
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
-    if (h === this.recipient) { success = true; kind = 'ok'; text = pick(NARRATOR.success); this.delivered++; if (this.job) this.jobDone = true; }
+    const N = this.hitNow === h ? NARRATOR.hit : NARRATOR;               // (a seta da DICA acertou o telhado dele: o narrador nota, uma vez)
+    if (h === this.recipient) { success = true; kind = 'ok'; text = pick(N.success); this.delivered++; if (this.job) this.jobDone = true; }
     else {
       const idx = this.route.indexOf(h);
-      if (idx === this.step) { kind = 'hint'; this.step++; this.hintByNarrator = true; text = pick(NARRATOR.hint)(phrase(this.clues[this.step]), ref(this.route[this.step])); }
-      else if (idx >= 0 && idx < this.step) { kind = 'repeat'; text = choose(NARRATOR.repeat, this.narrUsed ||= new Set())(phrase(this.clues[idx + 1]), ref(this.route[idx + 1])); }
-      else if (n > 1) text = choose(NARRATOR.nohintAgain, this.narrUsed ||= new Set());   // (sem repetir a última)
-      else text = pick(NARRATOR.nohint);
+      if (idx === this.step) { kind = 'hint'; this.step++; this.hintByNarrator = true; text = pick(N.hint)(phrase(this.clues[this.step]), ref(this.route[this.step])); }
+      else if (idx >= 0 && idx < this.step) { kind = 'repeat'; text = choose(N.repeat, this.narrUsed ||= new Set())(phrase(this.clues[idx + 1]), ref(this.route[idx + 1])); }
+      else if (n > 1) text = choose(N.nohintAgain, this.narrUsed ||= new Set());   // (sem repetir a última)
+      else text = pick(N.nohint);
     }
     if (this.job && this.jobSwap) text = this.jobSwap(text);   // (Carreira: "a carta era dele mesmo"; no Livre nada muda)
     return { h, name: HOUSES[h].name, text, success, ok: success, kind, narrator: true };
   }
 
-  /** Tentativa de entrega na casa h (lv = bairro, índice 0–23). Retorna { h, name, text, success }. */
+  /** Tentativa de entrega na casa h (lv = bairro, índice 0–23). Retorna { h, name, text, success } (+ hintHit: o morador
+   *  comentou a seta da DICA que acertou a casa dele; o registro dessa casa é consumido aqui). */
   visit(h, lv = 0) {
+    this.hitNow = this.hintHits && this.hintHits.delete(h) ? h : -1; this.hitAlts = null;
+    try {
+      const r = this.visitOnce(h, lv);
+      if (r && this.hitNow === h) {
+        const note = r.narrator ? '(narrador)' : (this.hitAlts || []).find(a => r.text.startsWith(a)) || null;   // (testes: o comentário que entrou)
+        if (note) { r.hintHit = true; r.hintNote = note; }
+        else this.hintHits.add(h);   // (nem o comentário mais curto coube nesta fala: o registro fica e o morador comenta na próxima tentativa ali)
+      }
+      return r;
+    } finally { this.hitNow = -1; this.hitAlts = null; }
+  }
+
+  visitOnce(h, lv) {
     if (this.job && (this.lot || (this.jobPk && !this.jobPk.picked))) return this.lotVisit(h, lv);   // (Carreira: lote do BiteHop, ou antes da retirada)
     if (HOUSES[h].narrator) return this.narratorVisit(h);
     const P = this.persona(h, lv), V = TALK.VOICE[P.voice] || TALK.VOICE.base, T = V[P.t] || TALK.VOICE.base[P.t];
-    const W = this.job ? this.jobSwap : null;   // (serviço com carta/leite ou outro veículo: troca caixa→carta, van→bicicleta…; no Livre nada muda)
+    const W = this.job ? this.jobSwap : this.vehSwap || null;   // (serviço com carta/leite ou outro veículo: troca caixa→carta, van→bicicleta…; fora dele, só o veículo local: van→trenó…)
     const B = TALK.VOICE.base[P.t], get0 = k => { const t = T[k] && T[k].length ? T[k] : B[k]; return t.length < 2 && T !== B && /^(rep|nohint)/.test(k) ? t.concat(B[k] || []) : t; };   // (voz temática com uma só opção: soma as da base para a insistência não repetir igual)
     const get = W ? k => get0(k).map(x => (typeof x === 'string' ? W(x) : x)) : get0;
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
@@ -617,24 +683,27 @@ export class Game {
     };
     const tpl = W ? (k, I) => ({ alts: get(k).map(f => W(f(I.p, I.r))), pri: 0 }) : (k, I) => ({ alts: get(k).map(f => f(I.p, I.r)), pri: 0 });
     let kind = 'nohint';
+    // seta da DICA nesta casa: o comentário vem primeiro e toma o lugar da reação de quem atende (o que estava fazendo);
+    // a resposta e a informação continuam as de sempre
+    const hp = this.hitPart(h, P), react0 = r => (hp ? null : r);
     if (h === this.recipient) {                                   // entrega certa
       success = true; this.delivered++; kind = 'ok'; if (this.job) this.jobDone = true;
-      text = fit(P.name, [{ alts: P.met ? get('okAgain') : actOk, pri: 1 }, { alts: get('ok'), pri: 0 }], P.used);
+      text = fit(P.name, [hp, P.met ? { alts: get('okAgain'), pri: 1 } : react0({ alts: actOk, pri: 1 }), { alts: get('ok'), pri: 0 }], P.used);
     } else {
       const idx = this.route.indexOf(h);
       if (idx === this.step) {                                    // casa indicada: reação + o próximo palpite
         this.step++; this.hintByNarrator = false; kind = 'hint';
         info = infoOf(this.step);
         const react = n > 1 ? { alts: actBack, pri: 1 } : P.met ? { alts: get('again'), pri: 1 } : { alts: actFirst, pri: 1 };
-        text = fit(P.name, [react, tpl(n > 1 ? 'late' : 'hint', info), relPart(info.h)], P.used);
+        text = fit(P.name, [hp, react0(react), tpl(n > 1 ? 'late' : 'hint', info), relPart(info.h)], P.used);
       } else if (idx >= 0 && idx < this.step) {                   // já deu palpite: repete o mesmo, reconhecendo a insistência
         info = infoOf(idx + 1); kind = 'repeat';
-        const parts = n === 2 ? [{ alts: actBack, pri: 1 }, tpl('rep2', info)] : n === 3 ? [tpl('rep3', info)] : [tpl('repN', info)];
-        text = fit(P.name, [...parts, relPart(info.h)], P.used);
+        const parts = n === 2 ? [react0({ alts: actBack, pri: 1 }), tpl('rep2', info)] : n === 3 ? [tpl('rep3', info)] : [tpl('repN', info)];
+        text = fit(P.name, [hp, ...parts, relPart(info.h)], P.used);
       } else if (n === 1) {                                       // fora da indicação: não altera a rota
-        text = fit(P.name, [{ alts: P.met ? get('again') : actFirst, pri: 1 }, { alts: get('nohint'), pri: 0 }], P.used);
-      } else if (n === 2) text = fit(P.name, [{ alts: actBack, pri: 1 }, { alts: get('nohint2'), pri: 0 }], P.used);
-      else text = fit(P.name, [{ alts: get('nohintN'), pri: 0 }], P.used);
+        text = fit(P.name, [hp, react0({ alts: P.met ? get('again') : actFirst, pri: 1 }), { alts: get('nohint'), pri: 0 }], P.used);
+      } else if (n === 2) text = fit(P.name, [hp, react0({ alts: actBack, pri: 1 }), { alts: get('nohint2'), pri: 0 }], P.used);
+      else text = fit(P.name, [hp, { alts: get('nohintN'), pri: 0 }], P.used);
     }
     for (const k in TALK.REL) if (TALK.REL[k].some(x => text.includes(x))) facts.push(k);   // (para os testes: relações de lugar que entraram na fala)
     if (P.act === TALK.TWIN && TALK.TWIN.flat().some(x => text.includes(x))) facts.push('twin:' + P.twin);

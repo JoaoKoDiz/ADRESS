@@ -81,6 +81,7 @@ export function createHintArrow(scene, audio) {
     phase = 'stuck'; t = 0; shake = 1;
     arrow.position.y = surf - EMBED;
     audio.crash && audio.crash();
+    if (api.onLand && house >= 0) api.onLand(house);   // a casa que a seta REALMENTE atingiu (o morador vai comentar na próxima entrega ali)
 
     // crateras nas duas águas do telhado (uma grande junto à cumeeira e outra menor ao lado)
     for (const side of [1, -1]) {
@@ -144,7 +145,9 @@ export function createHintArrow(scene, audio) {
     }
   }
 
-  return {
+  const api = {
+    /** Chamado no impacto com a casa atingida: onLand(h). (Uma seta recolhida antes de cair não acerta nada.) */
+    onLand: null,
     /** Solta a seta sobre a casa `h`, que está no lote `slot`. */
     /** top: altura real do topo do lote (para tipos sem altura conhecida aqui: Medieval, Jardins, Operário, Modernista…). */
     drop(h, slot, top = null) {
@@ -231,4 +234,5 @@ export function createHintArrow(scene, audio) {
     /** Leva a seta e os efeitos para a cena do bairro ativo. */
     attach(scene) { scene.add(arrow); scene.add(fx); },
   };
+  return api;
 }

@@ -549,3 +549,18 @@ Especificação completa no histórico da sessão; resumo do que um novo chat pr
 - **Pendências de produto:** DICA 1 por partida também nos lotes; no B12 o tempo do dilema do bonde conta com a van parada no
   trilho enquanto o jogador vai a pé; nas cadeias o contador fica "Entregas: 0" até a entrega final; na câmera padrão o piloto
   tampa a cesta; bicicleta/moto custam ~+125–195 chamadas de desenho (piloto articulado e sombras).
+
+## 13. Veículos locais e reações à DICA (dez/2026)
+
+- **Veículo do bairro** (Livre e Carreira; `LOCAL_VEHICLE` + `syncVehicle` em `main.js`): 15 Colheita `'pickup'` (caminhonete rural,
+  motorista pela janela, caçamba com cargas amarradas), 16 Nevasca `'sled'` (trenó; patins seguem o chão; 2 rastros curtos só na neve
+  fora do asfalto; gelo quase não afeta: `P.ICE`), 20 Lua `'hover'` (a van com a personalização, sem rodas, propulsores, ~0,5 acima da
+  esfera, sombra macia, oscilação; NÃO liga o helicóptero), 21 Operário `'van'` + `van.setDust(true)` (poeira só lá), 24 Medieval
+  `'cart'` (carruagem + cavalo com passo/trote/galope, curvas, ré lenta, sons de cascos; personagem no lado esquerdo da boleia
+  `CART.SEAT`). Modelos em `models/localVehicles.js` e `models/horseCart.js`; perfis em `van.js` (a van continua bit a bit igual).
+  Menus, Shop, mapa da Carreira e os outros bairros = van normal. Helicóptero/míssil/monstro/robô do Livre funcionam com eles
+  (`van.heliFit`, `hatch`, `glide`). História do 24: a carruagem faz o papel da van. Textos: "da caminhonete", "do trenó", "da carruagem".
+- **DICA → comentário do morador** (`hint.onLand` registra a casa REALMENTE atingida; `game.visit` comenta antes da resposta na mesma
+  fala e limpa o registro daquela casa; tudo limpo em `newRound`/`startFree`/`startNewRound`; no Livre sobrevive à próxima encomenda).
+  Falas `TALK.HIT` por temperamento e voz (base, Veneza, Lua, Medieval; `HIT_TINY` quando falta espaço; `hitWords` ajusta casa/prédio/
+  loja/laje), `NARRATOR.hit` na casa do K. Nunca corta a pista nem diz se a encomenda é do morador; vizinhos não reagem.

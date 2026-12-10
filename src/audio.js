@@ -12,11 +12,17 @@ const ENGINES = {
   van: { MIN: ENGINE_MIN, RANGE: ENGINE_RANGE, HZ: ENGINE_HZ, HZR: ENGINE_HZ_RANGE, LP: ENGINE_LP, LPR: ENGINE_LP_RANGE, k2: 0.5, w1: 'sawtooth', w2: 'square' },
   moto: { MIN: 0.008, RANGE: 0.018, HZ: 74, HZR: 118, LP: 620, LPR: 1100, k2: 2, w1: 'square', w2: 'sawtooth' },
   bike: null,
+  // veículos locais: caminhonete (diesel mais grave), van pairando (zumbido suave, com uma quinta acima); trenó e carruagem sem motor
+  pickup: { MIN: 0.013, RANGE: 0.024, HZ: 34, HZR: 50, LP: 290, LPR: 170, k2: 0.5, w1: 'sawtooth', w2: 'square' },
+  hover: { MIN: 0.012, RANGE: 0.01, HZ: 92, HZR: 36, LP: 760, LPR: 520, k2: 1.502, w1: 'sine', w2: 'triangle' },
+  sled: null, cart: null,
 };
+// sem motor: o trenó chia na neve (ruído agudo) e a carroça ronca nas pedras (ruído grave); ganho pela velocidade
+const GLIDE = { sled: { f: 'bandpass', hz: 2400, q: 0.6, max: 0.05 }, cart: { f: 'lowpass', hz: 260, q: 0.8, max: 0.06 } };
 
 export function createAudio() {
   const Ctor = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-  let ac = null, master = null, eng = null, traf = null, fall = null, trafGain = -1, broken = !Ctor;
+  let ac = null, master = null, eng = null, traf = null, fall = null, trafGain = -1, broken = !Ctor, glide = null;
   // últimos alvos agendados no motor (evita empilhar automações a cada quadro)
   let engGain = -1, engHz = -1, engKind = 'van';
 
@@ -61,6 +67,11 @@ export function createAudio() {
     ws.buffer = wb; ws.loop = true; ws.loopEnd = (wl - 2000) / ac.sampleRate; wf.type = 'lowpass'; wf.frequency.value = 900; wg.gain.value = 0;
     ws.connect(wf); wf.connect(wg); wg.connect(master); ws.start();
     fall = { wf, wg, last: -1 };
+    // deslizar/rodar (trenó, carroça): o mesmo ruído, outro filtro e outro ganho
+    const gs = ac.createBufferSource(), gf = ac.createBiquadFilter(), gg = ac.createGain();
+    gs.buffer = wb; gs.loop = true; gs.loopEnd = (wl - 2000) / ac.sampleRate; gf.type = 'bandpass'; gf.frequency.value = 2400; gg.gain.value = 0;
+    gs.connect(gf); gf.connect(gg); gg.connect(master); gs.start(0, 1.3);
+    glide = { gf, gg, kind: '', last: -1 };
   }
 
   /** Nota curta com ataque rápido e decaimento exponencial. `glide` multiplica a frequência ao longo da nota. */
@@ -363,10 +374,27 @@ export function createAudio() {
       fall.last = k; const t = ac.currentTime;
       fall.wg.gain.setTargetAtTime(0.42 * k, t, 0.3); fall.wf.frequency.setTargetAtTime(500 + 1600 * k, t, 0.3);
     }),
+    /** Casco do cavalo na pedra (k: força 0..1; front: pata da frente, um pouco mais aguda). */
+    hoof: safe((k = 1, front = true) => {
+      const v = 0.035 * Math.max(0.2, Math.min(1, k)), f = front ? 1 : 0.86, j = 0.92 + Math.random() * 0.16;
+      tone(520 * f * j, 0, 0.05, 'triangle', v, 0.55); tone(250 * f * j, 0.004, 0.07, 'sine', v * 0.8, 0.7);
+      if (!ac) return;
+      const len = Math.floor(ac.sampleRate * 0.035), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = buf; fl.type = 'highpass'; fl.frequency.value = 1400; g.gain.value = v * 1.4;
+      s.connect(fl); fl.connect(g); g.connect(master); s.start();
+      s.onended = () => { try { s.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { /* ignora */ } };
+    }),
     /** Ronco do motor: segue a velocidade (0..1) enquanto `running`; senão desaparece suavemente.
-     *  kind: 'van' (padrão), 'moto' (scooter do BiteHop) ou 'bike' (sem motor: fica em silêncio). */
+     *  kind: 'van' (padrão), 'moto' (scooter do BiteHop), 'pickup', 'hover'; 'bike', 'sled' e 'cart' não têm motor (o trenó chia e a carroça roda). */
     engine: safe((running, speed01, kind = 'van') => {
       if (!eng) return;
+      if (glide) {                                                                  // trenó/carroça: o som de deslizar/rodar
+        const G = GLIDE[kind], gv = G && running ? G.max * Math.min(1, Math.max(0, Number(speed01) || 0)) ** 0.8 : 0, t0 = ac.currentTime;
+        if (G && glide.kind !== kind) { glide.kind = kind; try { glide.gf.type = G.f; glide.gf.frequency.setValueAtTime(G.hz, t0); glide.gf.Q.setValueAtTime(G.q, t0); } catch (e) { /* ignora */ } }
+        if (Math.abs(gv - glide.last) > 0.0008) { glide.last = gv; glide.gg.gain.setTargetAtTime(gv, t0, 0.15); }
+      }
       const E = ENGINES[kind] === undefined ? ENGINES.van : ENGINES[kind];
       if (!E) running = false;                                                     // bicicleta: sem motor
       else if (kind !== engKind) {                                                  // trocou de veículo: outro timbre
