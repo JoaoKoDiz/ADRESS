@@ -374,8 +374,6 @@ export function createAudio() {
       fall.last = k; const t = ac.currentTime;
       fall.wg.gain.setTargetAtTime(0.42 * k, t, 0.3); fall.wf.frequency.setTargetAtTime(500 + 1600 * k, t, 0.3);
     }),
-    /** Ronco do motor: segue a velocidade (0..1) enquanto `running`; senão desaparece suavemente.
-     *  kind: 'van' (padrão), 'moto' (scooter do BiteHop) ou 'bike' (sem motor: fica em silêncio). */
     /** Casco do cavalo na pedra (k: força 0..1; front: pata da frente, um pouco mais aguda). */
     hoof: safe((k = 1, front = true) => {
       const v = 0.035 * Math.max(0.2, Math.min(1, k)), f = front ? 1 : 0.86, j = 0.92 + Math.random() * 0.16;
@@ -388,6 +386,8 @@ export function createAudio() {
       s.connect(fl); fl.connect(g); g.connect(master); s.start();
       s.onended = () => { try { s.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { /* ignora */ } };
     }),
+    /** Ronco do motor: segue a velocidade (0..1) enquanto `running`; senão desaparece suavemente.
+     *  kind: 'van' (padrão), 'moto' (scooter do BiteHop), 'pickup', 'hover'; 'bike', 'sled' e 'cart' não têm motor (o trenó chia e a carroça roda). */
     engine: safe((running, speed01, kind = 'van') => {
       if (!eng) return;
       if (glide) {                                                                  // trenó/carroça: o som de deslizar/rodar

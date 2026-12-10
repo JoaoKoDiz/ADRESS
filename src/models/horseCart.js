@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mesh, at, dynamic, bakeStatic } from './kit.js';
 import { M, PAINT_S, V, clamp, sstep, rod, tube, ball, rbox, cbox, cylZ, buildSeated, poseSeated, stretch, parcel, crate, sack, adressLogo, decal, mKraftDk } from './localVehicles.js';
 
-export const CART = { AX: -1.3, WR: 0.62, WZ: 1.0, HX: 1.74, HS: 1.12, BENCH: 1.42, FOOT: 1.17 };   // HS: escala do cavalo (o personagem tem a cabeça grande)
+export const CART = { AX: -1.3, WR: 0.62, WZ: 1.0, HX: 1.74, HS: 1.12, BENCH: 1.42, FOOT: 1.17, SEAT: -0.3 };   // HS: escala do cavalo (o personagem tem a cabeça grande)
 // cores
 const HC = '#8b5a2e', HC_DK = '#5e3a1d', MANE = '#231710', POINTS = '#2a1d16', HOOF = '#3b3430', BLAZE = '#f1eadc';
 const mHorse = M(HC, { roughness: 0.62 }), mHorseDk = M(HC_DK, { roughness: 0.7 }), mMane = M(MANE, { roughness: 0.85 }), mPoints = M(POINTS, { roughness: 0.75 });
@@ -213,7 +213,8 @@ export function createCart() {
   let riderOn = true, phase = 0, amt = 0, vS = 0, wG = 0, tG = 0, cG = 1, spin = 0, t = 0, yaw = 0, yawV = 0, neckYaw = 0, idleT = 0, swish = 0, swishV = 0, earT = 0;
   let onStep = null, tilt = 0, flap = 0, pull = 0;
   const lastP = [0, 0, 0, 0], A3 = [0, 0, 0], B3 = [0, 0, 0], C3 = [0, 0, 0];
-  const pel = V(-0.32, CART.BENCH + 0.035 + 0.13, 0), feet = [V(0, 0, 0), V(0, 0, 0)], hands = [V(0, 0, 0), V(0, 0, 0)];
+  const SEAT = CART.SEAT;                                                                          // (sentado do lado esquerdo da boleia, o do estribo: de trás, o cavalo aparece ao lado)
+  const pel = V(-0.32, CART.BENCH + 0.035 + 0.13, SEAT), feet = [V(0, 0, 0), V(0, 0, 0)], hands = [V(0, 0, 0), V(0, 0, 0)];
   const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _m = new THREE.Vector3();
   // as rédeas: da mão até a argola do freio, com uma barriga no meio
   function reinsUpdate() {
@@ -228,9 +229,9 @@ export function createCart() {
   function poseRider(turn) {
     for (let i = 0; i < 2; i++) {
       const sd = i ? 1 : -1;
-      feet[i].set(-0.06, CART.FOOT + 0.115, sd * 0.17);
+      feet[i].set(-0.06, CART.FOOT + 0.115, SEAT + sd * 0.17);
       const pull = clamp(-sd * turn * 0.18, -0.08, 0.16);                                         // puxa a rédea do lado da curva
-      hands[i].set(-0.02 - pull * 0.6, CART.BENCH + 0.36 + pull * 0.2, sd * 0.16);
+      hands[i].set(-0.02 - pull * 0.6, CART.BENCH + 0.36 + pull * 0.2, SEAT + sd * 0.16);
     }
     poseSeated(R, { pelvis: pel, tilt: -0.1, lean: 0.16 + 0.04 * amt, side: -turn * 0.04, twist: -turn * 0.05, head: { yaw: -clamp(turn * 0.15, -0.5, 0.5), pitch: 0.05 },
       feet, footPitch: 0.35, hands, pole: { x: -0.3, y: -0.9, z: 0.6 }, wrist: 0.5 });

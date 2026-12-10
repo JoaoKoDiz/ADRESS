@@ -1305,9 +1305,10 @@ function syncVehicle(kind) {
   const first = !van.isBuilt(kind);                     // (o veículo é montado na 1ª vez: compila logo, ainda no fade)
   van.setVehicle(kind); van.setCargo(null); cargoKey = '';
   van.setDust(local && kind === 'van' && neighborhood === 'work8');   // Bairro 21 (Operário): poeira na van, só lá
+  game.setVehicle(kind);                                // (falas fora dos serviços: "lembro do trenó"…; a van não muda nada)
   missileHatch.position.set(van.hatch[0], van.hatch[1], 0);
   const med = neighborhood === 'med10';
-  rig.setProfile({ dist: (med ? 0.72 : 1) * van.camScale, elev: med ? -0.13 : 0 });   // (Medieval: braço mais curto e mais baixo)
+  rig.setProfile({ dist: (med ? 0.72 : 1) * van.camScale, elev: med ? (kind === 'cart' ? -0.07 : -0.13) : 0 });   // (Medieval: braço mais curto e mais baixo; a carruagem, um pouco mais alto para o cavalo aparecer)
   if (first) renderer.compile(world.scene, rig.camera);
 }
 /** Palavra do veículo nas falas da interface ("da bicicleta", "da moto", "da van", "da lancha", "da caminhonete", "do trenó",

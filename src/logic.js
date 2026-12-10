@@ -81,15 +81,19 @@ export function phrase(tags) {
 // ---------------------------------------------------------------------------------------------------------------------
 // nome + fala: até 2 linhas no computador e no celular deitado; no celular em pé (tela estreita), mais curta
 const limit = () => (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 600 ? 126 : 150);
-/** Comentário da DICA: até onde nome + fala podem ir sem a barra ganhar uma linha (o HUD reduz a fonte até a mínima; medido:
- *  celular em pé 360 px → 134, 390 → 147; celular deitado → 150; janela de 640 px → 160; 800 px ou mais → 172). Assim o
- *  morador comenta mesmo quando a pista é longa; o comentário só sai se nem o mais curto couber. */
+/** Comentário da DICA: até onde nome + fala podem ir sem a barra ganhar uma linha (o HUD reduz a fonte até a mínima; medido
+ *  na barra real: celular em pé 360 px → 131, 390 → 144; celular deitado → 148; janela de 600 px → 148, 640 → 153, 700 → 168,
+ *  800 → 197, 1000 ou mais → 250; aqui com 1–3 de folga e no máximo 200). Assim o morador comenta mesmo quando a pista é
+ *  longa; o comentário só fica para a próxima vez se nem o mais curto couber. */
+const HIT_W = [[600, 146], [640, 151], [700, 165], [800, 194], [1000, 240]];
 const hitMax = () => {
   if (typeof window === 'undefined' || !(window.innerWidth > 0)) return 172;
   const w = window.innerWidth, h = window.innerHeight || 800;
-  if (w < 600) return Math.min(146, 126 + Math.max(0, w - 345) * 0.45);
-  if (h <= 560 && w > h) return 150;
-  return Math.min(172, 150 + (w - 600) * 0.25);
+  if (w < 600) return Math.min(143, 130 + (w - 360) * 0.43);
+  if (h <= 560 && w > h) return 147;
+  let i = 1; while (i < HIT_W.length - 1 && w > HIT_W[i][0]) i++;
+  const [x0, y0] = HIT_W[i - 1], [x1, y1] = HIT_W[i];
+  return Math.min(200, Math.floor(y0 + (y1 - y0) * Math.max(0, Math.min(1, (w - x0) / (x1 - x0)))));
 };
 const FEM = /^(Dona|Signora|Dra\.|Mestra|Taverneira|Porteira|Padeira|Florista|Atendente da|Balconista)\b/;
 const SMALL = new Set(['de', 'do', 'da', 'dos', 'das', 'e', 'em']);
@@ -185,7 +189,8 @@ function fit(name, parts, used) {
   for (const i of [2, 0, 1].flatMap(idx)) { if (total() <= max) break; const s = P[i].alts.map(P[i].pri === 1 ? shortReact : x => x).reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }   // 1º encurta: lugar, informação, reação
   for (const i of [2, 1].flatMap(idx)) { if (total() <= max) break; ch[i] = null; }                                                                 // depois tira: lugar, reação
   for (const i of idx(3)) { if (total() <= max) break; const s = P[i].alts.reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }   // comentário da DICA: encurta por último
-  for (const i of idx(3)) { if (total() <= Math.max(max, hitMax() - name.length - 4)) break; ch[i] = null; }                                                                  // (pode passar do limite até o que ainda cabe na barra, hitMax; só sai se nem o mais curto couber)
+  const roomy = () => total() <= Math.max(max, hitMax() - name.length - 4);                                                       // (o comentário pode passar do limite até o que ainda cabe na barra, hitMax)
+  for (const i of idx(3)) { if (roomy()) break; if (P[i].tiny && P[i].tiny.length < ch[i].length) ch[i] = P[i].tiny; if (!roomy()) ch[i] = null; }   // último recurso: a versão bem curta; senão fica para a próxima vez
   return ch.filter(Boolean).join(' ');
 }
 /** Reação à DICA (pri 3, sempre antes da resposta): palavras para a construção do morador. */
@@ -335,14 +340,22 @@ export class Game {
   // o morador comenta antes da resposta de sempre, na mesma fala, e o registro daquela casa some. Vizinhos não reagem.
   // newRound (partida nova) apaga tudo; newDelivery (Livre, próxima encomenda na mesma partida) mantém.
   // ===================================================================================================================
+  /** Fora dos serviços: o veículo local troca a palavra nas falas de sempre ("lembro da van" → "lembro do trenó"); com a van
+   *  (e nos menus) nada muda. Os serviços da Carreira têm a própria troca (jobSwap). */
+  setVehicle(kind) {
+    const w = { pickup: 'caminhonete', sled: 'trenó', cart: 'carruagem' }[kind], masc = kind === 'sled';
+    this.vehSwap = w ? s => s.replace(/\b(da|a|na|de) van\b/g, (m, p) => (masc ? { da: 'do', a: 'o', na: 'no', de: 'de' }[p] : p) + ' ' + w) : null;
+  }
   markHintHit(h) { if (h != null && h >= 0 && HOUSES[h]) this.hintHits.add(h); }
   clearHintHits() { this.hintHits.clear(); this.hitNow = -1; }
   /** Comentário do morador da casa h sobre a seta (parte da fala, pri 3), só se a seta acertou esta casa e esta é a visita. */
   hitPart(h, P) {
     if (h == null || h < 0 || this.hitNow !== h || !P) return null;
     const V = TALK.HIT[P.voice] || TALK.HIT.base, L = (V[P.t] && V[P.t].length ? V[P.t] : TALK.HIT.base[P.t]) || TALK.HIT.base.direto, w = hitWords(h);
-    this.hitAlts = L.map(f => (typeof f === 'function' ? f(w) : f));
-    return { alts: this.hitAlts, pri: 3 };
+    const TV = TALK.HIT_TINY[P.voice] || TALK.HIT_TINY.base, tiny = TV[P.t] || TALK.HIT_TINY.base[P.t] || null;
+    const alts = L.map(f => (typeof f === 'function' ? f(w) : f));
+    this.hitAlts = tiny ? alts.concat(tiny) : alts;   // (visit confere qual entrou)
+    return { alts, tiny, pri: 3 };
   }
 
   // ===================================================================================================================
@@ -654,7 +667,7 @@ export class Game {
     if (this.job && (this.lot || (this.jobPk && !this.jobPk.picked))) return this.lotVisit(h, lv);   // (Carreira: lote do BiteHop, ou antes da retirada)
     if (HOUSES[h].narrator) return this.narratorVisit(h);
     const P = this.persona(h, lv), V = TALK.VOICE[P.voice] || TALK.VOICE.base, T = V[P.t] || TALK.VOICE.base[P.t];
-    const W = this.job ? this.jobSwap : null;   // (serviço com carta/leite ou outro veículo: troca caixa→carta, van→bicicleta…; no Livre nada muda)
+    const W = this.job ? this.jobSwap : this.vehSwap || null;   // (serviço com carta/leite ou outro veículo: troca caixa→carta, van→bicicleta…; fora dele, só o veículo local: van→trenó…)
     const B = TALK.VOICE.base[P.t], get0 = k => { const t = T[k] && T[k].length ? T[k] : B[k]; return t.length < 2 && T !== B && /^(rep|nohint)/.test(k) ? t.concat(B[k] || []) : t; };   // (voz temática com uma só opção: soma as da base para a insistência não repetir igual)
     const get = W ? k => get0(k).map(x => (typeof x === 'string' ? W(x) : x)) : get0;
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);

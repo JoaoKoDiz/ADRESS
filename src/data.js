@@ -739,7 +739,7 @@ const BASE_VOICE = {
     nohintN: ['Continuo sem saber, desculpa.', 'Hum… ainda não sei, desculpa.'],
     ok: ['Nem lembrava que tinha pedido!', 'Eu tinha esquecido completamente.'],
     okAgain: ['Ah, é você! E dessa vez é meu.', 'Ué, você de novo? E é meu mesmo!'],
-    again: ['Ah, oi! A gente já se viu hoje, né?', 'Ah, você! Esqueci seu nome, mas lembro do boné.'],
+    again: ['Ah, oi! A gente já se viu hoje, né?', 'Ah, você! Esqueci seu nome, mas lembro da van.'],
   },
   falante: {
     hint: [(p, r) => `Não é meu, mas aposto que é ${r.da} com ${p}.`, (p, r) => `Meu não é. Se eu fosse você, tentava ${r.a} com ${p}.`, (p, r) => `Não é meu! Pergunta ${r.na} com ${p}, que lá sempre chega coisa.`, (p, r) => `Aposto ${r.na} com ${p}!`],
@@ -1557,7 +1557,7 @@ const HIT_VOICE = {
   base: {
     direto: [w => `Uma seta caiu ${w.no} agora há pouco.`, () => 'Vi a seta lá em cima. Depois a gente conversa.', w => `Quem paga ${w.o}?`],
     distraido: [() => 'Ouvi um estrondo lá em cima… Caiu alguma coisa?', () => 'Teve um barulhão agora há pouco, né? Achei que era trovão.', () => 'Foi trovão, aquilo?'],
-    falante: [w => `Você viu a seta que caiu ${w.no}? Já contei pra rua inteira!`, () => 'Quase caí da cadeira com aquela seta!', () => 'Você viu a seta?!'],
+    falante: [w => `Viu a seta que caiu ${w.no}? Já contei pra rua toda!`, () => 'Quase caí da cadeira com aquela seta!', () => 'Você viu a seta?!'],
     brincalhao: [() => 'Você sabe que tem campainha, né?', () => 'Da próxima vez, pode só tocar a campainha.', () => 'Bela entrada, hein?'],
     ocupado: [() => 'Ainda nem vi o estrago lá em cima.', () => 'Agora tenho um buraco pra consertar. Que dia!', () => 'Mais serviço pra mim.'],
     desconfiado: [w => `Foi você que acertou ${w.casa} agora há pouco?`, () => 'Aquela seta lá em cima tem a ver com você?', () => 'A seta foi coisa sua?'],
@@ -1573,7 +1573,7 @@ const HIT_VOICE = {
   moon: {
     direto: [() => 'Impacto no teto do meu módulo. Registrado.', () => 'Teto atingido. Registrado.'],
     distraido: [() => 'Achei que tinha caído um meteorito aqui em cima.', () => 'Caiu um meteorito aqui?'],
-    falante: [() => 'Uma seta da Terra no meu módulo! Ninguém na vila vai acreditar.', () => 'Viu o impacto no meu teto?!'],
+    falante: [() => 'Uma seta da Terra no meu módulo! Ninguém vai acreditar.', () => 'Viu o impacto no meu teto?!'],
     brincalhao: [() => 'Na Terra ninguém usa campainha?', () => 'Que entrada orbital, hein!'],
     ocupado: [() => 'Agora tenho um furo no teto pra vedar.', () => 'Mais um furo pra vedar.'],
     desconfiado: [() => 'Meu radar registrou um impacto. Foi você?', () => 'Esse impacto veio de você?'],
@@ -1587,13 +1587,21 @@ const HIT_VOICE = {
     desconfiado: [w => `Foi você quem mandou aquela flecha ${w.no}?`, () => 'A flecha foi obra sua?'],
   },
 };
+/** Último recurso do comentário da DICA (tela estreita, pista longa): uma só fala bem curta por temperamento e voz, que
+ *  ainda comenta a seta. Só entra quando nem a mais curta de HIT_VOICE cabe na barra; senão o comentário fica para a próxima vez. */
+const HIT_TINY = {
+  base: { direto: 'Vi a seta.', distraido: 'Foi trovão?', falante: 'Viu a seta?!', brincalhao: 'Que entrada!', ocupado: 'Que estrago!', desconfiado: 'A seta é sua?' },
+  ven: { direto: 'Che disastro!', distraido: 'Foi trovão?', falante: 'Viu a seta?!', brincalhao: 'Que entrada!', ocupado: 'Que estrago!', desconfiado: 'A seta é sua?' },
+  moon: { direto: 'Teto atingido.', distraido: 'Meteorito?', falante: 'Viu o impacto?!', brincalhao: 'Que pouso!', ocupado: 'Mais um furo.', desconfiado: 'Impacto seu?' },
+  med: { direto: 'Que flecha!', distraido: 'Foi trovão?', falante: 'Viu a flecha?!', brincalhao: 'Que pontaria!', ocupado: 'Que estrago!', desconfiado: 'A flecha é sua?' },
+};
 
 export const TALK = {
   TEMPERS: ['direto', 'distraido', 'falante', 'brincalhao', 'ocupado', 'desconfiado'],
   VOICE: { base: BASE_VOICE, ven: VEN_VOICE, moon: MOON_VOICE, med: MED_VOICE },
   ACTS, FEAT, REL, LEVEL, TWIN,
   LOT: LOT_VOICE, PICKUP_OPEN, PICKUP_ONE, PICKUP_WHO, LOT_EARLY, CARGO_SWAP, CARGO_OK_DROP, CARGO_OK,
-  HIT: HIT_VOICE,
+  HIT: HIT_VOICE, HIT_TINY,
 };
 
 // Narrador (casa do K, que nunca larga o jornal): sempre entre parênteses
