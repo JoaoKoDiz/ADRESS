@@ -184,7 +184,7 @@ function fit(name, parts, used) {
 const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
 const cap1 = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const COLD = /refrigerante|caldo de cana|suco|açaí|picolé|sorvete|milk/i;
-const HOT = /pizza|marmita|sopa|feijoada|pastel|burguer|batata|pão|esfiha|lanche/i;
+const HOT = /pizza|marmita|sopa|caldo verde|feijoada|pastel|burguer|batata|pão|esfiha|lanche/i;
 const PLURAL_W = { pão: 'pães', pastel: 'pastéis', francês: 'franceses', 'x-burguer': 'x-búrgueres', mel: 'méis' };
 const pluralWord = w => PLURAL_W[w] || (/[aeiouáéíóúâêôãõ]$/i.test(w) ? w + 's' : /[rzs]$/i.test(w) ? w + 'es' : /l$/i.test(w) ? w.slice(0, -1) + 'is' : w);
 /** "pizza" → "pizzas", "batata frita" → "batatas fritas", "pão de queijo" → "pães de queijo". */

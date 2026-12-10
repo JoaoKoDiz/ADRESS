@@ -1467,7 +1467,7 @@ const LOT_VOICE = {
   distraido: {
     pickup: [x => `Ah, o pedido! Deixa eu ver… ${x.list}. Acho que é tudo.`, x => `Quase esqueci de entregar: ${x.list}. Pronto!`],
     again: ['Ué, você voltou? Acho que já levou tudo, né?', 'Esqueceu alguma coisa? Aqui não ficou nada.'],
-    wrong: [x => `${x.o.N}? Hum… não, acho que eu pedi ${x.w.a}.`, x => `Eu pedi ${x.o.a}? Não… era ${x.w.a}, tenho quase certeza.`],
+    wrong: [x => `${x.o.N}? Hum… não, acho que eu pedi ${x.w.a}.`, x => `Eu pedi ${x.o.a}? Não… ${x.w.pl ? 'eram' : 'era'} ${x.w.a}, tenho quase certeza.`],
     notClient: [x => `Pedi ${x.o.a}? Acho que não… Não pedi nada hoje.`, () => 'Hum, não lembro de ter pedido comida. Não é meu, não.'],
     already: [x => `Ué, ${x.w.meu} já não ${x.w.chegou}? ${cap(x.w.chegou)}, sim, ${x.w.ta} lá dentro.`, () => 'Ah, oi! O meu pedido já veio, lembra?'],
     ok: [x => `Nem lembrava que tinha pedido ${x.o.a}!`, x => `Ah, ${x.o.a}! Eu tava com fome e nem tinha percebido.`],
