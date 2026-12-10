@@ -1250,7 +1250,7 @@ function pickupOpts(job) {
   }
   if (P.type === 'stop' && RAIL && RAIL.stops.length) {
     const st = rnd(RAIL.stops), nm = st.name.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ Dos /g, ' dos ');
-    return { pickupPoint: { x: st.x, z: st.z }, pickupWhere: 'na ' + nm };
+    return { pickupPoint: { x: st.x, z: st.z }, pickupWhere: 'na ' + nm, pickupStop: st };
   }
   return {};
 }
@@ -1258,12 +1258,37 @@ function pickupOpts(job) {
  *  e os pedidos/cadeia em game.startJob. Fora dos Bairros 1–12 da Carreira, nada (o Modo Livre nunca tem serviço). */
 function setupJob() {
   jobRes = null; cargoOpenT = 0; clearPickupUi(); footHint = 0; fuelMsgT = 0;   // (aviso de uma partida anterior não aparece nesta)
+  clearStopFiscal();
   if (!jobLevel()) { jobs.abort(); return; }
   const id = jobFor(careerLevel), job = id ? jobs.begin(careerLevel, id) : null;
   if (!job) return;
   careerJob = id;
+  const po = pickupOpts(job);
   game.startJob(job, { avail: game.pool.filter(h => !jamBlocked(h)), jammed: barriers.jammedSlots, acrossJam: acrossJamSlots(barriers.jammedSlots, GRID).filter(s => !barriers.jammedSlots.includes(s)),   // (Bairro 7: "Atravessando o trânsito")
-    lv: careerLevel, vehicle: VENICE ? 'boat' : vehicleFor(careerLevel), ...pickupOpts(job) });
+    lv: careerLevel, vehicle: VENICE ? 'boat' : vehicleFor(careerLevel), ...po });
+  if (po.pickupStop) placeStopFiscal(po.pickupStop);    // Bairro 12, "Coleta na parada": o fiscal espera ao lado da parada
+}
+// ---- Bairro 12, "Coleta na parada": o fiscal do bonde em pé ao lado da parada, com a encomenda (some com a partida) ----
+let stopFig = null, stopFigT = 0;
+function placeStopFiscal(st) {
+  stopFig = stopFig || buildFigure({ top: '#35587e', collar: '#e8c23a', buttons: '#e8c23a', tag: '#e8c23a', pants: '#283240', belt: '#1e1e22', shoes: '#1e1e22',
+    hat: 'cap', hatColor: '#283240', capLogo: '#e8c23a', hair: '#3a2a20', brows: '#3a2a20', skin: '#c99068', k: 7 });
+  stopFig.root.name = 'stop-fiscal';
+  const fx = Math.sin(st.ry), fz = Math.cos(st.ry), sx = fz, sz = -fx;                     // de frente para a rua; um passo ao lado da parada
+  const x = st.x + fx * 0.85 + sx * 1.55, z = st.z + fz * 0.85 + sz * 1.55;
+  stopFig.root.position.set(x, TERRAIN.h(x, z), z); stopFig.root.rotation.y = st.ry;
+  stopFig.drop(); stopFigT = 0;
+  world.scene.add(stopFig.root);
+}
+function clearStopFiscal() { if (stopFig && stopFig.root.parent) stopFig.root.parent.remove(stopFig.root); }
+/** Um quadro do fiscal: olha para quem chega; fala na retirada; acena depois. */
+function updateStopFiscal(dt) {
+  if (!stopFig || !stopFig.root.parent) return;
+  stopFigT += dt;
+  const R = stopFig.root, me = walker.visible ? walker : van, d = Math.hypot(me.x - R.position.x, me.z - R.position.z);
+  const pk = game.jobPk, talking = state === 'dialog' && dialog && dialog.kind === 'pickup' && pk && pk.type === 'stop';
+  const look = d < 14 ? Math.atan2(me.x - R.position.x, me.z - R.position.z) - R.rotation.y : 0;
+  animatePerson(stopFig, { mode: 'idle', t: stopFigT, act: talking ? 'talk' : pk && pk.picked && d < 9 && state !== 'dialog' ? 'wave' : null, talk: talking ? 1 : 0, lookYaw: Math.atan2(Math.sin(look), Math.cos(look)) });
 }
 /** Veículo da partida: na Carreira dos Bairros 1–12, o do cargo do bairro (bicicleta 1–3, moto 4–6, van 7–12; em Veneza a
  *  lancha cobre a van); no Livre, nos outros bairros e nos menus, a van de sempre. A câmera atrás acompanha o tamanho. */
@@ -1610,7 +1635,7 @@ function startFree(mode = 'free') {
   applyJams();
   if (careerMap) careerMap.leave();                    // (balão e carteira do mapa nunca ficam por cima da partida)
   if (mode === 'career') setupJob();                   // Carreira (Bairros 1–12): o serviço escolhido no painel
-  else { jobs.abort(); if (game.job) game.newDelivery(game.pool.filter(h => !jamBlocked(h))); }   // Livre: nunca com serviço (nem o que sobrou da Carreira)
+  else { jobs.abort(); clearStopFiscal(); if (game.job) game.newDelivery(game.pool.filter(h => !jamBlocked(h))); }   // Livre: nunca com serviço (nem o que sobrou da Carreira)
   setupKeyScene();                                     // Carreira, Bairro 7: a 1ª partida depois da contratação começa com a entrega da chave
   resetParcel(); talkBox.hide();
   if (titleDriver) titleDriver.stop();
@@ -2920,7 +2945,8 @@ function updateGrill(dt) {
 
 function startNewRound(newMatch = true) {
   if (newMatch) { matchTimer.reset(); resetBumps(); game.delivered = 0; }
-  clearKeyScene();                               // (cena da chave do Bairro 7 interrompida: volta na próxima partida)   // nova partida: cronômetro em 00:00 (começa no 1º quadro jogável) e batidas em 0
+  clearKeyScene();                               // (cena da chave do Bairro 7 interrompida: volta na próxima partida)
+  if (!(gameMode === 'career' && newMatch)) clearStopFiscal();   // (fim da partida/Voltar: o fiscal da parada sai junto)   // nova partida: cronômetro em 00:00 (começa no 1º quadro jogável) e batidas em 0
   if (grillStory.active) grillStory.reset();
   if (insideOn) leaveGrill();
   grill = null;
@@ -3689,6 +3715,7 @@ function update(dt, t) {
   else audio.engine(state === 'drive' && !heli.landed, Math.min(1.15, Math.abs(van.speed) / van.maxSpeed), van.vehicle);
   updatePickupAnim(wdt); updateCargo(dt);            // Carreira: a sacola da retirada; cartas/leite/pedidos à vista no veículo
   updateKeyActors(wdt);                              // Bairro 7: o supervisor do Correio Ipê e a chave
+  updateStopFiscal(wdt);                             // Bairro 12: o fiscal da "Coleta na parada"
   input.endFrame();
 }
 

@@ -970,11 +970,12 @@ export function createCareerMap(stageEl, audio) {
   function clearEventProps() {
     if (evFig && evFig.root.parent) evFig.root.parent.remove(evFig.root);
     if (evMoto && evMoto.object.parent) evMoto.object.parent.remove(evMoto.object);
-    if (evPuff) { scene.remove(evPuff.g); evPuff = null; }
+    dropPuff();
   }
+  function dropPuff() { if (!evPuff) return; scene.remove(evPuff.g); evPuff.bits.forEach(b => b.geometry.dispose()); evPuff.m.dispose(); evPuff = null; }
   /** Fumacinha de troca (o veículo muda): bolinhas brancas que abrem e somem em ~0,8 s. */
   function puff(at) {
-    if (evPuff) scene.remove(evPuff.g);
+    dropPuff();
     const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false });
     const bits = [];
     for (let i = 0; i < 14; i++) {
@@ -1092,7 +1093,7 @@ export function createCareerMap(stageEl, audio) {
         const P = evPuff; P.t += dt;
         for (const b of P.bits) { b.position.addScaledVector(b.userData.v, dt * Math.max(0, 1 - P.t * 1.2)); b.scale.setScalar(1 + P.t * 1.1); }
         P.m.opacity = Math.max(0, 0.85 * (1 - P.t / 0.8));
-        if (P.t > 0.9) { scene.remove(P.g); evPuff = null; }
+        if (P.t > 0.9) dropPuff();
       }
     },
     /** A troca: o veículo do cargo novo aparece no lugar (a moto estacionada vai junto), com uma fumacinha. */
