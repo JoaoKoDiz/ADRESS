@@ -44,7 +44,7 @@ function buildLeg(front, sd) {
 }
 function buildHorse() {
   const g = new THREE.Group(); g.name = 'horse';
-  const body = new THREE.Group(); g.add(body);                                                    // tronco (sobe e desce no passo)
+  const body = dynamic(new THREE.Group()); g.add(body);                                           // tronco (sobe e desce no passo)
   // tronco: barril, peito e anca
   { const b = mesh(new THREE.CapsuleGeometry(0.41, 0.8, 8, 20), mHorse); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 0.86); b.position.set(-0.02, 1.27, 0); body.add(b); }
   body.add(ball(0.41, mHorse, 0.5, 1.31, 0, 1, 1.04, 0.84));                                     // peito
@@ -97,7 +97,7 @@ function buildHorse() {
     const p = tj[i], L = [0.22, 0.26, 0.28][i], r0 = [0.07, 0.09, 0.1][i], r1 = [0.08, 0.1, 0.06][i];
     p.add(at(mesh(new THREE.CylinderGeometry(r1, r0, L, 12), mMane), 0, -L / 2, 0));
     p.add(ball(r1 * 1.02, mMane, 0, -L, 0));
-    const c = new THREE.Group(); c.position.y = -L; p.add(c); tj.push(c);
+    const c = dynamic(new THREE.Group()); c.position.y = -L; p.add(c); tj.push(c);
   }
   tail.rotation.z = -0.55;
   // pernas
@@ -107,6 +107,8 @@ function buildHorse() {
   legs[0].top.position.set(0.5, 1.2, -0.19); legs[1].top.position.set(0.5, 1.2, 0.19);
   legs[2].top.position.set(-0.6, 1.2, -0.2); legs[3].top.position.set(-0.6, 1.2, 0.2);
   for (const l of legs) { dynamic(l.top); dynamic(l.mid); dynamic(l.fet); g.add(l.top); }   // (presas ao cavalo, não ao tronco que balança: os cascos ficam no chão)
+  // funde as peças de cada parte que se mexe (cada uma vira poucas malhas; as juntas continuam livres)
+  for (const o of [body, neck, head, ...tj, ...legs.flatMap(l => [l.top, l.mid, l.fet])]) bakeStatic(o);
   bakeStatic(g);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return { g, body, neck, head, tail, tj, legs, bits, ears: [head.getObjectByName('earL'), head.getObjectByName('earR')] };
@@ -180,6 +182,7 @@ function buildCartModel() {
   const horse = buildHorse(); horse.g.position.set(CART.HX, 0, 0); horse.g.scale.setScalar(CART.HS); root.add(horse.g);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   rider.group.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
+  for (const o of [...reins, horse.head, flag, lamp]) o.traverse(m => { if (m.isMesh) m.castShadow = false; });   // (peças finas/pequenas: sem sombra própria)
   return { root, cartG, wheels, rider, reins, horse, lamp, cargo, flag };
 }
 
@@ -208,7 +211,7 @@ export function createCart() {
   const Vm = buildCartModel(), H = Vm.horse, R = Vm.rider;
   const root = Vm.root;
   let riderOn = true, phase = 0, amt = 0, vS = 0, wG = 0, tG = 0, cG = 1, spin = 0, t = 0, yaw = 0, yawV = 0, neckYaw = 0, idleT = 0, swish = 0, swishV = 0, earT = 0;
-  let onStep = null, tilt = 0, flap = 0;
+  let onStep = null, tilt = 0, flap = 0, pull = 0;
   const lastP = [0, 0, 0, 0], A3 = [0, 0, 0], B3 = [0, 0, 0], C3 = [0, 0, 0];
   const pel = V(-0.32, CART.BENCH + 0.035 + 0.13, 0), feet = [V(0, 0, 0), V(0, 0, 0)], hands = [V(0, 0, 0), V(0, 0, 0)];
   const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _m = new THREE.Vector3();
@@ -273,7 +276,9 @@ export function createCart() {
     const ph2 = phase * Math.PI * 2;
     const bob = amt * (wG * 0.012 * Math.cos(2 * ph2) + tG * 0.05 * Math.abs(Math.cos(ph2)) + cG * 0.07 * Math.sin(ph2));
     H.body.position.y = bob - amt * tG * 0.03 + 0.008 * Math.sin(t * 1.6) * (1 - amt);
-    H.body.rotation.z = amt * cG * 0.06 * Math.cos(ph2);
+    // arrancada: o cavalo se inclina para a frente contra a coleira e abaixa a cabeça; freada: senta um pouco para trás, cabeça alta
+    pull += (clamp((s.accel || 0) * 0.12, -0.8, 1) * (speed >= 0 ? 1 : -0.5) - pull) * Math.min(1, dt * 4);
+    H.body.rotation.z = amt * cG * 0.06 * Math.cos(ph2) - 0.035 * pull;
     // curva: o cavalo vira o corpo para dentro (um pouco) e o pescoço/cabeça mais
     const tr = amt > 0.05 ? clamp(turnRate, -2.2, 2.2) : 0;
     const h = Math.min(dt, 0.04);
@@ -281,7 +286,7 @@ export function createCart() {
     H.g.rotation.y = yaw;
     neckYaw += (-tr * 0.2 - neckYaw) * Math.min(1, dt * 5);
     const nod = amt * (wG * 0.07 * Math.sin(2 * ph2 + 0.6) + tG * 0.025 * Math.sin(2 * ph2) + cG * 0.12 * Math.sin(ph2 + 1)) + (1 - amt) * 0.03 * Math.sin(t * 0.9);
-    H.neck.rotation.set(0, neckYaw, -0.06 - nod - 0.05 * cG);
+    H.neck.rotation.set(0, neckYaw, -0.06 - nod - 0.05 * cG - 0.12 * pull);
     H.head.rotation.set(0, neckYaw * 0.7, 0.18 + nod * 0.6 + 0.12 * (1 - amt) * Math.max(0, Math.sin(t * 0.21)));   // parado, às vezes abaixa a cabeça
     // cauda: balança com o passo e, parado, espanta mosca de vez em quando
     swishV += ((Math.sin(t * 0.7) > 0.93 && amt < 0.2 ? 5 : 0) - swish * 20 - swishV * 3) * h; swish += swishV * h;
@@ -299,7 +304,7 @@ export function createCart() {
     for (const m of Vm.reins) m.visible = riderOn;
   }
   function reset(on = riderOn) {
-    riderOn = on; amt = 0; vS = 0; yaw = yawV = 0; neckYaw = 0; tilt = 0; idleT = 0; swish = swishV = 0;
+    riderOn = on; amt = 0; vS = 0; yaw = yawV = 0; neckYaw = 0; tilt = 0; idleT = 0; swish = swishV = 0; pull = 0;
     H.g.rotation.y = 0; Vm.cartG.rotation.set(0, 0, 0);
     tick(1 / 60, { moved: 0, speed: 0, turnRate: 0 });
   }

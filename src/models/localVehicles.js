@@ -153,8 +153,15 @@ export function buildSeated(S, { legs = true } = {}) {
   const body = new THREE.Group(); body.scale.setScalar(S); group.add(body);
   const rig = buildBody(body);
   if (!legs) for (const l of rig.legs) l.hip.parent.remove(l.hip);
+  const cap = rig.head.getObjectByName('cap');
+  if (legs) {                                                    // articulado: funde as peças de cada junta (menos chamadas de desenho); o boné continua trocando
+    const joints = [rig.pelvis, rig.torso, rig.head, ...rig.legs.flatMap(l => [l.hip, l.knee, l.foot]), ...rig.arms.flatMap(a => [a.sh, a.elbow, a.wrist])].filter(Boolean);
+    for (const j of joints) dynamic(j);
+    if (cap) dynamic(cap);
+    for (const j of joints) bakeStatic(j);
+  }
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-  return { group, body, rig, S, cap: rig.head.getObjectByName('cap') };
+  return { group, body, rig, S, cap };
 }
 /** Perna até o alvo do tornozelo (mundo), com a inclinação do pé fp (rad, no referencial do veículo). (como em twoWheel.js) */
 function legTo(R, l, target, fp, tilt) {
@@ -195,7 +202,7 @@ export function poseSeated(R, o) {
 // ---------------------------------------------------------------------------------------------------------------------
 // CAMINHONETE RURAL
 const PK = { WR: 0.47, WW: 0.34, XF: 1.5, XR: -1.45, TZ: 0.9, HW: 1.02, BELT: 1.37, ROOF: 1.97 };
-const mTire = M('#232428', { roughness: 0.95 }), mTread = M('#2b2d31', { roughness: 0.92 }), mRimC = M('#e9e2cf', { roughness: 0.4, metalness: 0.2 });
+const mTire = M('#232428', { roughness: 0.95 }), mRimC = M('#e9e2cf', { roughness: 0.4, metalness: 0.2 });
 const mChrome = M('#e2e6ea', { roughness: 0.22, metalness: 0.75 }), mSteel = M('#33363c', { roughness: 0.5, metalness: 0.35 }), mBlack = M('#26282c', { roughness: 0.7 });
 const mPlastic = M('#2f3136', { roughness: 0.75 }), mBedLiner = M('#3b3d42', { roughness: 0.9 }), mSeat = M('#4a3a30', { roughness: 0.8 });
 const mHead = M('#fff7c8', { emissive: '#ffefa8', emissiveIntensity: 0.6, roughness: 0.2 }), mAux = M('#ffe08a', { emissive: '#ffc94a', emissiveIntensity: 0.35, roughness: 0.25 });
@@ -243,11 +250,11 @@ function pickupWheel() {
   const tire = mesh(new THREE.LatheGeometry(prof, 36), mTire); tire.rotation.x = Math.PI / 2; g.add(tire);
   for (let i = 0; i < 20; i++) {                                                           // garras alternadas (chevron)
     const a = i / 20 * Math.PI * 2, s = i % 2 ? 1 : -1;
-    g.add(at(mesh(new THREE.BoxGeometry(0.1, 0.035, W * 0.46), mTread), Math.cos(a) * (R - 0.005), Math.sin(a) * (R - 0.005), s * W * 0.2, 0, s * 0.35, a + Math.PI / 2));
+    g.add(at(mesh(new THREE.BoxGeometry(0.1, 0.035, W * 0.46), mTire), Math.cos(a) * (R - 0.005), Math.sin(a) * (R - 0.005), s * W * 0.2, 0, s * 0.35, a + Math.PI / 2));
   }
   g.add(cylZ(0.275, W - 0.06, mRimC, 0, 0, 0, 28));
   for (const s of [-1, 1]) {
-    g.add(cylZ(0.2, 0.02, mSteel, 0, 0, s * (W / 2 - 0.035), 28));                         // fundo do aro
+    g.add(cylZ(0.2, 0.02, mTire, 0, 0, s * (W / 2 - 0.035), 28));                          // fundo do aro
     g.add(cylZ(0.17, 0.03, mRimC, 0, 0, s * (W / 2 - 0.02), 28));
     g.add(cylZ(0.075, 0.06, mChrome, 0, 0, s * (W / 2 - 0.0), 20));
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.add(cylZ(0.016, 0.03, mChrome, Math.cos(a) * 0.115, Math.sin(a) * 0.115, s * (W / 2 - 0.005), 8)); }
@@ -546,7 +553,7 @@ function createTrail() {
           for (let sdi = 0; sdi < 2; sdi++) {
             const j = v + sdi, sd = sdi ? 1 : -1;
             pos[j * 3] = q.x + q.nx * sd * TRAIL_W / 2; pos[j * 3 + 1] = q.y + 0.03; pos[j * 3 + 2] = q.z + q.nz * sd * TRAIL_W / 2;
-            col[j * 4] = C[0]; col[j * 4 + 1] = C[1]; col[j * 4 + 2] = C[2]; col[j * 4 + 3] = 0.65 * fade;
+            col[j * 4] = C[0]; col[j * 4 + 1] = C[1]; col[j * 4 + 2] = C[2]; col[j * 4 + 3] = 0.78 * fade;
           }
         }
       }

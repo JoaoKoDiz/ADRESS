@@ -252,7 +252,7 @@ function dustSideTex() {
   const px = x => (x - X0) * sc, py = y => (Y1 - y) / (Y1 - Y0) * H;
   return canvasTexture(W, H, (g) => {
     const lg = g.createLinearGradient(0, py(0.4), 0, py(0.98));
-    lg.addColorStop(0, `rgba(${DUST_RGB},0.6)`); lg.addColorStop(0.3, `rgba(${DUST_RGB},0.36)`); lg.addColorStop(0.65, `rgba(${DUST_RGB},0.1)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
+    lg.addColorStop(0, `rgba(${DUST_RGB},0.72)`); lg.addColorStop(0.3, `rgba(${DUST_RGB},0.45)`); lg.addColorStop(0.65, `rgba(${DUST_RGB},0.14)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
     g.fillStyle = lg; g.fillRect(0, 0, W, H);
     g.fillStyle = `rgb(${DUST_RGB})`;
     for (let i = 0; i < 90; i++) {                                                            // borda de cima irregular (nuvens baixas)
@@ -261,7 +261,7 @@ function dustSideTex() {
     }
     for (const wx of [1.5, -1.45]) {                                                          // em volta das rodas e um leque para trás (−X)
       const r = g.createRadialGradient(px(wx), py(0.44), 0, px(wx), py(0.44), 0.82 * sc);
-      r.addColorStop(0, `rgba(${DUST_RGB},0.5)`); r.addColorStop(0.55, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0)`);
+      r.addColorStop(0, `rgba(${DUST_RGB},0.58)`); r.addColorStop(0.55, `rgba(${DUST_RGB},0.36)`); r.addColorStop(1, `rgba(${DUST_RGB},0)`);
       g.globalAlpha = 1; g.fillStyle = r; g.fillRect(0, 0, W, H); g.fillStyle = `rgb(${DUST_RGB})`;
       for (let i = 0; i < 26; i++) {
         const a = Math.PI * (0.55 + drnd() * 0.35), L = (0.35 + drnd() * 0.45) * sc, x0 = px(wx - 0.25), y0 = py(0.62);
@@ -279,7 +279,7 @@ function dustRearTex() {
   const W = 512, H = 136;
   return canvasTexture(W, H, (g) => {
     const lg = g.createLinearGradient(0, H, 0, 0);
-    lg.addColorStop(0, `rgba(${DUST_RGB},0.48)`); lg.addColorStop(0.32, `rgba(${DUST_RGB},0.22)`); lg.addColorStop(0.62, `rgba(${DUST_RGB},0.04)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
+    lg.addColorStop(0, `rgba(${DUST_RGB},0.6)`); lg.addColorStop(0.32, `rgba(${DUST_RGB},0.3)`); lg.addColorStop(0.62, `rgba(${DUST_RGB},0.06)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
     g.fillStyle = lg; g.fillRect(0, 0, W, H);
     g.fillStyle = `rgb(${DUST_RGB})`;
     for (const cx of [0.06, 0.94]) { const r = g.createRadialGradient(cx * W, H, 0, cx * W, H, 0.3 * W); r.addColorStop(0, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0)`); g.fillStyle = r; g.fillRect(0, 0, W, H); }
@@ -293,17 +293,17 @@ function dustRearTex() {
 /** Banda de rodagem empoeirada (gira com a roda). */
 function dustTireTex() {
   return canvasTexture(256, 64, (g, W, H) => {
-    g.fillStyle = `rgba(${DUST_RGB},0.3)`; g.fillRect(0, 0, W, H);
-    g.fillStyle = `rgb(${DUST_RGB})`; grains(g, W, H, 2600, () => 0.8, 0.15, 0.45);
+    g.fillStyle = `rgba(${DUST_RGB},0.42)`; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#d2c3a2'; grains(g, W, H, 2200, () => 0.8, 0.08, 0.22);
   });
 }
 /** Flanco do pneu empoeirado (mais na borda de fora). */
 function dustRingTex() {
   return canvasTexture(128, 128, (g, W, H) => {
     const r = g.createRadialGradient(W / 2, H / 2, W * 0.24, W / 2, H / 2, W / 2);
-    r.addColorStop(0, `rgba(${DUST_RGB},0.08)`); r.addColorStop(0.75, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0.42)`);
+    r.addColorStop(0, `rgba(${DUST_RGB},0.1)`); r.addColorStop(0.75, `rgba(${DUST_RGB},0.32)`); r.addColorStop(1, `rgba(${DUST_RGB},0.45)`);
     g.fillStyle = r; g.fillRect(0, 0, W, H);
-    g.fillStyle = `rgb(${DUST_RGB})`; grains(g, W, H, 1400, (x, y) => Math.hypot(x - W / 2, y - H / 2) / (W / 2), 0.1, 0.35);
+    g.fillStyle = '#d2c3a2'; grains(g, W, H, 1200, (x, y) => Math.hypot(x - W / 2, y - H / 2) / (W / 2), 0.06, 0.2);
   });
 }
 
@@ -737,7 +737,10 @@ export function createVan(scene, opts) {
     if (!dust) return;
     dust.wheels.forEach(w => w.parent && w.parent.remove(w)); dust.wheels.length = 0;
     wheels.forEach((p, i) => {
-      const bb = new THREE.Box3().setFromObject(p.children[0]); const sz = bb.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.y) / 2, w = sz.z;
+      // medidas da roda no espaço do pivô (o Box3 do mundo aumentaria com a direção da van)
+      p.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(p.matrixWorld).invert(), bb = new THREE.Box3(), tb = new THREE.Box3(), m = new THREE.Matrix4();
+      p.children[0].traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); bb.union(tb); });
+      const sz = bb.getSize(new THREE.Vector3()), r = Math.min(0.5, Math.max(sz.x, sz.y) / 2), w = Math.min(0.5, sz.z);
       const g = new THREE.Group(); g.name = 'wheel-dust';
       const t = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.006, r + 0.006, w * 0.96, 28, 1, true), dust.tireM); t.rotation.x = Math.PI / 2; t.renderOrder = 3; g.add(t);
       const s = WHEELS[i][1], rg = new THREE.Mesh(new THREE.RingGeometry(r * 0.52, r - 0.01, 32), dust.ringM); rg.position.z = s * (w / 2 + 0.004); if (s < 0) rg.rotation.y = Math.PI; rg.renderOrder = 3; g.add(rg);
