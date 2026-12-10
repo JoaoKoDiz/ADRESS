@@ -102,13 +102,13 @@ export function createCareer() {
   document.body.appendChild(toastEl);
   let toastTimer = 0, busyUntil = 0;
   // logo abaixo da barra do topo (a altura dela muda com a tela e o modo toque); se encostar no botão MISSÕES ou no
-  // cronômetro, desce para baixo deles
+  // cronômetro (ou na carteira do mapa, no celular em pé), desce para baixo deles
   // (o aviso "Toque para continuar" do celular aparece logo depois, com a fala: por isso a posição é revista enquanto o aviso está na tela)
   function placeToast() {
     const bar = document.querySelector('.ahud'), r = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
     let top = (r && r.height ? r.bottom : 0) + 12;
     const t = toastEl.getBoundingClientRect(), avoid = [];
-    for (const el of document.querySelectorAll('.missions-btn.on, .match-timer.on, .match-bumps.on, .tc-cue.on')) {
+    for (const el of document.querySelectorAll('.missions-btn.on, .match-timer.on, .match-bumps.on, .tc-cue.on, .cmap-wallet.on')) {
       const o = el.getBoundingClientRect(), cs = getComputedStyle(el);
       if (o.width && o.height && cs.display !== 'none' && cs.visibility !== 'hidden') avoid.push(o);
     }
@@ -509,8 +509,9 @@ export function createCareer() {
       }
       if (level === 5 && game) {
         const H = HOUSES[h], clue = (game.clues && game.clues[stepBefore]) || [], target = game.route && game.route[stepBefore];
-        if (H.kind === 'house' && ((clue.includes('roof:red') && H.roof === 'blue') || (clue.includes('roof:blue') && H.roof === 'red'))) pending.add('colors');   // Confundi as cores
-        if (H.kind === 'house' && target != null && HOUSES[target].kind !== 'house') pending.add('houseOrBuilding');   // Casa ou prédio?
+        // (só numa entrega recusada: no lote, um pedido aceito já passou a seleção — e a pista vigente — para o pedido seguinte)
+        if (!fine && H.kind === 'house' && ((clue.includes('roof:red') && H.roof === 'blue') || (clue.includes('roof:blue') && H.roof === 'red'))) pending.add('colors');   // Confundi as cores
+        if (!fine && H.kind === 'house' && target != null && HOUSES[target].kind !== 'house') pending.add('houseOrBuilding');   // Casa ou prédio?
         needEntrance = !fine;                                            // Esqueci uma coisa: nova tentativa a cada entrega falsa
         lastLap = null;                                                  // (o oito é contínuo)
       }

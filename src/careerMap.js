@@ -1060,7 +1060,13 @@ export function createCareerMap(stageEl, audio) {
       clearEventProps(); evK = 0;
       const u = THREE.MathUtils.clamp(dist / length, 0, 1);
       curve.getPointAt(u, p); curve.getTangentAt(u, tg);
-      const hd = Math.atan2(tg.z, tg.x), sd = tg.x >= 0 ? -1 : 1;          // lado da estrada longe da câmera (a câmera fica ao sul)
+      const hd = Math.atan2(tg.z, tg.x);
+      let sd = tg.x >= 0 ? -1 : 1;                                             // lado da estrada longe da câmera (a câmera fica ao sul)
+      const st = stops.reduce((a, s) => (Math.abs(s.d - dist) < Math.abs(a.d - dist) ? s : a), stops[0]);
+      if (Math.abs(st.d - dist) < 30) {                                        // maquete ao lado: a câmera da cena fica do OUTRO lado da estrada
+        const m = st.hood.position, k = (m.x - p.x) * -tg.z + (m.z - p.z) * tg.x;   // (do lado dela, a câmera entrava nos prédios do Bairro 6)
+        if (Math.abs(k) > 1) sd = Math.sign(k);
+      }
       const ox = -tg.z * sd, oz = tg.x * sd, S = 1.8;                        // (mesma escala da bicicleta/moto no mapa)
       ev = { kind, t: 0, out: false, x: p.x, z: p.z, ox, oz, hd };
       if (kind === 'bitehop') {
