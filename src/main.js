@@ -427,6 +427,7 @@ function refreshBarriers() {
 const jamBlocked = h => barriers.jammedSlots.includes(game.slotOf[h]);
 function applyJams() { if (barriers.jammedSlots.length) game.newDelivery(game.pool.filter(h => !jamBlocked(h))); }
 const van = createVan(world.scene);
+van.onSound = (ev, k, front) => { if (ev === 'hoof' && state === 'drive' && !heli.flying) audio.hoof(k, front); };   // cascos do cavalo (Bairro 24)
 // Nível 12 (Veneza): a van vira a lancha de entregas (aparência fixa; o casco do veículo — van, bicicleta ou moto — fica escondido)
 const boat = buildBoat(); boat.visible = false; van.object.add(boat);
 let boatOn = false, boatT = 0;
@@ -553,12 +554,14 @@ const rig = createCameraRig();
 world.setLayout(game.layout);
 // Dica: seta que cai do céu sobre a casa indicada (uma vez por rodada)
 const hint = createHintArrow(world.scene, audio);
+hint.onLand = h => game.markHintHit(h);           // a casa que a seta acertou: o morador comenta na próxima entrega ali (logic.js)
 let hintUsed = false, hintKey = null, hintCount = 0;   // hintKey: alvo da seta (game.targetKey)
 const hintLimit = () => (MOONV ? 2 : 1);           // Lua (Bairro 20): até 2 dicas por partida (em entregas diferentes); os outros, 1
 const hintBtn = createHintButton(stage, () => requestHint());
 // Explosões (entrega errada, opcional no menu) e míssil da van (tecla F; a rodada reinicia)
 const boom = createBoom(world.scene, () => world, audio);
 boom.attachHatch(van.object);
+const missileHatch = van.object.children[van.object.children.length - 1];   // (a escotilha vai para o teto/carga do veículo do bairro)
 const menu = createMenu(stage);
 const MENU_STATES_OK = ['drive', 'ring', 'dialog', 'fuel', 'walk', 'missile', 'chat', 'inside'];   // o MENU só abre durante a partida (Esc nos menus não deixa um painel escondido aberto)
 const MENU_OPEN_OK = [...MENU_STATES_OK, 'gstory', 'mstory', 'chseq'];   // (cenas que pausam pelo MENU: resgate, missa, montagem da igreja)
@@ -618,8 +621,8 @@ const noSerraList = [];
 function solidsNoSerra() { noSerraList.length = 0; for (const b of SOLIDS) if (!b.serra) noSerraList.push(b); return noSerraList; }
 /** A van (3 círculos R 1,25) está dentro de algum sólido? Se estiver, vai para o ponto livre mais perto (espiral até 30). */
 function unstickVan() {
-  const inside = (x, z, hd, R = 1.25) => { const c = Math.cos(hd), sn = Math.sin(hd);
-    return [-1.5, 0, 1.5].some(k => { const px = x + c * k, pz = z + sn * k;
+  const inside = (x, z, hd, R = van.radius) => { const c = Math.cos(hd), sn = Math.sin(hd);   // (os círculos do veículo: na van, R 1,25 em −1,5/0/1,5)
+    return van.offs.some(k => { const px = x + c * k, pz = z + sn * k;
       return SOLIDS.some(b => !b.serra && px > b.x0 - R && px < b.x1 + R && pz > b.z0 - R && pz < b.z1 + R && (b.r ? Math.hypot(px - b.cx, pz - b.cz) < b.r + R : true)); }); };   // (a serra da Cachoeira não prende quem voa)
   if (!inside(van.x, van.z, van.heading)) return;
   for (let d = 1; d <= 30; d += 1) for (let k = 0; k < 24; k++) {
@@ -1293,17 +1296,27 @@ function updateStopFiscal(dt) {
   animatePerson(stopFig, { mode: 'idle', t: stopFigT, act: talking ? 'talk' : pk && pk.picked && d < 9 && state !== 'dialog' ? 'wave' : null, talk: talking ? 1 : 0, lookYaw: Math.atan2(Math.sin(look), Math.cos(look)) });
 }
 /** Veículo da partida: na Carreira dos Bairros 1–12, o do cargo do bairro (bicicleta 1–3, moto 4–6, van 7–12; em Veneza a
- *  lancha cobre a van); no Livre, nos outros bairros e nos menus, a van de sempre. A câmera atrás acompanha o tamanho. */
-function syncVehicle(kind = jobLevel() ? vehicleFor(careerLevel) : 'van') {
-  const first = kind !== 'van' && !van._ride;           // (a bicicleta/moto é montada na 1ª vez: compila logo, ainda no fade)
+ *  lancha cobre a van); nos bairros com veículo próprio (Livre e Carreira), o local; nos outros e nos menus, a van de sempre
+ *  (no Bairro 21, empoeirada). A câmera atrás acompanha o tamanho. */
+const LOCAL_VEHICLE = { farm10: 'pickup', snow8: 'sled', moon8: 'hover', med10: 'cart' };   // Colheita, Nevasca, Lua, Medieval
+function syncVehicle(kind) {
+  const local = kind === undefined;                     // (sem argumento: o veículo da partida; 'van' explícito: menus)
+  if (local) kind = jobLevel() ? vehicleFor(careerLevel) : LOCAL_VEHICLE[neighborhood] || 'van';
+  const first = !van.isBuilt(kind);                     // (o veículo é montado na 1ª vez: compila logo, ainda no fade)
   van.setVehicle(kind); van.setCargo(null); cargoKey = '';
+  van.setDust(local && kind === 'van' && neighborhood === 'work8');   // Bairro 21 (Operário): poeira na van, só lá
+  missileHatch.position.set(van.hatch[0], van.hatch[1], 0);
   const med = neighborhood === 'med10';
   rig.setProfile({ dist: (med ? 0.72 : 1) * van.camScale, elev: med ? -0.13 : 0 });   // (Medieval: braço mais curto e mais baixo)
   if (first) renderer.compile(world.scene, rig.camera);
 }
-/** Palavra do veículo nas falas da interface ("da bicicleta", "da moto", "da van", "da lancha") e o verbo de montar. */
-const vehWord = () => (VENICE ? 'lancha' : van.vehicle === 'bike' ? 'bicicleta' : van.vehicle === 'moto' ? 'moto' : 'van');
-const mountWord = () => (van.vehicle === 'bike' || van.vehicle === 'moto' ? 'Subir' : 'Entrar');
+/** Palavra do veículo nas falas da interface ("da bicicleta", "da moto", "da van", "da lancha", "da caminhonete", "do trenó",
+ *  "da carruagem"), o artigo (o trenó é o único masculino) e o verbo de montar. */
+const VEH_WORD = { bike: 'bicicleta', moto: 'moto', pickup: 'caminhonete', sled: 'trenó', cart: 'carruagem' };
+const vehWord = () => (VENICE ? 'lancha' : VEH_WORD[van.vehicle] || 'van');
+const vehArt = () => (!VENICE && van.vehicle === 'sled' ? 'o' : 'a');
+const vDa = () => (vehArt() === 'o' ? 'do ' : 'da ') + vehWord(), vNa = () => (vehArt() === 'o' ? 'no ' : 'na ') + vehWord();
+const mountWord = () => (['bike', 'moto', 'sled', 'cart'].includes(van.vehicle) ? 'Subir' : 'Entrar');
 // ---- retirada (lojas do BiteHop, portão da Dona Cotinha; posto, café e parada do Correio Ipê) ----
 let pickupNote = false;                  // comanda do lote na tela (estado 'fuel' parado até o jogador fechar)
 let pickupAnim = null, pickupBag = null; // a sacola indo das mãos de quem entrega para a bag/cesta
@@ -1630,7 +1643,7 @@ function startFree(mode = 'free') {
   else if (mode === 'career' && neighborhood === prevHood) composeRound();   // Carreira: recompõe sempre (retirada garantida no lugar)
   syncVehicle();                                        // bicicleta / moto / van (Livre: a van)
   resetGates();
-  hint.clear(); hintUsed = false; hintKey = null; hintCount = 0;   // partida nova: a DICA disponível de novo (mesmo sem passar pelo Voltar)
+  hint.clear(); hintUsed = false; hintKey = null; hintCount = 0; game.clearHintHits();   // partida nova: a DICA disponível de novo (mesmo sem passar pelo Voltar); casas atingidas esquecidas
   setupChurch(); setupMedStory(); setupVeniceK();
   if (mode === 'career') career.startMatch(careerLevel); else career.stop();
   music.setTrack(LEVEL_TRACKS[neighborhood] || null, true);   // Veneza, Colheita e Nevasca: a faixa do bairro já tocando
@@ -2281,6 +2294,7 @@ const _rl = new THREE.Vector3(), _rinv = new THREE.Matrix4();
 // (sem chuva, só a luz do quintal do K acesa, sem o K); depois do extra 2: ainda não definido (volta ao de sempre).
 function menuBg() { if (!flagOn(MASS_KEY)) return ''; if (!flagOn(EXTRA1_KEY)) return 'rain'; if (!flagOn(EXTRA2_KEY)) return 'night'; return ''; }
 function menuWorld() {
+  syncVehicle('van');                                   // (o fundo dos menus: sempre a van de sempre, sem poeira)
   setMenuNight(false);
   const bg = menuBg();
   if (bg === 'rain' && neighborhood !== 'med10') useNeighborhood('med10');
@@ -2390,7 +2404,7 @@ function updateRain(dt) {
   const capSlot = walker.object.getObjectByName('cap');
   if (capSlot) { const wp = walker.object.position; capSlot.visible = !chs.some(c => { _rl.set(wp.x, wp.y + 1, wp.z).applyMatrix4(_rinv.copy(c.matrixWorld).invert()); return _rl.x > -24 && _rl.x < 24 && _rl.z > -58 && _rl.z < 2.4; }); }
   // a mesma regra para o motorista na cabine (o mesmo personagem, visto pela janela) quando a van entra numa igreja
-  if (!cabCap || !cabCap.parent) { const cab = van.object.getObjectByName('cab-driver'); cabCap = cab ? cab.getObjectByName('cap') : null; }
+  cabCap = van.driverCap;                               // (cabine da van ou o personagem no veículo local: caminhonete, trenó, carruagem)
   if (cabCap) cabCap.visible = !chs.some(c => { _rl.set(van.x, van.object.position.y + 1.8, van.z).applyMatrix4(_rinv.copy(c.matrixWorld).invert()); return _rl.x > -24 && _rl.x < 24 && _rl.z > -58 && _rl.z < 2.4; });
   rainAudio.update(dt, document.hidden);
   if (rainFx.object.parent !== world.scene) world.scene.add(rainFx.object);
@@ -2965,7 +2979,7 @@ function startNewRound(newMatch = true) {
   applyJams();                                   // Bairro 7: as entregas só entre os lotes que a van consegue alcançar
   if (gameMode === 'career' && newMatch) career.startMatch(careerLevel);   // nova partida da Carreira (no fim da partida, a próxima começa no mapa)
   if (gameMode === 'career' && newMatch) setupJob(); else clearPickupUi();   // (o serviço recomeça do zero: nada do anterior é pago)
-  hint.clear(); hintUsed = false; hintKey = null; hintCount = 0;
+  hint.clear(); hintUsed = false; hintKey = null; hintCount = 0; game.clearHintHits();   // (fim da partida: nenhum morador comenta seta de outra partida)
   heli.reset();
   monster.reset();
   boom.reset(); clearLaserVoids(); restartMsg = null;
@@ -3001,11 +3015,12 @@ let doorStep = null;
 const CAB_EMPTY_STATES = ['mstory', 'chseq', 'gstory'];
 walker.onShow = on => van.setCabDriver(!on && !CAB_EMPTY_STATES.includes(state));
 function vanDoorStep(out) {
-  if (van.vehicle !== 'van' || roofWalk || VENICE || MOONV || !van.object.visible || heli.flying) return false;   // (bicicleta/moto: monta e desce direto, sem porta)
+  const D = van.door;                                    // (bicicleta/moto/trenó: monta e desce direto, sem porta; caminhonete e carruagem: porta/degrau)
+  if (!D || roofWalk || VENICE || MOONV || !van.object.visible || heli.flying) return false;
   const fx = Math.cos(van.heading), fz = Math.sin(van.heading);
   const side = out ? walker.exitSide : ((walker.x - van.x) * fz - (walker.z - van.z) * fx >= 0 ? 1 : -1);   // +1: lado do motorista (esquerda)
   if (!side) return false;
-  const door = { x: van.x + fx * 0.75 + side * fz * 1.45, z: van.z + fz * 0.75 - side * fx * 1.45 };
+  const door = { x: van.x + fx * D.fwd + side * fz * D.lat, z: van.z + fz * D.fwd - side * fx * D.lat };
   if (out) {
     const end = { x: walker.x, z: walker.z };
     if (!walker.pathFree([end], walkSolids(), door)) { van.jolt(side, 1); return false; }   // algo entre a porta e o lugar livre (cerca, poste): desce direto ao lado
@@ -3014,7 +3029,7 @@ function vanDoorStep(out) {
   } else {
     const lx = (walker.x - van.x) * fx + (walker.z - van.z) * fz, lat = Math.abs((walker.x - van.x) * fz - (walker.z - van.z) * fx);
     const pts = [];
-    if (lat < 1.95) { const a = Math.max(-3.1, Math.min(3.2, lx)); pts.push({ x: van.x + fx * a + side * fz * 1.95, z: van.z + fz * a - side * fx * 1.95 }); }   // na frente/atrás: contorna a lataria
+    if (lat < D.wrap) { const a = Math.max(D.back, Math.min(D.front, lx)); pts.push({ x: van.x + fx * a + side * fz * D.wrap, z: van.z + fz * a - side * fx * D.wrap }); }   // na frente/atrás: contorna a lataria
     pts.push(door);
     if (!walker.pathFree(pts, walkSolids())) return false;   // o caminho até a porta atravessaria algo: entra direto (como antes)
     walker.walkPath(pts, 6.5);
@@ -3306,7 +3321,7 @@ function update(dt, t) {
         }
         if (heli.landed) { fuelMsg = 'Daqui não dá para descer: decole e pouse no chão ou num terraço do bairro.'; fuelMsgT = 3; }   // (terraço de um prédio dos arredores)
         else if (heli.flying) { fuelMsg = 'Pouse o helicóptero antes de descer.'; fuelMsgT = 2.5; }
-        else if (Math.abs(van.speed) > 3.5) { fuelMsg = `Pare a ${vehWord()} para descer.`; fuelMsgT = 2.5; }
+        else if (Math.abs(van.speed) > 3.5) { fuelMsg = `Pare ${vehArt()} ${vehWord()} para descer.`; fuelMsgT = 2.5; }
         else {
           if (!walker.placeBesideVan(van, walkSolids(), !!VENICE)) { fuelMsg = 'Encoste a lancha no cais para descer.'; fuelMsgT = 2.5; }   // Veneza: só desce em terra
           else {
@@ -3724,7 +3739,7 @@ function update(dt, t) {
     if (fog) { fog.near = 3000; fog.far = 3200; }
   }
   if (state === 'map') audio.engine(careerMap.moving, 0.55, careerMap.vehicle);   // (bicicleta: sem motor)
-  else audio.engine(state === 'drive' && !heli.landed, Math.min(1.15, Math.abs(van.speed) / van.maxSpeed), van.vehicle);
+  else audio.engine(state === 'drive' && !heli.landed && !(heli.flying && (van.vehicle === 'sled' || van.vehicle === 'cart')), Math.min(1.15, Math.abs(van.speed) / van.maxSpeed), van.vehicle);
   updatePickupAnim(wdt); updateCargo(dt);            // Carreira: a sacola da retirada; cartas/leite/pedidos à vista no veículo
   updateKeyActors(wdt);                              // Bairro 7: o supervisor do Correio Ipê e a chave
   updateStopFiscal(wdt);                             // Bairro 12: o fiscal da "Coleta na parada"
@@ -3741,7 +3756,7 @@ function touchFrame() {
   const acts = [], A = (id, key, label, icon, hold, word) => acts.push({ id, key, label, icon, hold, word });
   let joystick = false, look = false;
   const blocked = menu.isOpen || missions.isOpen || jobsPanel.isOpen || talkBox.open || lock.isOpen || fade > 0.5 || (state === 'map' && !!mapEv);
-  const cam = () => rig.mode === 'chase' ? A('cam', 'KeyC', 'Ver o bairro inteiro', 'overview') : A('cam', 'KeyC', state === 'walk' ? 'Câmera atrás do personagem' : `Câmera atrás da ${vehWord()}`, 'chase');
+  const cam = () => rig.mode === 'chase' ? A('cam', 'KeyC', 'Ver o bairro inteiro', 'overview') : A('cam', 'KeyC', state === 'walk' ? 'Câmera atrás do personagem' : `Câmera atrás ${vDa()}`, 'chase');
   const order = () => { if (game.lot && game.orderCard && game.pending > 1) A('pedido', 'KeyQ', 'Trocar pedido', 'swap', false, 'Trocar'); };   // Carreira (lotes): troca o pedido selecionado
   const missile = () => { if (gameMode === 'free' && !MOONV) A('missil', 'KeyF', 'Míssil', 'missile'); };
   if (!blocked) switch (state) {
@@ -3750,7 +3765,7 @@ function touchFrame() {
       if (approachLock()) break;                                     // aproximação da igreja: só a direção
       if (heli.landed) { A('decolar', 'KeyH', 'Decolar', 'takeoff'); missile(); if (roofUnderVan()) A('sair', 'KeyL', 'Descer no terraço', 'walk'); }
       else if (heli.on) { A('altura', 'Space', 'Subir', 'up', true); A('altura', 'ShiftLeft', 'Descer', 'down', true); A('pousar', 'KeyH', 'Pousar', 'land'); missile(); }   // ▲ em cima, ▼ embaixo (um controle só)
-      else { A('sair', 'KeyL', `Descer da ${vehWord()}`, 'walk'); if (gameMode === 'free') { A('heli', 'KeyH', 'Helicóptero', 'heli'); missile(); } }
+      else { A('sair', 'KeyL', `Descer ${vDa()}`, 'walk'); if (gameMode === 'free') { A('heli', 'KeyH', 'Helicóptero', 'heli'); missile(); } }
       cam(); order();
       break;
     case 'walk': joystick = true; look = true; cam(); order(); break;
@@ -3824,15 +3839,15 @@ function updateHUD() {
       dialog.success || part ? 'success' : 'cont');
     hud.setMain(dialog.narrator ? dialog.text : `${dialog.name}: “${dialog.text}”`, dialog.success || part ? 'success' : 'dialog');   // narrador: só o pensamento, entre parênteses
   } else {
-    const vehicle = vehWord(), mount = mountWord(), touchOn = document.body.classList.contains('touch-on');
+    const mount = mountWord(), touchOn = document.body.classList.contains('touch-on');
     const qKey = game.lot && game.orderCard && game.pending > 1 ? '  ·  Q: trocar pedido' : '';   // Carreira (lotes)
-    const extraKeys0 = '  ·  L: descer da ' + vehicle;
+    const extraKeys0 = '  ·  L: descer ' + vDa();
     const extraKeys = extraKeys0 + (gameMode === 'free' ? (MOONV ? '  ·  H: helicóptero' : '  ·  H: helicóptero  ·  F: míssil') : '  ·  M: missões');
     const fKey = gameMode === 'free' && !MOONV ? '  ·  F: míssil' : '';                          // (Lua: sem míssil)
     // cenas, conversas e momentos sem controle de direção: nada de teclas de dirigir na barra (cada cena mostra a própria dica)
     const noKeys = ['talk', 'cine', 'trolley', 'trolleyBlack', 'laser', 'wstory', 'mstory', 'chseq', 'chat', 'boss', 'missile', 'fadeOut', 'keys'].includes(state) || (state === 'fuel' && pickupNote) || (state === 'fadeIn' && !!keyScene);
     hud.setSub(noKeys ? '' : state === 'walk'
-      ? (rig.mode === 'chase' ? `A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto da ${vehicle}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta` : `A PÉ  ·  WASD: andar  ·  E (perto da ${vehicle}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: câmera${qKey}`)
+      ? (rig.mode === 'chase' ? `A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta` : `A PÉ  ·  WASD: andar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: câmera${qKey}`)
       : heli.landed
       ? 'POUSADO NO PRÉDIO  ·  H: decolar' + (roofUnderVan() ? '  ·  L: descer na laje' : '') + fKey
       : heli.on
@@ -3848,12 +3863,12 @@ function updateHUD() {
     else if (state === 'fuel') hud.setMain(pickupNote ? '🛍️ Pedidos na bag! Confira a comanda antes de sair.' : '⛽ Abastecendo… glub, glub, glub…', 'ring');
     else if (state === 'talk' || state === 'cine' || state === 'wstory' || state === 'chseq' || state === 'mstory' || state === 'trolley' || state === 'trolleyBlack' || state === 'laser' || state === 'keys' || (state === 'fadeIn' && keyScene)) hud.setMain('', 'clue');
     else if (state === 'walk' && keyWheel) hud.setMain(walkNear && !walkAct ? (touchOn ? '🔑 A chave é sua! Toque em “Assumir o volante”.' : '🔑 A chave é sua! Aperte E para assumir o volante.') : '🔑 Sua van ADRESS espera por você. Volte até ela e assuma o volante.', 'clue');
-    else if (state === 'walk' && carrying) hud.setMain(walker.nearVan(van) ? `${mount} na ${vehicle} devolve a caixa ao lugar dela.` : 'Carregando uma caixa… de quem será?', 'clue');
+    else if (state === 'walk' && carrying) hud.setMain(walker.nearVan(van) ? `${mount} ${vNa()} devolve a caixa ao lugar dela.` : 'Carregando uma caixa… de quem será?', 'clue');
     // a pé: "perto da van" só quando E de fato entra nela (perto de uma porta, porteira ou alguém para conversar, o E faz aquilo);
     // Veneza e os bairros sem grade aceitam entrega a pé, então a pista continua na barra
     else if (state === 'walk') {
       const clue = VENICE || SPOTS || (gameMode === 'career' && game.job);   // (Carreira com serviço: a pista/o pedido continua na barra a pé)
-      hud.setMain(walkNear && !walkAct ? (touchOn ? `Perto da ${vehicle} — toque em “${mount} na ${vehicle}”.` : `Perto da ${vehicle} — aperte E para ${mount.toLowerCase()}.`) : clue ? game.mainText() : `Passeando a pé… (neste bairro, as entregas são feitas da ${vehicle})`, 'clue');
+      hud.setMain(walkNear && !walkAct ? (touchOn ? `Perto ${vDa()} — toque em “${mount} ${vNa()}”.` : `Perto ${vDa()} — aperte E para ${mount.toLowerCase()}.`) : clue ? game.mainText() : `Passeando a pé… (neste bairro, as entregas são feitas ${vDa()})`, 'clue');
       if (!(walkNear && !walkAct) && clue) orderCard = game.orderCard;
     }
     else if (state === 'drive' && fuelMsgT > 0) hud.setMain(fuelMsg, 'dialog');
@@ -3871,7 +3886,7 @@ function updateHUD() {
   }
   const wsDrive = state === 'drive' ? wsStory.drivePrompt() : '';
   const pk = pickupPending(), pickLabel = pk && game.lot ? 'Retirar pedidos' : 'Buscar encomenda';   // Carreira: a retirada antes das entregas
-  const promptLabel = wsDrive ? wsDrive : walkNear ? (keyWheel ? 'Assumir o volante' : `${mountWord()} na ${vehWord()}`) : state === 'drive' && nearGate >= 0 ? 'Abrir porteira' : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : 'Entregar') : 'Abastecer';
+  const promptLabel = wsDrive ? wsDrive : walkNear ? (keyWheel ? 'Assumir o volante' : `${mountWord()} ${vNa()}`) : state === 'drive' && nearGate >= 0 ? 'Abrir porteira' : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : 'Entregar') : 'Abastecer';
   if ((state === 'drive' && (nearHouse >= 0 || nearPump || nearGate >= 0 || nearPick || wsDrive)) || walkNear) {
     // Balão AO LADO da van, sobre a rua: acima dela ele cobriria o quintal da frente da casa (onde estão as pistas).
     const w = stage.clientWidth, h = stage.clientHeight;

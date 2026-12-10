@@ -554,7 +554,7 @@ function buildRider(kind) {
 const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _fd = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _zz = new THREE.Vector3(0, 0, 1);
-function solveArm(a, W, pole) {
+export function solveArm(a, W, pole) {
   const A1 = BODY.upperArm, A2 = BODY.foreArm;
   _S.copy(a.sh.position);
   _u.subVectors(W, _S); let d = _u.length(); d = clamp(d, 0.08, (A1 + A2) * 0.999); _u.normalize();

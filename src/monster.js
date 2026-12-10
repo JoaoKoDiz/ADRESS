@@ -194,19 +194,21 @@ export function createMonster(scene, stageEl, audio) {
 
   function driveOut(dt) {
     const target = path[0];
+    // (veículos locais — caminhonete, trenó, carruagem, van pairando — andam de verdade: rodas, cascos; a van segue como era)
+    const mv = (x, z, h) => (van.vehicle && van.vehicle !== 'van' && van.glide ? van.glide(dt, x, z, h) : van.teleport(x, z, h));
     if (!target) {
       // chegou: vira de frente para o bairro
       let h = van.heading, d = Math.PI / 2 - h;
       while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       h += Math.sign(d) * Math.min(Math.abs(d), 2.5 * dt);
-      van.teleport(van.x, van.z, h);
+      mv(van.x, van.z, h);
       if (Math.abs(d) < 0.02 && t > 0.3) { monster.visible = true; setPhase('rise'); audio.rumble && audio.rumble(); }
       return;
     }
     const dx = target.x - van.x, dz = target.z - van.z, dist = Math.hypot(dx, dz), step = 26 * dt;
     let h = Math.atan2(dz, dx);
-    if (dist <= step) { van.teleport(target.x, target.z, h); path.shift(); t = 0; }
-    else van.teleport(van.x + dx / dist * step, van.z + dz / dist * step, h);
+    if (dist <= step) { mv(target.x, target.z, h); path.shift(); t = 0; }
+    else mv(van.x + dx / dist * step, van.z + dz / dist * step, h);
   }
 
   return {

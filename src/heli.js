@@ -11,23 +11,24 @@ const HIGH = 6.5;          // acima disso não colide com casas, cercas, sebe ne
 export function createHeli(van, audio) {
   const DARK = '#2b2d33', ORANGE = '#ff7a1a';
   const parts = new THREE.Group();
+  const top = new THREE.Group(); parts.add(top);   // mastro, rotor e cauda: se encaixam no veículo do bairro (van.heliFit)
 
   // mastro + rotor principal
-  parts.add(at(cyl(0.14, 0.14, 1.1, DARK, 8), -0.4, 3.35, 0));
+  top.add(at(cyl(0.14, 0.14, 1.1, DARK, 8), -0.4, 3.35, 0));
   const rotor = dynamic(new THREE.Group());
   rotor.position.set(-0.4, 3.95, 0);
   rotor.add(at(cyl(0.3, 0.3, 0.22, DARK, 10), 0, 0, 0));
   for (let i = 0; i < 3; i++) rotor.add(at(box(6.2, 0.07, 0.5, DARK), Math.cos(i * 2.094) * 3.1, 0.05, Math.sin(i * 2.094) * 3.1, 0, -i * 2.094, 0));
-  parts.add(rotor);
+  top.add(rotor);
 
   // cauda com leme e rotor traseiro
-  parts.add(at(box(4.2, 0.42, 0.42, ORANGE), -4.4, 1.95, 0, 0, 0, 0.06));
-  parts.add(at(box(0.9, 1.4, 0.14, ORANGE), -6.3, 2.5, 0, 0, 0, -0.25));
-  parts.add(at(box(0.7, 0.14, 1.4, ORANGE), -6.2, 2.0, 0));
+  top.add(at(box(4.2, 0.42, 0.42, ORANGE), -4.4, 1.95, 0, 0, 0, 0.06));
+  top.add(at(box(0.9, 1.4, 0.14, ORANGE), -6.3, 2.5, 0, 0, 0, -0.25));
+  top.add(at(box(0.7, 0.14, 1.4, ORANGE), -6.2, 2.0, 0));
   const tail = dynamic(new THREE.Group());
   tail.position.set(-6.3, 2.5, 0.2);
   tail.add(at(box(0.12, 1.7, 0.08, DARK), 0, 0, 0), at(box(1.7, 0.12, 0.08, DARK), 0, 0, 0));
-  parts.add(tail);
+  top.add(tail);
 
   // esquis
   for (const s of [1, -1]) {
@@ -63,6 +64,7 @@ export function createHeli(van, audio) {
         van.object.position.y = alt;
         return;
       }
+      { const f = van.heliFit; top.position.set(f ? f.x : 0, f ? f.y : 0, 0); }   // (van: no lugar de sempre)
       form += ((on || airborne ? 1 : 0) - form) * Math.min(1, dt * 4);
       if (form < 0.02 && !on) form = 0;
       parts.visible = form > 0.02;

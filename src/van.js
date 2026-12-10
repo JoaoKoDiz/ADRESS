@@ -10,6 +10,8 @@ import { PAINT, setVanPaint, getVanPaint, VAN_PAINT_DEFAULT } from './models/pai
 import { decalTexture } from './models/decals.js';
 import { buildBody, BODY } from './models/driver.js';
 import { createRide } from './models/twoWheel.js';
+import { createLocal } from './models/localVehicles.js';
+import { createCart } from './models/horseCart.js';
 
 // ---------- Física ----------
 // Perfis por veículo (cada van criada tem o seu; a van continua exatamente como era). Campos:
@@ -29,7 +31,27 @@ const PROFILES = {
   moto: { MAX: 18.5, ACC: 2.5, DEC: 3.6, TURN: 5.0, MAX_REVERSE: 2.2, BRAKE: 27, STEER: 2.9, CAR_ACC: 8.4, CAR_BRAKE: 16, REV_ACC: 2.6, CAR_COAST: 1.5, CAR_ROLL: 2.0,
     CORNER: 10.5, GRIP: 3, R: 0.68, OFFS: [-0.5, 0.5], TF: 0.66, TB: -0.56, TL: 0, TW: 1.22, TT: 0,
     foot: 0.85, side: [1.45, 1.95, 2.55], reach: 2.7, height: 2.25, length: 1.95, width: 0.75, cam: 0.8 },
+  // ---- veículos locais (só no bairro deles, no lugar da van): caminhonete (15), trenó (16), carruagem (24); a van pairando (20) ----
+  //  footSeg/footW: a pé, o veículo é uma cápsula (segmento ao longo do eixo + raio) em vez do círculo da van.
+  //  door: porta/degrau para descer e subir andando (null = monta direto, como a bicicleta). hatch: escotilha do míssil.
+  //  heli: deslocamento das peças do helicóptero. ICE: quanto o gelo pega (trenó: quase nada, a direção continua firme).
+  pickup: { MAX: 22.5, ACC: 2.4, DEC: 3.5, TURN: 5.0, MAX_REVERSE: 8.5, BRAKE: 30, STEER: 2.85, CAR_ACC: 11.5, CAR_BRAKE: 17, REV_ACC: 8.5, CAR_COAST: 1.8, CAR_ROLL: 2.5,
+    CORNER: 12, GRIP: 4.5, R: 1.12, OFFS: [-1.55, 0, 1.6], TF: 1.5, TB: -1.45, TL: 0.9, TW: 2.95, TT: 1.8,
+    foot: 2.4, footSeg: [-1.6, 1.7], footW: 1.12, side: [2.9, 3.6, 4.4], reach: 4.8, height: 2.3, length: 5.5, width: 2.3, cam: 0.98,
+    door: { fwd: 0.26, lat: 1.36, wrap: 1.75, back: -3.15, front: 3.25 }, hatch: [0.06, 2.07], heli: { x: 0.45, y: -0.3 } },
+  sled: { MAX: 19, ACC: 2.6, DEC: 2.6, TURN: 5.2, MAX_REVERSE: 3.5, BRAKE: 22, STEER: 3.0, CAR_ACC: 8.5, CAR_BRAKE: 13, REV_ACC: 3.5, CAR_COAST: 1.2, CAR_ROLL: 1.8,
+    CORNER: 11, GRIP: 3, R: 0.82, OFFS: [-1.12, 0.46], TF: 0.95, TB: -1.5, TL: 0.6, TW: 2.45, TT: 1.2, ICE: 0.15,
+    foot: 1.2, footSeg: [-1.3, 0.75], footW: 0.82, side: [1.7, 2.3, 3.0], reach: 3.2, height: 2.2, length: 3.35, width: 1.45, cam: 0.86,
+    door: null, hatch: [-1.0, 1.16], heli: { x: -0.2, y: -0.95 } },
+  cart: { MAX: 15.5, ACC: 2.0, DEC: 3.2, TURN: 4.2, MAX_REVERSE: 3.0, BRAKE: 24, STEER: 2.5, CAR_ACC: 6.5, CAR_BRAKE: 14, REV_ACC: 2.2, CAR_COAST: 1.6, CAR_ROLL: 2.2,
+    CORNER: 10, GRIP: 4, R: 1.05, OFFS: [-1.5, -0.2, 1.1, 2.3], TF: 2.1, TB: -1.3, TL: 0.9, TW: 3.4, TT: 1.8,
+    foot: 2.6, footSeg: [-1.5, 2.6], footW: 1.1, side: [2.3, 2.9, 3.6], reach: 4.2, height: 2.95, length: 5.6, width: 2.2, cam: 1.16,
+    door: { fwd: -0.3, lat: 1.36, wrap: 1.65, back: -2.85, front: 3.55 }, hatch: [-1.45, 1.66], heli: { x: -0.9, y: -0.3 } },
 };
+PROFILES.van.door = { fwd: 0.75, lat: 1.45, wrap: 1.95, back: -3.1, front: 3.2 };   // (a van de sempre: os mesmos números do passo pela porta)
+PROFILES.van.hatch = [-0.2, 2.33];
+PROFILES.hover = { ...PROFILES.van, hover: true };     // Bairro 20 (Lua): a mesma van, sem rodas, pairando (mesma física)
+const HOVER_LIFT = 0.16;                               // a van pairando: quanto a carroceria sobe (sem as rodas, a base fica a ~0,58 do chão)
 export const VEHICLES = Object.keys(PROFILES);
 const MAX_STEP = 0.5;                        // deslocamento máximo por subpasso (evita atravessar obstáculos)
 
@@ -196,6 +218,95 @@ function makePitRoof() {                          // chapa creme 3,0 × 1,95 × 
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); o.computeVertexNormals(); return o;
 }
 
+// ---- texturas da poeira (Bairro 21) e da van pairando (Bairro 20) ----
+const DUST = '#b8a27c', DUST_RGB = '184,162,124';
+let dustSeed = 11;
+const drnd = () => (dustSeed = (dustSeed * 16807) % 2147483647) / 2147483647;
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+/** Mancha radial macia (centro → borda), para o brilho dos propulsores e a sombra (ellipse: ocupa o quadro todo). */
+function softTex(stops, ellipse = false) {
+  return canvasTexture(128, 128, (g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    for (const [k, c] of stops) r.addColorStop(k, c);
+    g.fillStyle = r; g.fillRect(0, 0, w, h); void ellipse;
+  });
+}
+const dustMat = tex => new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+/** Grãos de poeira: n pontinhos com densidade dens(x, y) ∈ 0..1 (coordenadas do canvas). */
+function grains(g, W, H, n, dens, a0 = 0.1, a1 = 0.32) {
+  for (let i = 0; i < n; i++) {
+    const x = drnd() * W, y = drnd() * H, d = dens(x, y);
+    if (drnd() > d) continue;
+    g.globalAlpha = a0 + drnd() * (a1 - a0); g.beginPath(); g.arc(x, y, 0.7 + drnd() * 1.8, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+/** Lateral (x −2,38..2,38; y 0,40..1,12): véu que sobe do chão, auréola em volta das rodas, jatos para trás e grãos. */
+function dustSideTex() {
+  const W = 1024, H = 156, X0 = -2.38, X1 = 2.38, Y0 = 0.4, Y1 = 1.12, sc = W / (X1 - X0);
+  const px = x => (x - X0) * sc, py = y => (Y1 - y) / (Y1 - Y0) * H;
+  return canvasTexture(W, H, (g) => {
+    const lg = g.createLinearGradient(0, py(0.4), 0, py(0.98));
+    lg.addColorStop(0, `rgba(${DUST_RGB},0.6)`); lg.addColorStop(0.3, `rgba(${DUST_RGB},0.36)`); lg.addColorStop(0.65, `rgba(${DUST_RGB},0.1)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    g.fillStyle = `rgb(${DUST_RGB})`;
+    for (let i = 0; i < 90; i++) {                                                            // borda de cima irregular (nuvens baixas)
+      const x = drnd() * W, y = py(0.5 + drnd() * 0.32);
+      g.globalAlpha = 0.04 + drnd() * 0.08; g.beginPath(); g.ellipse(x, y, 12 + drnd() * 40, 4 + drnd() * 9, 0, 0, Math.PI * 2); g.fill();
+    }
+    for (const wx of [1.5, -1.45]) {                                                          // em volta das rodas e um leque para trás (−X)
+      const r = g.createRadialGradient(px(wx), py(0.44), 0, px(wx), py(0.44), 0.82 * sc);
+      r.addColorStop(0, `rgba(${DUST_RGB},0.5)`); r.addColorStop(0.55, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0)`);
+      g.globalAlpha = 1; g.fillStyle = r; g.fillRect(0, 0, W, H); g.fillStyle = `rgb(${DUST_RGB})`;
+      for (let i = 0; i < 26; i++) {
+        const a = Math.PI * (0.55 + drnd() * 0.35), L = (0.35 + drnd() * 0.45) * sc, x0 = px(wx - 0.25), y0 = py(0.62);
+        g.globalAlpha = 0.05 + drnd() * 0.08; g.save(); g.translate(x0, y0); g.rotate(-a + Math.PI); g.beginPath(); g.ellipse(L / 2, 0, L / 2, 2 + drnd() * 3, 0, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+    }
+    grains(g, W, H, 9000, (x, y) => Math.pow(y / H, 2.2) * 0.9 + Math.max(0, 1 - Math.min(Math.abs(x - px(1.5)), Math.abs(x - px(-1.45))) / (0.7 * sc)) * 0.25 * (y / H));
+    g.globalCompositeOperation = 'destination-in';                                           // pontas: some antes do fim da lataria
+    const fx = g.createLinearGradient(0, 0, W, 0); fx.addColorStop(0, 'rgba(0,0,0,0)'); fx.addColorStop(0.015, 'rgba(0,0,0,1)'); fx.addColorStop(0.985, 'rgba(0,0,0,1)'); fx.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 1; g.fillStyle = fx; g.fillRect(0, 0, W, H);
+  });
+}
+/** Traseira (z −1,18..1,18; y 0,69..1,31): véu na parte de baixo, mais forte nos cantos (atrás das rodas). */
+function dustRearTex() {
+  const W = 512, H = 136;
+  return canvasTexture(W, H, (g) => {
+    const lg = g.createLinearGradient(0, H, 0, 0);
+    lg.addColorStop(0, `rgba(${DUST_RGB},0.48)`); lg.addColorStop(0.32, `rgba(${DUST_RGB},0.22)`); lg.addColorStop(0.62, `rgba(${DUST_RGB},0.04)`); lg.addColorStop(1, `rgba(${DUST_RGB},0)`);
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    g.fillStyle = `rgb(${DUST_RGB})`;
+    for (const cx of [0.06, 0.94]) { const r = g.createRadialGradient(cx * W, H, 0, cx * W, H, 0.3 * W); r.addColorStop(0, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0)`); g.fillStyle = r; g.fillRect(0, 0, W, H); }
+    g.fillStyle = `rgb(${DUST_RGB})`;
+    grains(g, W, H, 4000, (x, y) => Math.pow(y / H, 2.4));
+    g.globalCompositeOperation = 'destination-in';
+    const fx = g.createLinearGradient(0, 0, W, 0); fx.addColorStop(0, 'rgba(0,0,0,0)'); fx.addColorStop(0.05, 'rgba(0,0,0,1)'); fx.addColorStop(0.95, 'rgba(0,0,0,1)'); fx.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fx; g.fillRect(0, 0, W, H);
+  });
+}
+/** Banda de rodagem empoeirada (gira com a roda). */
+function dustTireTex() {
+  return canvasTexture(256, 64, (g, W, H) => {
+    g.fillStyle = `rgba(${DUST_RGB},0.3)`; g.fillRect(0, 0, W, H);
+    g.fillStyle = `rgb(${DUST_RGB})`; grains(g, W, H, 2600, () => 0.8, 0.15, 0.45);
+  });
+}
+/** Flanco do pneu empoeirado (mais na borda de fora). */
+function dustRingTex() {
+  return canvasTexture(128, 128, (g, W, H) => {
+    const r = g.createRadialGradient(W / 2, H / 2, W * 0.24, W / 2, H / 2, W / 2);
+    r.addColorStop(0, `rgba(${DUST_RGB},0.08)`); r.addColorStop(0.75, `rgba(${DUST_RGB},0.3)`); r.addColorStop(1, `rgba(${DUST_RGB},0.42)`);
+    g.fillStyle = r; g.fillRect(0, 0, W, H);
+    g.fillStyle = `rgb(${DUST_RGB})`; grains(g, W, H, 1400, (x, y) => Math.hypot(x - W / 2, y - H / 2) / (W / 2), 0.1, 0.35);
+  });
+}
+
 function buildModel(opts = {}) {
   const root = new THREE.Group();
   const body = new THREE.Group();            // tudo que balança sobre a suspensão
@@ -331,6 +442,9 @@ export function createVan(scene, opts) {
   // veículo desta instância: perfil de física/colisão e, nas duas rodas, o modelo com o personagem montado (criado na 1ª vez)
   let P = PROFILES.van, vkind = 'van', hullHidden = false, ride = null, cabOn = true, cargo = null;
   const rides = {};
+  const vanBody = () => vkind === 'van' || vkind === 'hover';   // (a carroceria da van: a van e a van pairando)
+  let hov = null, hovG = 0, hovV = 0, vt = 0;          // van pairando: peças de baixo + sombra, altura do chão suavizada, relógio da oscilação
+  let dust = null, dustOn = false, sfx = null;         // poeira (Bairro 21); som dos veículos locais (cascos)
   let lastSteer = null, lastDrive = 0;              // volante e acelerador do último quadro (guidão e pedalada)
   let x = VAN_START.x, z = VAN_START.z, heading = VAN_START.heading, speed = 0;
   let spin = 0, roll = 0, pitch = 0, prevSpeed = 0;
@@ -371,10 +485,14 @@ export function createVan(scene, opts) {
   }
   function sync() {
     // ladeiras, rampas e pontes: acompanha o chão (altura e inclinação, para a frente e de lado)
-    groundY = lowG ? simY : TERRAIN.kind === 'flat' ? TERRAIN.h(x, z) : groundTilt()[2];
+    groundY = P.hover ? hovG : lowG ? simY : TERRAIN.kind === 'flat' ? TERRAIN.h(x, z) : groundTilt()[2];
     root.position.set(x, groundY, z);
     root.rotation.set(tRoll, -heading, tPitch);
-    body.position.y = -squat + sus;
+    if (vkind === 'hover') {                                     // pairando: a carroceria sobe e oscila devagar; a sombra fica no chão
+      const bob = 0.045 * Math.sin(vt * 2.1) + 0.014 * Math.sin(vt * 5.3 + 1);
+      body.position.y = -squat + sus + HOVER_LIFT + bob;
+      if (hov) { hov.shadow.material.opacity = 0.5 - bob * 1.6; hov.shadow.scale.setScalar(1 + bob * 0.5); hov.glow.forEach((m, i) => { m.material.opacity = 0.32 + 0.1 * Math.sin(vt * 7 + i * 1.7); }); }
+    } else body.position.y = -squat + sus;
     body.rotation.set(roll, 0, pitch);
     for (let i = 0; i < wheels.length; i++) wheels[i].rotation.z = spin;
   }
@@ -442,12 +560,14 @@ export function createVan(scene, opts) {
   // Gelo (Nível 16): iceFn(x, z) → 0..1. Sobre o gelo a aderência cai aos poucos (iceK): freia e acelera menos, a direção
   // de movimento demora a seguir a frente (desliza nas curvas) e nas descidas ela embala. Fora do gelo volta ao normal.
   let iceFn = null, iceK = 0, moveAngle = VAN_START.heading;
+  const iceAmt = () => (P.ICE === undefined ? iceK : iceK * P.ICE);
   // Gravidade baixa (Nível 17): a altura da van tem velocidade própria; saindo de uma subida/degrau ela dá um saltinho e cai devagar
   let lowG = false, simY = 0, vy = 0, lastG = 0;
   function driveCar(dt, axis) {
     const { MAX, MAX_REVERSE, STEER, CAR_ACC, CAR_BRAKE, REV_ACC, CAR_COAST, CAR_ROLL } = P, CORNER_SPEED = P.CORNER;
     const throttle = axis ? -axis.z : 0, steer = axis ? axis.x : 0;
     lastSteer = steer; lastDrive = forceSpeed !== null ? 1 : throttle;
+    const iceK = iceAmt();                                           // (o trenó quase não sente o gelo: P.ICE)
     const BRK = CAR_BRAKE * (1 - 0.65 * iceK), ACCL = CAR_ACC * (1 - 0.45 * iceK);
     if (throttle > 0) {
       if (speed < 0) speed = Math.min(0, speed + BRK * dt);
@@ -501,7 +621,7 @@ export function createVan(scene, opts) {
     const iceNow = iceFn ? iceFn(x, z) : 0;
     iceK += (iceNow - iceK) * Math.min(1, (iceNow > iceK ? 3 : 2) * dt);   // entra e sai do gelo aos poucos
     if (iceK < 0.01) { iceK = 0; moveAngle = heading; }
-    else moveAngle = angleDiff(moveAngle + angleDiff(heading, moveAngle) * Math.min(1, (14 - 12.2 * iceK) * dt), 0);   // desliza
+    else moveAngle = angleDiff(moveAngle + angleDiff(heading, moveAngle) * Math.min(1, (14 - 12.2 * iceAmt()) * dt), 0);   // desliza
     const c = Math.cos(moveAngle), s = Math.sin(moveAngle);
     if (lowG) {                                                      // gravidade baixa: cai devagar, pula de leve nas cristas
       const g0 = TERRAIN.h(x, z);
@@ -514,6 +634,12 @@ export function createVan(scene, opts) {
       z += s * dist / n;
       if (collide()) hit = true;
     }
+    if (P.hover) {                                                   // pairando: segue o chão (pontes) com uma mola, sem pulos nem raspar
+      const g0 = TERRAIN.h(x, z), h = Math.min(dt, 0.04);
+      hovV += ((g0 - hovG) * 90 - hovV * 16) * h; hovG += hovV * h;
+      if (hovG < g0 - 0.1) { hovG = g0 - 0.1; hovV = Math.max(0, hovV); }
+    }
+    vt += dt;
     // encostou: a velocidade passa a ser a que sobrou ao longo da frente (independe da taxa de quadros:
     // de frente contra o muro para; raspando de lado quase não perde velocidade)
     if (hit) {
@@ -529,7 +655,8 @@ export function createVan(scene, opts) {
     const turnRate = angleDiff(heading, oldHeading) / dt;
     const accel = (speed - prevSpeed) / dt;
     prevSpeed = speed;
-    const rollGoal = THREE.MathUtils.clamp(-turnRate * (speed / MAX) * 0.035, -0.07, 0.07);
+    const rollGoal = P.hover ? THREE.MathUtils.clamp(turnRate * (speed / MAX) * 0.05, -0.08, 0.08)   // pairando: inclina um pouco PARA DENTRO da curva
+      : THREE.MathUtils.clamp(-turnRate * (speed / MAX) * 0.035, -0.07, 0.07);
     const pitchGoal = THREE.MathUtils.clamp(accel * 0.0035, -0.045, 0.045);
     springs(dt, rollGoal, pitchGoal);
     fresh = true;
@@ -540,9 +667,11 @@ export function createVan(scene, opts) {
       const T = groundTilt(), kt = 1 - Math.exp(-14 * dt);
       tPitch += (T[0] - tPitch) * kt; tRoll += (T[1] - tRoll) * kt;
     } else if (lowG && TERRAIN.kind !== 'flat') {
-      const T = groundTilt(); tPitch = T[0]; tRoll = 0;
+      const T = groundTilt();
+      if (P.hover) { const kt = 1 - Math.exp(-6 * dt); tPitch += (T[0] - tPitch) * kt; tRoll += (T[1] - tRoll) * kt; }   // (pairando: suave)
+      else { tPitch = T[0]; tRoll = 0; }
     } else { tPitch = 0; tRoll = 0; }
-    if (ride) ride.tick(dt, { moved, speed, turnRate, accel, steer: lastSteer, drive: lastDrive, riderOn: cabOn });
+    if (ride) ride.tick(dt, { moved, speed, turnRate, accel, steer: lastSteer, drive: lastDrive, riderOn: cabOn, roll, pitch, sus, heading });
     tickRack(rackModel, performance.now() / 1000);
     if (sway) {
       const inR = THREE.MathUtils.clamp(-turnRate * (speed / MAX), -2.2, 2.2) * 38, inP = THREE.MathUtils.clamp(accel, -22, 22) * 0.6;
@@ -556,7 +685,7 @@ export function createVan(scene, opts) {
   }
 
   function teleport(nx, nz, nh) {
-    x = nx; z = nz; heading = angleDiff(nh, 0); moveAngle = heading; iceK = 0; simY = lastG = TERRAIN.h(nx, nz); vy = 0;
+    x = nx; z = nz; heading = angleDiff(nh, 0); moveAngle = heading; iceK = 0; simY = lastG = hovG = TERRAIN.h(nx, nz); vy = 0; hovV = 0;
     speed = 0; prevSpeed = 0; roll = 0; pitch = 0; rollV = pitchV = sus = susV = 0; swR = swVR = swP = swVP = 0; if (sway) sway.rotation.set(0, 0, 0);
     const T = groundTilt(); tPitch = T[0]; tRoll = lowG ? 0 : T[1];
     if (ride) ride.reset(cabOn);
@@ -566,21 +695,75 @@ export function createVan(scene, opts) {
   /** Mostra a van, a bicicleta ou a moto (e a lancha esconde o casco: hideHull). */
   function applyVis() {
     const vanOn = !hullHidden && vkind === 'van';
-    body.visible = vanOn; for (const w of wheels) w.visible = vanOn;
+    body.visible = vanOn || (!hullHidden && vkind === 'hover'); for (const w of wheels) w.visible = vanOn;
     if (ride) ride.object.visible = !hullHidden;
+    if (hov) { hov.pods.visible = hov.shadow.visible = !hullHidden && vkind === 'hover'; }
+    if (dust) { const on = dustOn && vanOn; dust.group.visible = on; for (const w of dust.wheels) w.visible = on; }
+  }
+  /** Van pairando (Bairro 20): 4 propulsores no lugar das rodas (brilho fraco embaixo) e uma sombra macia logo abaixo. */
+  function buildHover() {
+    const pods = new THREE.Group(); pods.name = 'hover-pods'; body.add(pods);
+    const shell = new THREE.MeshStandardMaterial({ color: '#3a3d44', roughness: 0.45, metalness: 0.35 });
+    const ringM = new THREE.MeshStandardMaterial({ color: '#bff4ff', emissive: '#7fe6ff', emissiveIntensity: 1.1, roughness: 0.3 });
+    const glowTex = softTex([[0, 'rgba(180,245,255,1)'], [0.35, 'rgba(120,225,255,0.55)'], [1, 'rgba(120,225,255,0)']]);
+    const glow = [];
+    for (const [wx, s] of WHEELS) {
+      const g = new THREE.Group(); g.position.set(wx, 0.36, s * (SIDE_Z - 0.42)); pods.add(g);
+      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.14, 28), shell), 0, 0, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 24), shell), 0, -0.075, 0));
+      g.add(at(mesh(new THREE.TorusGeometry(0.26, 0.026, 8, 32), ringM), 0, -0.075, 0, Math.PI / 2, 0, 0));
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.32 }));
+      gl.rotation.x = Math.PI / 2; gl.position.y = -0.1; gl.renderOrder = 2; g.add(gl); glow.push(gl);
+    }
+    pods.traverse(o => { if (o.isMesh && o.material !== glow[0].material) o.castShadow = false; });
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.1), new THREE.MeshBasicMaterial({ map: softTex([[0, 'rgba(0,0,0,0.95)'], [0.55, 'rgba(0,0,0,0.55)'], [1, 'rgba(0,0,0,0)']], true), transparent: true, depthWrite: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.075; sh.renderOrder = 1; sh.name = 'hover-shadow'; root.add(sh);   // (acima das faixas e plataformas pintadas no chão)
+    hov = { pods, shadow: sh, glow };
+  }
+  /** Poeira leve (Bairro 21): por cima da pintura, embaixo das laterais (soleiras, em volta e atrás das rodas), na parte de baixo
+   *  da traseira, nos para-choques e nos pneus. Transparente: a cor, as estampas e o ADRESS continuam à vista. */
+  function buildDust() {
+    const group = new THREE.Group(); group.name = 'van-dust'; body.add(group);
+    const sideM = dustMat(dustSideTex()), rearM = dustMat(dustRearTex()), bumpM = new THREE.MeshStandardMaterial({ color: DUST, roughness: 1, transparent: true, opacity: 0.32, depthWrite: false });
+    for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.76, 0.72), sideM); p.position.set(0, 0.76, s * (SIDE_Z + 0.027)); if (s < 0) { p.rotation.y = Math.PI; p.scale.x = -1; } p.renderOrder = 3; group.add(p); }
+    { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 0.62), rearM); p.position.set(-2.4 - 0.018, 1.0, 0); p.rotation.y = -Math.PI / 2; p.renderOrder = 3; group.add(p); }
+    group.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.31, BODY_W - 0.07), bumpM), -2.42, 0.56, 0));
+    { const f = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.16, BODY_W - 0.07), bumpM); f.position.set(2.42, 0.48, 0); group.add(f); }
+    const tireM = dustMat(dustTireTex()), ringM2 = dustMat(dustRingTex());
+    dust = { group, wheels: [], tireM, ringM: ringM2 };
+    dustWheels();
+  }
+  function dustWheels() {
+    if (!dust) return;
+    dust.wheels.forEach(w => w.parent && w.parent.remove(w)); dust.wheels.length = 0;
+    wheels.forEach((p, i) => {
+      const bb = new THREE.Box3().setFromObject(p.children[0]); const sz = bb.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.y) / 2, w = sz.z;
+      const g = new THREE.Group(); g.name = 'wheel-dust';
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.006, r + 0.006, w * 0.96, 28, 1, true), dust.tireM); t.rotation.x = Math.PI / 2; t.renderOrder = 3; g.add(t);
+      const s = WHEELS[i][1], rg = new THREE.Mesh(new THREE.RingGeometry(r * 0.52, r - 0.01, 32), dust.ringM); rg.position.z = s * (w / 2 + 0.004); if (s < 0) rg.rotation.y = Math.PI; rg.renderOrder = 3; g.add(rg);
+      p.add(g); dust.wheels.push(g);
+    });
+  }
+  /** Constrói o veículo local na 1ª vez. */
+  function makeRide(kind) {
+    const r = kind === 'bike' || kind === 'moto' ? createRide(kind) : kind === 'cart' ? createCart() : createLocal(kind);
+    r.onStep = (...a) => { if (sfx) sfx(...a); };
+    return r;
   }
   /** Troca o veículo desta instância: física, colisão e modelo. Mantém posição e direção; para (velocidade 0) e zera as animações. */
   function setVehicle(kind) {
     if (!PROFILES[kind]) kind = 'van';
     if (kind === vkind) { applyVis(); return; }                    // (mesmo veículo: só garante o que aparece)
     vkind = kind; P = PROFILES[kind];
-    if (ride) { root.remove(ride.object); ride = null; }          // (fora de uso, a bicicleta/moto sai da cena: a van fica como era)
-    if (kind !== 'van') {
-      ride = rides[kind] || (rides[kind] = createRide(kind));
+    if (ride) { if (ride.detach) ride.detach(); root.remove(ride.object); ride = null; }   // (fora de uso, sai da cena: a van fica como era)
+    if (kind !== 'van' && kind !== 'hover') {
+      ride = rides[kind] || (rides[kind] = makeRide(kind));
       root.add(ride.object); ride.setCargo(cargo);
     }
+    if (kind === 'hover' && !hov) buildHover();
+    hovG = TERRAIN.h(x, z); hovV = 0;
     speed = 0; prevSpeed = 0; lastSteer = null; lastDrive = 0;
-    if (cab) cab.visible = cabOn && kind === 'van';
+    if (cab) cab.visible = cabOn && vanBody();
     collide(); touched.clear();
     applyVis();
     if (ride) ride.reset(cabOn);
@@ -618,14 +801,38 @@ export function createVan(scene, opts) {
       if (fresh) { fresh = false; return; }
       if (!(dt > 0)) return;
       springs(dt, 0, 0);
-      if (ride) ride.tick(dt, { moved: 0, speed, turnRate: 0, accel: 0, steer: 0, drive: 0, riderOn: cabOn });
+      if (ride) ride.tick(dt, { moved: 0, speed, turnRate: 0, accel: 0, steer: 0, drive: 0, riderOn: cabOn, roll, pitch, sus, heading });
+      vt += dt;
       sync();
     },
     /** O motorista desce ou sobe (side: +1 lado do motorista, −1 o outro): a carroceria cede um pouco para aquele lado. */
     jolt(side = 1, k = 1) { susV -= 0.55 * k; rollV -= side * 0.5 * k; if (ride) ride.jolt(side * k); },   // (+1 = esquerda/motorista, −Z)
     /** Motorista na cabine (ou montado na bicicleta/moto): some quando o personagem desce (e volta quando ele sobe). */
-    setCabDriver(on) { cabOn = !!on; if (cab) cab.visible = cabOn && vkind === 'van'; if (ride) ride.setRider(cabOn); },
-    get cabDriver() { return vkind === 'van' ? !!(cab && cab.visible) : cabOn; },
+    setCabDriver(on) { cabOn = !!on; if (cab) cab.visible = cabOn && vanBody(); if (ride) ride.setRider(cabOn); },
+    get cabDriver() { return vanBody() ? !!(cab && cab.visible) : cabOn; },
+    /** Boné do personagem ao volante (cabine da van ou veículo local): a regra "sem boné dentro da igreja". */
+    get driverCap() { return vanBody() ? (cab ? cab.getObjectByName('cap') : null) : ride && ride.riderCap ? ride.riderCap : null; },
+    /** Poeira na van (só no Bairro 21). */
+    setDust(on) { dustOn = !!on; if (dustOn && !dust) buildDust(); applyVis(); },
+    get dust() { return dustOn && vkind === 'van'; },
+    /** Sons dos veículos locais (cascos do cavalo): fn(evento, força, …). */
+    set onSound(fn) { sfx = fn; },
+    /** O modelo do veículo já foi montado (a 1ª montagem compila os materiais, ainda no fade). */
+    isBuilt(kind) { return kind === 'van' ? true : kind === 'hover' ? !!hov : !!rides[kind]; },
+    /** Passo pela porta/degrau ao descer e subir: { fwd, lat, wrap, back, front } ou null (monta direto). */
+    get door() { return P.door || null; },
+    /** Onde fica a escotilha do míssil (x, y no veículo) e o deslocamento das peças do helicóptero. */
+    get hatch() { const h = P.hatch || PROFILES.van.hatch; return vkind === 'hover' ? [h[0], h[1] + HOVER_LIFT] : h; },
+    get heliFit() { return P.heli || null; },
+    /** Folga entre o ponto (x, z) e o veículo visto a pé (≤ 0 = dentro): círculo da van ou cápsula dos veículos locais. */
+    footDist(px, pz) {
+      if (!P.footSeg) return Math.hypot(px - x, pz - z) - P.foot;
+      const c = Math.cos(heading), s = Math.sin(heading), lx = (px - x) * c + (pz - z) * s, ly = -(px - x) * s + (pz - z) * c;
+      const cl = Math.max(P.footSeg[0], Math.min(P.footSeg[1], lx));
+      return Math.hypot(lx - cl, ly) - P.footW;
+    },
+    /** Pairando (Lua): altura da base da carroceria acima do chão neste quadro (testes). */
+    get hoverGap() { return vkind === 'hover' ? body.position.y + 0.42 - 0.07 : 0; },
     // ---- veículo (Carreira: bicicleta nos Bairros 1–3, moto do BiteHop nos 4–6, van depois) ----
     setVehicle,
     /** Esconde o casco (van, bicicleta ou moto) — a lancha de Veneza usa a física da van com outro modelo. */
@@ -657,6 +864,7 @@ export function createVan(scene, opts) {
     doorPoint(side = 1) {
       const fx = Math.cos(heading), fz = Math.sin(heading);
       if (vkind === 'van') return { x: x + fx * 0.75 + side * fz * 1.45, z: z + fz * 0.75 - side * fx * 1.45 };
+      if (P.door) return { x: x + fx * P.door.fwd + side * fz * P.door.lat, z: z + fz * P.door.fwd - side * fx * P.door.lat };
       const d = P.side[0], b = -0.15;
       return { x: x + fx * b + side * fz * d, z: z + fz * b - side * fx * d };
     },
@@ -667,7 +875,8 @@ export function createVan(scene, opts) {
       const accel = (sp - speed) / dt;
       x = nx; z = nz; heading = angleDiff(nh, 0); moveAngle = heading; speed = sp; prevSpeed = sp;
       spin = (spin - moved / WHEEL_R) % (Math.PI * 2);
-      if (ride) ride.tick(dt, { moved, speed: sp, turnRate, accel, steer: null, drive: Math.abs(sp) > 0.05 ? 1 : 0, riderOn: cabOn });
+      if (ride) ride.tick(dt, { moved, speed: sp, turnRate, accel, steer: null, drive: Math.abs(sp) > 0.05 ? 1 : 0, riderOn: cabOn, roll, pitch, sus, heading });
+      vt += dt;
       tiltX = NaN; fresh = true; sync();
     },
     /** Altura do chão sob a van (média das rodas nas ladeiras). */
@@ -706,7 +915,7 @@ export function createVan(scene, opts) {
       sway.rotation.set(swR, 0, swP);
     },
     swayDemo(t) { tickRack(rackModel, t); if (sway) sway.rotation.set(Math.sin(t * 2.1) * 0.13, 0, Math.sin(t * 1.5) * 0.09); },
-    setWheelModel(m) { wheels.forEach(p => { while (p.children.length) p.remove(p.children[0]); p.add(buildWheel(m)); }); },
+    setWheelModel(m) { wheels.forEach(p => { while (p.children.length) p.remove(p.children[0]); p.add(buildWheel(m)); }); if (dust) { dustWheels(); applyVis(); } },
     /** Gira a van (usado no voo de helicóptero, que vira mesmo parado). */
     turn(d) { heading = angleDiff(heading + d, 0); sync(); },
     teleport,

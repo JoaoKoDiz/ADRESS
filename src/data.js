@@ -1549,11 +1549,51 @@ const CARGO_OK = {
   leite: ['Chegou! E ainda tá geladinho.', 'Até que enfim! O café da manhã agradece.', 'Leite fresquinho! Que beleza.', 'Ah, chegou! Vou esquentar uma caneca agora.'],
 };
 
+/** Reação à DICA: o morador cuja casa a seta realmente atingiu comenta o ocorrido na próxima tentativa de entrega ali,
+ *  antes da resposta de sempre (uma vez só). Curtas, por temperamento e por voz; nunca citam cor nem posição e não dizem
+ *  se a encomenda é dele. Cada modelo recebe w = { casa: 'a minha casa' | 'o prédio' | 'a padaria'…, no: 'no meu telhado' |
+ *  'no telhado', tel: 'meu telhado' | 'o telhado', o: 'o telhado' | 'a laje' }. A última de cada lista é a mais curta (é a que fica quando a fala precisa encolher). */
+const HIT_VOICE = {
+  base: {
+    direto: [w => `Uma seta caiu ${w.no} agora há pouco.`, () => 'Vi a seta lá em cima. Depois a gente conversa.', w => `Quem paga ${w.o}?`],
+    distraido: [() => 'Ouvi um estrondo lá em cima… Caiu alguma coisa?', () => 'Teve um barulhão agora há pouco, né? Achei que era trovão.', () => 'Foi trovão, aquilo?'],
+    falante: [w => `Você viu a seta que caiu ${w.no}? Já contei pra rua inteira!`, () => 'Quase caí da cadeira com aquela seta!', () => 'Você viu a seta?!'],
+    brincalhao: [() => 'Você sabe que tem campainha, né?', () => 'Da próxima vez, pode só tocar a campainha.', () => 'Bela entrada, hein?'],
+    ocupado: [() => 'Ainda nem vi o estrago lá em cima.', () => 'Agora tenho um buraco pra consertar. Que dia!', () => 'Mais serviço pra mim.'],
+    desconfiado: [w => `Foi você que acertou ${w.casa} agora há pouco?`, () => 'Aquela seta lá em cima tem a ver com você?', () => 'A seta foi coisa sua?'],
+  },
+  ven: {
+    direto: [w => `Uma seta caiu ${w.no}. Che disastro.`, w => `Quem paga ${w.o}?`],
+    distraido: [() => 'Que barulhão foi aquele lá em cima?', () => 'Foi trovão, aquilo?'],
+    falante: [w => `Santo cielo! Você viu a seta ${w.no}?`, () => 'Você viu a seta?!'],
+    brincalhao: [() => 'Bastava tocar a campainha, eh!', () => 'Bela entrada, hein?'],
+    ocupado: [() => 'Ainda nem vi o estrago lá em cima, mannaggia.', () => 'Mais serviço pra mim.'],
+    desconfiado: [w => `Foi você que acertou ${w.casa} agora há pouco?`, () => 'A seta foi coisa sua?'],
+  },
+  moon: {
+    direto: [() => 'Impacto no teto do meu módulo. Registrado.', () => 'Teto atingido. Registrado.'],
+    distraido: [() => 'Achei que tinha caído um meteorito aqui em cima.', () => 'Caiu um meteorito aqui?'],
+    falante: [() => 'Uma seta da Terra no meu módulo! Ninguém na vila vai acreditar.', () => 'Viu o impacto no meu teto?!'],
+    brincalhao: [() => 'Na Terra ninguém usa campainha?', () => 'Que entrada orbital, hein!'],
+    ocupado: [() => 'Agora tenho um furo no teto pra vedar.', () => 'Mais um furo pra vedar.'],
+    desconfiado: [() => 'Meu radar registrou um impacto. Foi você?', () => 'Esse impacto veio de você?'],
+  },
+  med: {
+    direto: [w => `Uma flecha atravessou ${w.tel}.`, () => 'Quem paga o telhado?'],
+    distraido: [() => 'Ouvi um estrondo… caiu algo no telhado?', () => 'Foi trovão, aquilo?'],
+    falante: [w => `Uma flecha gigante ${w.no}! Ninguém vai acreditar.`, () => 'Viu a flecha no telhado?!'],
+    brincalhao: [() => 'Não seria mais fácil bater à porta?', () => 'Bela pontaria, hein!'],
+    ocupado: [() => 'Ainda tenho um telhado a consertar.', () => 'Mais trabalho para mim.'],
+    desconfiado: [w => `Foi você quem mandou aquela flecha ${w.no}?`, () => 'A flecha foi obra sua?'],
+  },
+};
+
 export const TALK = {
   TEMPERS: ['direto', 'distraido', 'falante', 'brincalhao', 'ocupado', 'desconfiado'],
   VOICE: { base: BASE_VOICE, ven: VEN_VOICE, moon: MOON_VOICE, med: MED_VOICE },
   ACTS, FEAT, REL, LEVEL, TWIN,
   LOT: LOT_VOICE, PICKUP_OPEN, PICKUP_ONE, PICKUP_WHO, LOT_EARLY, CARGO_SWAP, CARGO_OK_DROP, CARGO_OK,
+  HIT: HIT_VOICE,
 };
 
 // Narrador (casa do K, que nunca larga o jornal): sempre entre parênteses
@@ -1578,6 +1618,14 @@ export const NARRATOR = {
     '(A cadeira range, o jornal farfalha… e mais nada. Não é aqui.)',
     '(Ele ajeita os óculos e segue lendo. Esta casa continua fora da pista.)',
   ],
+  // a seta da DICA acertou a casa dele: na próxima tentativa ali, o narrador nota (uma vez) que nem isso o tirou do jornal
+  hit: {
+    success: ['(Um buraco novo no telhado, e ele nem tirou os olhos do jornal. Mas o endereço confere: a encomenda era dele mesmo!)'],
+    hint: [(p, r) => `(Nem a seta no telhado o tirou do jornal… Não deve ser aqui. Talvez seja ${r.a} com ${p}?)`],
+    repeat: [(p, r) => `(Com buraco no telhado e tudo, ele segue lendo. A ideia continua a mesma: ${r.a} com ${p}…)`],
+    nohint: ['(Nem a seta no telhado o fez largar o jornal… E essa casa nem estava na pista. Melhor procurar em outro lugar.)'],
+    nohintAgain: ['(Um buraco novo no telhado, e ele continua lendo. Não é aqui.)'],
+  },
 };
 
 // Aparência dos moradores (índice = índice da casa)
