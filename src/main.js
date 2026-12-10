@@ -1217,8 +1217,10 @@ function holdMapRole() { const k = pendingRoleEvent(); careerMap.holdRole(k === 
 function startMapEvent(kind) { mapEv = { kind, phase: 'in', t: 0 }; careerMap.eventStart(kind); }
 function showRoleNote(E) {
   const bi = E.kind === 'bitehop';
-  talkBox.note('NOVO TRABALHO', bi ? [{ b: 'Entregador do BiteHop' }, ' — moto liberada; ', { b: 'Bairro 4' }, ' aberto.']
-    : ['Você foi contratado pelo ', { b: 'Correio Ipê' }, '! Sua primeira van ADRESS espera no ', { b: 'Bairro 7' }, '.'], () => {
+  const box = document.querySelector('.gamenote'); if (box) box.classList.add('rolenote');   // (duas linhas: o cargo e o que mudou)
+  talkBox.note('NOVO TRABALHO', bi ? [{ b: 'Entregador do BiteHop' }, '\nMoto liberada e Bairro 4 aberto.']
+    : ['Você foi contratado pelo ', { b: 'Correio Ipê' }, '!\nSua primeira van ADRESS espera no Bairro 7.'], () => {
+    if (box) box.classList.remove('rolenote');
     jobs.markSeen(E.kind);
     if (!bi) { careerMap.eventSwap(); audio.success(); }   // Ipê: depois do aviso, a moto vira a van
     E.phase = 'after'; E.t = bi ? 0.6 : 0; actionLock = 0.3;
@@ -1352,7 +1354,9 @@ function showComanda() {
   });
 }
 { const st = document.createElement('style');            // comanda: uma linha por pedido, alinhada à esquerda
-  st.textContent = '.gamenote.comanda { width: min(660px, 92%); } .gamenote.comanda .gamenote-text { white-space: pre-line; text-align: left; font-size: .92em; }';
+  st.textContent = '.gamenote.comanda { width: min(660px, 92%); } .gamenote.comanda .gamenote-text { white-space: pre-line; text-align: left; font-size: .92em; }'
+    + ' .gamenote.rolenote .gamenote-text { white-space: pre-line; line-height: 1.55; }'                 // aviso do novo trabalho (mapa)
+    + ' body.scene-nocount .ahud-count { visibility: hidden; }';                                          // cena da chave (Bairro 7): sem o contador
   document.head.appendChild(st); }
 /** Sacola de papel com o selo do BiteHop (o que sai das mãos de quem entrega e vai para a bag/cesta). */
 function makePickupBag() {
@@ -1365,7 +1369,7 @@ function makePickupBag() {
 }
 function endPickupAnim() { pickupAnim = null; if (pickupBag && pickupBag.parent) pickupBag.parent.remove(pickupBag); }
 /** Partida nova/saída: sem comanda na tela nem sacola no ar (talkBox.hide já fechou o aviso). */
-function clearPickupUi() { pickupNote = false; endPickupAnim(); const box = document.querySelector('.gamenote.comanda'); if (box) box.classList.remove('comanda'); }
+function clearPickupUi() { pickupNote = false; endPickupAnim(); const box = document.querySelector('.gamenote'); if (box) box.classList.remove('comanda', 'rolenote'); }
 const _pa = new THREE.Vector3(), _pb = new THREE.Vector3();
 function startPickupAnim() {
   const f = residentFocus(); if (!f) return;
@@ -3756,6 +3760,7 @@ function touchFrame() {
 function updateHUD() {
   touchFrame();
   matchTimer.setBumps(bumpShown() ? bumps : null);   // visível só no Bairro 3 (no 2 conta por dentro: "Sem esbarrar")
+  document.body.classList.toggle('scene-nocount', state === 'keys' || (state === 'fadeIn' && !!keyScene) || keyWheel);   // cena da chave: sem "Entregas: 0"
   matchTimer.show((TIMER_PLAY.includes(state) && !approachLock() && !keyWheel) || (state === 'fadeOut' && endToMap));   // cenas e aproximação da igreja: escondido
   music.setNowPlaying(nowPlaying());              // nome da faixa ao lado do botão de música
   music.setLift(talkBox.open);

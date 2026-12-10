@@ -944,7 +944,7 @@ export function createCareerMap(stageEl, audio) {
       // tela em pé: recua como a câmera do mapa (camScale); tela baixa (celular deitado): mira mais embaixo, para quem fala
       // ficar acima da caixa de fala
       const short = stageEl.clientHeight < 520, k2 = camScale * (short ? 1.12 : 1);
-      _evL.copy(evCam.look); if (short) _evL.y -= 2.6;
+      _evL.copy(evCam.look); if (short) _evL.y -= 2.6; if (camera.aspect < 1) _evL.add(evShift);
       _evA.copy(evCam.pos).sub(evCam.look).multiplyScalar(k2).add(_evL);
       camera.position.lerp(_evA, e);
       _evL.lerp(camTarget, 1 - e);
@@ -960,6 +960,7 @@ export function createCareerMap(stageEl, audio) {
   // bicicleta passa para a moto. 'ipe': só a câmera perto do veículo; na troca, a moto vira a van do Correio Ipê.
   let ev = null, evK = 0, evFig = null, evMoto = null, evPuff = null;
   const evCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, _evL = new THREE.Vector3(), _evA = new THREE.Vector3();
+  const evShift = new THREE.Vector3();                        // (tela em pé: a mira anda um pouco ao longo da estrada para caber a moto estacionada)
   function recruiter() {                                    // a Bia, recrutadora do BiteHop: camisa vermelha com gola creme, boné do BiteHop
     if (evFig) return evFig;
     evFig = buildFigure({ top: BITEHOP, collar: BITEHOP_CREAM, buttons: BITEHOP_CREAM, tag: BITEHOP_CREAM, pants: '#2f3440', shoes: '#f1ede4', sneakers: true,
@@ -1074,7 +1075,9 @@ export function createCareerMap(stageEl, audio) {
         // de frente para os dois, do lado de cá da estrada (o rosto dela e o de quem está na bicicleta, de três quartos)
         evCam.look.set(p.x + ox * 2.0 + tg.x * 2.6, 2.4, p.z + oz * 2.0 + tg.z * 2.6);
         evCam.pos.set(evCam.look.x - ox * 17 + tg.x * 9, 8, evCam.look.z - oz * 17 + tg.z * 9);
+        evShift.set(tg.x * 1.4, 0, tg.z * 1.4);
       } else {
+        evShift.set(0, 0, 0);
         evCam.look.set(p.x, 4.2, p.z);                                      // (o veículo fica na parte de baixo: o aviso, no meio da tela, não o cobre)
         evCam.pos.set(p.x - ox * 15 - tg.x * 6, 8.5, p.z - oz * 15 - tg.z * 6);
       }
