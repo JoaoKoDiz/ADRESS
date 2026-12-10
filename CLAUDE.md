@@ -518,3 +518,34 @@ continua jogável em `/versao-anterior/` (cópia do `index.html` de antes, com a
 - Entornos: `condoOutskirts` (`models/modern.js`, condomínios vizinhos e quebra-ventos nos Jardins/Modernista), `workOutskirts`
   (`models/work.js`, zona industrial, trem, casas operárias), `medCountryside` (`models/medieval.js`, estrada de terra, moinho, sítios,
   pasto com ovelhas e pastor, lavouras). Medieval: lavadeira na fonte (rotina `washer`) e galinhas no depósito. Corredor do monstro livre.
+
+## 12. Nova progressão da Carreira (Bairros 1–12; dez/2026)
+
+Especificação completa no histórico da sessão; resumo do que um novo chat precisa saber:
+- **Cargos e veículos (só Carreira; `vehicleFor` em `jobs.js`):** índices 0–2 bicicleta com cesta (cartas/leite), 3–5 moto do
+  BiteHop com bag térmica (lotes de comida), 6–11 van do Correio Ipê (Veneza continua de lancha). Livre, menus e 13+ = van.
+  `van.setVehicle('van'|'bike'|'moto')` (perfis de física/colisão por instância; a van é bit a bit a de antes), `hideHull` (lancha),
+  `setCargo`, `cargoPoint`, `glide` (mapa); modelos e piloto montado (IK, capacete BiteHop) em `models/twoWheel.js`;
+  `syncVehicle()` em `startFree`/`showPlayPanel` (main.js); `walker.js` usa `van.footR/sideDist/reach`; `audio.engine(…, kind)`.
+- **Serviços** (`src/jobs.js`: catálogo `JOBS`, save `adress.career.jobs.v1` = { wallet, done, events }): B1–B3 2 serviços em
+  sequência (cadeia de pistas); B4–B12 3 normais à escolha + especial depois de 2 distintos. Frete mostrado no painel
+  (`jobsPanel.js`, aberto com E perto de um bairro 1–12 no mapa); commit (concluir + pagar) UMA vez no `ring` da última entrega
+  (`jobs.commit`, idempotente); Voltar/reinício = `jobs.abort` (nada pago). Repetir paga de novo sem contar de novo.
+- **Desbloqueio** (`career.js`): 1–11 abre por `jobsLevelDone(l-1)` OU a regra antiga das missões OU a liberação de teste; 12+ só a
+  regra antiga (o 13 continua fechado). Missões continuam opcionais (tela M, toasts); `career.visit(..., success)` só no fim do
+  serviço (`ctx.partial` nas entregas certas intermediárias).
+- **Lotes do BiteHop** (`logic.js`: `game.startJob`, `orders`, `sel`, `selectNext`, `target/targetClue/targetKey`, `pickup`,
+  `markPicked`, `visit` com `ok`/`success`/`kind` 'wrong'|'already'|'notClient'|'locked'): pistas DIRETAS por pedido, itens sempre
+  distintos; retirada antes da 1ª entrega (B4/B5 comércios 67/32/35 garantidos na composição da Carreira; B6 casa 30 da Dona
+  Cotinha, no portão); comanda num `talkBox.note` (estado 'fuel' com flag); cartão do pedido `hud.setOrder`, contador
+  `hud.setCounter(n, total)`; Q / clique / toque no cartão / botão "Trocar" trocam o pedido; DICA pelo `game.target`.
+- **Correio Ipê** (cadeias com `pick`/`clueTag`): especiais B8 coleta no posto, B9 entrega a pé pela escadaria, B10 retirada a
+  pé no Caffè, B11 gêmeas, B12 retirada a pé numa parada do bonde. Falas e palavras da carga trocadas só com serviço (`this.job`).
+- **Eventos:** concluir o B3 → cena da recrutadora do BiteHop no mapa (moto liberada); especial do B6 → nota do Correio Ipê (van);
+  1ª partida no B7 → cena da chave com o supervisor do Ipê e "E — Assumir o volante" (`events.ipe.keySeen`).
+- **Painel do cadeado:** reiniciar também zera serviços, carteira e eventos; aplicar marca os serviços 1–12.
+- **Ganchos de teste:** `ADRESS.jobs`, `jobsPanel`, `setCareerService(id)`, `careerService`, `orders`, `selectOrder(i)`,
+  `vehicle`, `jobResult`, `pickupNote`, `nearPick`, `renderMini`.
+- **Pendências de produto:** DICA 1 por partida também nos lotes; no B12 o tempo do dilema do bonde conta com a van parada no
+  trilho enquanto o jogador vai a pé; nas cadeias o contador fica "Entregas: 0" até a entrega final; na câmera padrão o piloto
+  tampa a cesta; bicicleta/moto custam ~+125–195 chamadas de desenho (piloto articulado e sombras).
