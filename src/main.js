@@ -1442,7 +1442,7 @@ function applyWsCheckpoint() {
   wsStory.devTask({ step: 3, picked: true });
   if (v !== 'start') return;
   try { localStorage.setItem(WS_CP_KEY, 'held'); } catch (e) { /* */ }
-  van.stop(); van.teleport(P.front.x + 2, P.front.z, Math.PI);
+  van.stop(); van.teleport(P.front.x + 2 + (van.vehicle === 'cart' ? 2.6 : 0), P.front.z, Math.PI);   // (virada para oeste; a carruagem, mais para trás: o cavalo não fica entre a câmera e o personagem)
   walker.pose(P.door.x + 1.5, P.door.z, Math.PI); walker.setFloor(0); walker.show(true);
   wsFoot = true;                                        // no fim do fade-in, fica a pé (não na van)
 }

@@ -84,7 +84,7 @@ const limit = () => (typeof window !== 'undefined' && window.innerWidth > 0 && w
 /** Comentário da DICA: até onde nome + fala podem ir sem a barra ganhar uma linha (o HUD reduz a fonte até a mínima; medido
  *  na barra real: celular em pé 360 px → 131, 390 → 144; celular deitado → 148; janela de 600 px → 148, 640 → 153, 700 → 168,
  *  800 → 197, 1000 ou mais → 250; aqui com 1–3 de folga e no máximo 200). Assim o morador comenta mesmo quando a pista é
- *  longa; o comentário só fica para a próxima vez se nem o mais curto couber. */
+ *  longa; se nem o mais curto couber, entra a versão bem curta (HIT_TINY) assim mesmo: o comentário nunca fica de fora. */
 const HIT_W = [[600, 146], [640, 151], [700, 165], [800, 194], [1000, 240]];
 const hitMax = () => {
   if (typeof window === 'undefined' || !(window.innerWidth > 0)) return 172;
@@ -190,7 +190,7 @@ function fit(name, parts, used) {
   for (const i of [2, 1].flatMap(idx)) { if (total() <= max) break; ch[i] = null; }                                                                 // depois tira: lugar, reação
   for (const i of idx(3)) { if (total() <= max) break; const s = P[i].alts.reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }   // comentário da DICA: encurta por último
   const roomy = () => total() <= Math.max(max, hitMax() - name.length - 4);                                                       // (o comentário pode passar do limite até o que ainda cabe na barra, hitMax)
-  for (const i of idx(3)) { if (roomy()) break; if (P[i].tiny && P[i].tiny.length < ch[i].length) ch[i] = P[i].tiny; if (!roomy()) ch[i] = null; }   // último recurso: a versão bem curta; senão fica para a próxima vez
+  for (const i of idx(3)) { if (roomy()) break; if (P[i].tiny && P[i].tiny.length < ch[i].length) ch[i] = P[i].tiny; }   // último recurso: a versão bem curta, que entra sempre (no celular estreito, com pista longa, a barra pode ganhar uma linha)
   return ch.filter(Boolean).join(' ');
 }
 /** Reação à DICA (pri 3, sempre antes da resposta): palavras para a construção do morador. */

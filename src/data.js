@@ -1559,7 +1559,7 @@ const HIT_VOICE = {
     distraido: [() => 'Ouvi um estrondo lá em cima… Caiu alguma coisa?', () => 'Teve um barulhão agora há pouco, né? Achei que era trovão.', () => 'Foi trovão, aquilo?'],
     falante: [w => `Viu a seta que caiu ${w.no}? Já contei pra rua toda!`, () => 'Quase caí da cadeira com aquela seta!', () => 'Você viu a seta?!'],
     brincalhao: [() => 'Você sabe que tem campainha, né?', () => 'Da próxima vez, pode só tocar a campainha.', () => 'Bela entrada, hein?'],
-    ocupado: [() => 'Ainda nem vi o estrago lá em cima.', () => 'Agora tenho um buraco pra consertar. Que dia!', () => 'Mais serviço pra mim.'],
+    ocupado: [() => 'Ainda nem vi o estrago lá em cima.', () => 'Agora tenho um buraco pra consertar. Que dia!', () => 'Mais um conserto pra mim.'],
     desconfiado: [w => `Foi você que acertou ${w.casa} agora há pouco?`, () => 'Aquela seta lá em cima tem a ver com você?', () => 'A seta foi coisa sua?'],
   },
   ven: {
@@ -1567,7 +1567,7 @@ const HIT_VOICE = {
     distraido: [() => 'Que barulhão foi aquele lá em cima?', () => 'Foi trovão, aquilo?'],
     falante: [w => `Santo cielo! Você viu a seta ${w.no}?`, () => 'Você viu a seta?!'],
     brincalhao: [() => 'Bastava tocar a campainha, eh!', () => 'Bela entrada, hein?'],
-    ocupado: [() => 'Ainda nem vi o estrago lá em cima, mannaggia.', () => 'Mais serviço pra mim.'],
+    ocupado: [() => 'Ainda nem vi o estrago lá em cima, mannaggia.', () => 'Mais um conserto pra mim.'],
     desconfiado: [w => `Foi você que acertou ${w.casa} agora há pouco?`, () => 'A seta foi coisa sua?'],
   },
   moon: {
@@ -1583,12 +1583,12 @@ const HIT_VOICE = {
     distraido: [() => 'Ouvi um estrondo… caiu algo no telhado?', () => 'Foi trovão, aquilo?'],
     falante: [w => `Uma flecha gigante ${w.no}! Ninguém vai acreditar.`, () => 'Viu a flecha no telhado?!'],
     brincalhao: [() => 'Não seria mais fácil bater à porta?', () => 'Bela pontaria, hein!'],
-    ocupado: [() => 'Ainda tenho um telhado a consertar.', () => 'Mais trabalho para mim.'],
+    ocupado: [() => 'Ainda tenho um telhado a consertar.', () => 'Mais um conserto para mim.'],
     desconfiado: [w => `Foi você quem mandou aquela flecha ${w.no}?`, () => 'A flecha foi obra sua?'],
   },
 };
 /** Último recurso do comentário da DICA (tela estreita, pista longa): uma só fala bem curta por temperamento e voz, que
- *  ainda comenta a seta. Só entra quando nem a mais curta de HIT_VOICE cabe na barra; senão o comentário fica para a próxima vez. */
+ *  ainda comenta a seta. Só entra quando nem a mais curta de HIT_VOICE cabe na barra (e aí entra sempre: o comentário nunca fica de fora). */
 const HIT_TINY = {
   base: { direto: 'Vi a seta.', distraido: 'Foi trovão?', falante: 'Viu a seta?!', brincalhao: 'Que entrada!', ocupado: 'Que estrago!', desconfiado: 'A seta é sua?' },
   ven: { direto: 'Che disastro!', distraido: 'Foi trovão?', falante: 'Viu a seta?!', brincalhao: 'Que entrada!', ocupado: 'Que estrago!', desconfiado: 'A seta é sua?' },
