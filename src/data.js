@@ -695,6 +695,9 @@ export const REF = {
   module: { a: 'o módulo', da: 'do módulo', na: 'no módulo', n: 'módulo' },
   barn: { a: 'o celeiro', da: 'do celeiro', na: 'no celeiro', n: 'celeiro' },
   bar: { a: 'o bar', da: 'do bar', na: 'no bar', n: 'bar' },
+  // pontos de retirada da Carreira (BiteHop): só para os textos dos serviços (ref() continua dizendo "o prédio")
+  lanchonete: { a: 'a lanchonete', da: 'da lanchonete', na: 'na lanchonete', n: 'lanchonete' },
+  sorveteria: { a: 'a sorveteria', da: 'da sorveteria', na: 'na sorveteria', n: 'sorveteria' },
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1441,10 +1444,116 @@ const LEVEL = [
 /** Travessia: casa gêmea de outra do outro lado do canal (só quando o par está no bairro, em lados opostos). */
 const TWIN = A(['Sempre confundem minha casa com a gêmea do outro lado do canal.'], ['Ainda confundindo com a gêmea do outro lado do canal?'], ['Chegou! Dessa vez não foi parar na gêmea.']);
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Carreira (Bairros 1–12): falas dos SERVIÇOS. Só são usadas quando a partida tem um serviço (game.job); o Modo Livre
+// continua com as falas de sempre.
+// ---------------------------------------------------------------------------------------------------------------------
+/** Lotes do BiteHop, por temperamento. Os modelos recebem x = { o, w, who, list, n, veh }:
+ *  o = o item oferecido (o pedido selecionado), w = o item que ESTE morador pediu (ou já recebeu), who = cliente do item
+ *  oferecido (praWho 'pra Dona Cida' / 'pro Seu Juca', deWho 'da Dona Cida'), list = "as duas pizzas e o refrigerante".
+ *  Cada item: N 'Pizza', n 'pizza', a 'a pizza', da 'da pizza', esse 'essa pizza', mine 'minha', meu 'minha pizza',
+ *  end 'a'|'o'|'as'|'os', temp 'quentinha'|'geladinho'|'fresquinho', chegou 'chegou'|'chegaram', ta 'tá'|'tão'.
+ *  Nunca citam cor nem posição (a pista do pedido fica no cartão do pedido). {o} vira o/a conforme quem fala. */
+const LOT_VOICE = {
+  direto: {
+    pickup: [x => `Tá tudo aqui: ${x.list}. Pode ir.`, x => `Aqui: ${x.list}. Boa entrega!`],
+    again: ['Já tá tudo com você. Agora é entregar.', 'Não ficou nada aqui, pode ir.'],
+    wrong: [x => `${x.o.N}? Não, eu pedi ${x.w.a}.`, x => `Não ${x.o.pl ? 'são' : 'é'} ${x.o.esse}. Meu pedido ${x.w.pl ? 'são' : 'é'} ${x.w.a}.`],
+    notClient: [x => `${x.o.N}? Não pedi nada hoje.`, () => 'Não pedi comida. Deve ser de outra pessoa.'],
+    already: [x => `${cap(x.w.meu)} já ${x.w.chegou}. Obrigad{o}.`, () => 'O meu já chegou. Obrigad{o}.'],
+    ok: [x => `${x.o.pl ? 'São' : 'É'} ${x.o.a} que eu pedi. Valeu!`, x => `${x.o.N} certinh${x.o.end}. Obrigad{o}.`],
+    okAgain: [x => `Agora sim: ${x.o.esse} ${x.o.pl ? 'são' : 'é'} ${x.o.mine}.`, () => 'Agora sim, esse é o meu pedido.'],
+  },
+  distraido: {
+    pickup: [x => `Ah, o pedido! Deixa eu ver… ${x.list}. Acho que é tudo.`, x => `Quase esqueci de entregar: ${x.list}. Pronto!`],
+    again: ['Ué, você voltou? Acho que já levou tudo, né?', 'Esqueceu alguma coisa? Aqui não ficou nada.'],
+    wrong: [x => `${x.o.N}? Hum… não, acho que eu pedi ${x.w.a}.`, x => `Eu pedi ${x.o.a}? Não… ${x.w.pl ? 'eram' : 'era'} ${x.w.a}, tenho quase certeza.`],
+    notClient: [x => `Pedi ${x.o.a}? Acho que não… Não pedi nada hoje.`, () => 'Hum, não lembro de ter pedido comida. Não é meu, não.'],
+    already: [x => `Ué, ${x.w.meu} já não ${x.w.chegou}? ${cap(x.w.chegou)}, sim, ${x.w.ta} lá dentro.`, () => 'Ah, oi! O meu pedido já veio, lembra?'],
+    ok: [x => `Nem lembrava que tinha pedido ${x.o.a}!`, x => `Ah, ${x.o.a}! Eu tava com fome e nem tinha percebido.`],
+    okAgain: [x => `Ah, você voltou! E agora com ${x.o.a} certinh${x.o.end}.`],
+  },
+  falante: {
+    pickup: [x => `Caprichamos hoje: ${x.list}. Vai com cuidado!`, x => `Olha só que pedido bonito: ${x.list}. Boa entrega!`],
+    again: ['Voltou pra conversar? Já levou tudo, mas pode voltar sempre!', 'Já tá tudo com você! Corre, que o povo tá com fome.'],
+    wrong: [x => `${x.o.N}? Ah, não! Eu pedi ${x.w.a}, e tô morrendo de fome.`, x => `Que cheiro bom, mas eu pedi ${x.w.a}. ${x.o.N}, aposto que ${x.o.pl ? 'são' : 'é'} ${x.deWho}.`],
+    notClient: [x => `Não pedi nada, mas que cheiro bom! Deve ser ${x.praWho}.`, x => `${x.o.N}? Não ${x.o.pl ? 'são' : 'é'} ${x.o.mine}, mas agora fiquei com vontade.`],
+    already: [x => `${cap(x.w.meu)} já ${x.w.chegou} e já ${x.w.ta} pela metade! Obrigad{o} de novo.`],
+    ok: [x => `${x.o.N}! Já tava contando os minutos.`, x => `Que maravilha, ${x.o.a} ${x.o.temp}! Vou contar pra todo mundo.`],
+    okAgain: [x => `Você de novo, e agora com ${x.o.a} certinh${x.o.end}!`],
+  },
+  brincalhao: {
+    pickup: [x => `Toma: ${x.list}. Se sobrar, é meu!`, x => `Leva ${x.list}. E nada de beliscar no caminho, hein?`],
+    again: ['Veio buscar sobremesa? Já levou tudo!', 'Esqueceu de mim? Já tá tudo com você.'],
+    wrong: [x => `${x.o.N}? Bem que eu queria, mas pedi ${x.w.a}.`, x => `Tentador${x.o.f ? 'a' : x.o.pl ? 'e' : ''}${x.o.pl ? 's' : ''} ${x.o.esse}… mas ${x.w.pl ? 'os meus são' : 'o meu é'} ${x.w.a}.`],
+    notClient: [x => `Se eu tivesse pedido ${x.o.a}, já tinha aberto a porta correndo.`, () => 'Não pedi nada… mas aceito uma provinha!'],
+    already: [() => 'O meu já chegou! Agora só se for sobremesa.', x => `${cap(x.w.meu)} já ${x.w.ta} aqui! Quer repetir a entrega?`],
+    ok: [x => `${x.o.N} ${x.o.temp}! Melhor parte do dia.`, x => `${cap(x.o.chegou)} ${x.o.a}! Vou até dançar.`],
+    okAgain: [x => `Agora sim! ${x.o.N} certinh${x.o.end}.`],
+  },
+  ocupado: {
+    pickup: [x => `Rapidinho: ${x.list}. Vai, vai!`, x => `Tá tudo aí: ${x.list}. Tem mais pedido saindo!`],
+    again: ['Já levou tudo! Com licença, tô atolad{o}.', 'Não ficou nada. Corre, que esfria!'],
+    wrong: [x => `${x.o.N}? Não, eu pedi ${x.w.a}. Rapidinho, por favor.`, x => `Não ${x.o.pl ? 'são' : 'é'} ${x.o.esse}! Eu pedi ${x.w.a}.`],
+    notClient: [() => 'Não pedi nada, tô no meio de uma coisa.', () => 'Não pedi comida. Com licença!'],
+    already: [() => 'Já recebi o meu. Com licença!', x => `${cap(x.w.meu)} já ${x.w.chegou}. Tô ocupad{o}!`],
+    ok: [x => `${x.o.N}, ótimo. Obrigad{o} e até mais!`, () => 'Valeu! Bem na hora do intervalo.'],
+    okAgain: [() => 'Agora sim. Valeu, rapidinho!'],
+  },
+  desconfiado: {
+    pickup: [x => `Confere aí: ${x.list}. Tudo lacrado.`, x => `Pode contar: ${x.list}. Nada faltando.`],
+    again: ['Já levou tudo. Voltou por quê?', 'Hmm. Já entreguei tudo pra você.'],
+    wrong: [x => `${x.o.N}? Eu pedi ${x.w.a}. Confere esse pedido aí.`, x => `Hmm. Isso ${x.o.pl ? 'são' : 'é'} ${x.o.a}, e eu pedi ${x.w.a}.`],
+    notClient: [() => 'Não pedi nada. E não vou pagar o que não pedi.', () => 'Hmm. Ninguém aqui pediu comida.'],
+    already: [() => 'Já recebi o meu. Tá querendo entregar duas vezes?', x => `${cap(x.w.meu)} já ${x.w.chegou}. Conferi.`],
+    ok: [x => `Lacrad${x.o.end} e ${x.o.temp}. Pode deixar.`, x => `${x.o.N}… confere. Obrigad{o}.`],
+    okAgain: [x => `Hmm, agora sim: ${x.o.a} que eu pedi.`],
+  },
+};
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+/** Quem entrega na retirada (antes da fala do temperamento): por tipo de ponto e, nas lojas, pelo nome da loja. */
+const PICKUP_OPEN = {
+  Lanchonete: ['Saiu da chapa agora mesmo.', 'Acabou de ficar pronto.'],
+  Padaria: ['Fresquinho, acabou de sair do forno.', 'Separei tudo com carinho.'],
+  Sorveteria: ['Corre, que sorvete não espera!', 'Embalei com bastante gelo.'],
+  shop: ['Pedido pronto no balcão.', 'Tá embalado e lacrado.'],
+  house: ['Pega aqui pelo portão mesmo.', 'Fiz agora há pouco, no meu fogão.'],
+  gas: ['Deixaram essa encomenda aqui no posto pra você.', 'O Correio Ipê deixou isso comigo.'],
+  cafe: ['Ecco! Guardei a encomenda atrás do balcão.', 'Allora, a encomenda do Correio Ipê tá aqui.'],
+  stop: ['Deixaram essa encomenda aqui na parada, com o seu nome.', 'Chegou no último bonde. É sua.'],
+};
+/** Encomenda das coletas dos Bairros 8, 10 e 12 (uma só, sem temperamento): fecho da fala de quem entrega. */
+const PICKUP_ONE = ['Boa entrega!', 'Cuidado, que é frágil.', 'Tá bem embalada.'];
+/** Quem entrega em cada ponto de retirada sem morador (o nome que aparece na barra). */
+const PICKUP_WHO = { gas: 'Frentista', cafe: 'Garçom do Caffè', stop: 'Fiscal do bonde' };
+/** Tentou entregar antes de retirar (o jogo normalmente nem mostra a campainha). */
+const LOT_EARLY = [x => `Calma: primeiro ${x.lot ? 'retire os pedidos' : 'busque a encomenda'} ${x.where}.`];
+
+/** Cadeias com carta ou leite (Bairros 1–3 e as cartas registradas do 7): trocas de palavras nas falas de sempre
+ *  ("caixa" vira "carta"/"garrafa"; caixa-d’água, caixa de correio e "o caixa" da loja ficam como estão). */
+const BOX = /\b(Outra|outra|A|a|essa|Essa|nessa|Nessa|tanta|uma|Uma) caixa\b(?![-‑s]| de correio| d’)/g;
+const CARGO_SWAP = {
+  carta: [[BOX, '$1 carta'], [/\bcom encomenda\b/g, 'com carta'], [/\ba encomenda\b/g, 'a carta'], [/\bencomenda\b/g, 'carta'],
+    [/\ba etiqueta\b/g, 'o envelope'], [/\bInteiro, ainda por cima\b/g, 'Inteirinha, ainda por cima'],
+    [/não lembro de ter pedido isso/g, 'não tô esperando carta'], [/Nem lembrava que tinha pedido!/g, 'Nem lembrava que esperava carta!'],
+    [/^Eu não pedi nada\./g, 'Não tô esperando carta.'], [/Não pedi nada, e não sei quem pediu\./g, 'Não espero carta, e não sei de quem é.']],
+  leite: [[BOX, '$1 garrafa'], [/\bcom encomenda\b/g, 'com leite fresco'], [/\ba encomenda\b/g, 'o leite'], [/\bencomenda\b/g, 'leite'],
+    [/\ba etiqueta\b/g, 'o rótulo'], [/\bInteiro, ainda por cima\b/g, 'Inteirinha, ainda por cima'],
+    [/eu já tinha aberto/g, 'eu já tinha tomado'], [/esperar pra abrir/g, 'esperar pra tomar'], [/não vou abrir pra ver/g, 'não vou destampar pra ver']],
+};
+/** Reações da entrega certa que falam do que veio DENTRO do pacote (chuveiro, parafuso, ração…): com carta ou leite
+ *  elas saem e, se não sobrar nenhuma, entram estas. */
+const CARGO_OK_DROP = /\bDevem? ser\b|ração|Mais leve que|caixa a menos|sacola|presente/;
+const CARGO_OK = {
+  carta: ['Chegou! Adoro receber carta.', 'Até que enfim, a carta que eu esperava!', 'Carta escrita à mão! Que coisa boa.', 'Ah, chegou! Vou ler agora mesmo.'],
+  leite: ['Chegou! E ainda tá geladinho.', 'Até que enfim! O café da manhã agradece.', 'Leite fresquinho! Que beleza.', 'Ah, chegou! Vou esquentar uma caneca agora.'],
+};
+
 export const TALK = {
   TEMPERS: ['direto', 'distraido', 'falante', 'brincalhao', 'ocupado', 'desconfiado'],
   VOICE: { base: BASE_VOICE, ven: VEN_VOICE, moon: MOON_VOICE, med: MED_VOICE },
   ACTS, FEAT, REL, LEVEL, TWIN,
+  LOT: LOT_VOICE, PICKUP_OPEN, PICKUP_ONE, PICKUP_WHO, LOT_EARLY, CARGO_SWAP, CARGO_OK_DROP, CARGO_OK,
 };
 
 // Narrador (casa do K, que nunca larga o jornal): sempre entre parênteses

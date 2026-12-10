@@ -6,6 +6,15 @@
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
+/** IK de perna de 2 ossos (coxa L1, canela L2) no plano do passo: alvo do tornozelo (tx à frente, ty para cima, relativo ao
+ *  quadril) → [ângulo da coxa (hip.rotation.z), dobra do joelho (knee.rotation.z = −dobra)]. (Usada também por models/twoWheel.js.) */
+export function solveLeg(L1, L2, tx, ty) {
+  const d = clamp(Math.hypot(tx, ty), 0.05, L1 + L2 - 1e-4);
+  const gam = Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+  const alp = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+  return [Math.atan2(tx, -ty) + alp, Math.PI - gam];
+}
+
 /**
  * rig: { legs: [{ hip, knee, foot }], arms: [{ sh, elbow, wrist?, s }] } (mesma ordem de lados).
  * o: { L1 (coxa), L2 (canela), hip (altura da junta do quadril), ankle (altura do tornozelo em pé),

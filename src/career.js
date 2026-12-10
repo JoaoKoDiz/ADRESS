@@ -1,12 +1,13 @@
 // Carreira: progresso das missões (salvo no navegador), regras de cada missão e desbloqueio das fases.
-// Uma fase é liberada só quando as 5 missões da fase anterior estão concluídas e salvas; a 1 começa liberada.
+// Desbloqueio: o Bairro 1 começa aberto. Bairros 2–12: abrem quando os SERVIÇOS do anterior estão concluídos (jobs.js) OU
+// quando as 5 missões do anterior estão salvas (regra antiga: nada que já estava aberto fecha). Bairro 13 em diante: só as missões.
 // Objetivo cumprido durante a partida = missão PENDENTE; só é salva quando a mesma partida termina com a entrega certa.
 import { MISSIONS, RESERVED } from './missions.js';
+import { JOB_LAST, jobsLevelDone, onJobsChange, setUnlockCheck, createJobs } from './jobs.js';
 import { HOUSES } from './data.js';
 import { GRID, ROAD, LOT, roadCenter, slotOrigin } from './layout.js';
 
 const KEY = 'adress.career.v1';
-const LEVELS = MISSIONS.length;
 
 // ---- ruas da grade (Níveis 3 e 4): cruzamentos I(j, i) no eixo das ruas j (X) e i (Z) ----
 const STEP = () => roadCenter(1) - roadCenter(0);
@@ -99,15 +100,15 @@ export function createCareer() {
   const toastEl = document.createElement('div');
   toastEl.className = 'career-toast';
   document.body.appendChild(toastEl);
-  let toastTimer = 0;
+  let toastTimer = 0, busyUntil = 0;
   // logo abaixo da barra do topo (a altura dela muda com a tela e o modo toque); se encostar no botão MISSÕES ou no
-  // cronômetro, desce para baixo deles
+  // cronômetro (ou na carteira do mapa, no celular em pé), desce para baixo deles
   // (o aviso "Toque para continuar" do celular aparece logo depois, com a fala: por isso a posição é revista enquanto o aviso está na tela)
   function placeToast() {
     const bar = document.querySelector('.ahud'), r = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
     let top = (r && r.height ? r.bottom : 0) + 12;
     const t = toastEl.getBoundingClientRect(), avoid = [];
-    for (const el of document.querySelectorAll('.missions-btn.on, .match-timer.on, .match-bumps.on, .tc-cue.on')) {
+    for (const el of document.querySelectorAll('.missions-btn.on, .match-timer.on, .match-bumps.on, .tc-cue.on, .cmap-wallet.on')) {
       const o = el.getBoundingClientRect(), cs = getComputedStyle(el);
       if (o.width && o.height && cs.display !== 'none' && cs.visibility !== 'hidden') avoid.push(o);
     }
@@ -129,7 +130,16 @@ export function createCareer() {
     placeTimer = setInterval(place, 200);
     const ms = Math.max(3200, 1200 + text.length * 50);
     toastTimer = setTimeout(() => { toastEl.classList.remove('on'); clearInterval(placeTimer); }, ms);
+    busyUntil = Date.now() + ms;
     return ms;
+  }
+  /** Aviso na fila: aparece depois do que está na tela (nenhum cobre o outro). */
+  function queueToast(text) {
+    const wait = Math.max(0, busyUntil - Date.now());
+    if (!wait) return toast(text);
+    busyUntil += 200 + Math.max(3200, 1200 + text.length * 50);   // (reserva o lugar já agora: o próximo da fila espera este)
+    setTimeout(() => toast(text), wait + 200);
+    return 0;
   }
 
   // progresso salvo: progress[nível][missão]
@@ -190,18 +200,36 @@ export function createCareer() {
   let allOpen = false;
   try { allOpen = localStorage.getItem(KEY + '.all') === '1'; } catch (e) { /* ignora */ }
   const prevLevel = l => { let p = l - 1; while (p > 0 && RESERVED.includes(p)) p--; return p; };   // os reservados não contam
-  const unlocked = l => !RESERVED.includes(l) && (allOpen || l === 0 || levelDone(prevLevel(l)));
+  /** Aberto sem a liberação de teste: Bairro 1; 2–12 pelos serviços do anterior OU pelas 5 missões; 13+ só pelas missões. */
+  const natural = l => !RESERVED.includes(l) && (l === 0 || (l <= JOB_LAST && jobsLevelDone(prevLevel(l))) || levelDone(prevLevel(l)));
+  const unlocked = l => !RESERVED.includes(l) && (allOpen || natural(l));
+  setUnlockCheck({ any: unlocked, natural });
+  // Aviso "🔓 Bairro N desbloqueado" só quando um bairro passa DE FATO de fechado a aberto (por missões ou por serviços):
+  // compara com a foto tirada antes (começo da partida e mudanças do painel do cadeado, que não avisam).
+  let openSnap = [];
+  const syncUnlocks = () => { openSnap = MISSIONS.map((m, l) => unlocked(l)); };
+  function announceUnlocks() {
+    MISSIONS.forEach((m, l) => {
+      const now = unlocked(l);
+      if (now && !openSnap[l]) queueToast(`🔓 ${l === 9 ? 'Nível' : 'Bairro'} ${l + 1} desbloqueado!`);   // (Veneza é o "Nível 10", como no cartão e na placa)
+      openSnap[l] = now;
+    });
+  }
+  syncUnlocks();
+  const jobs = createJobs();
+  // serviço concluído (commit): avisa depois dos avisos das missões da mesma entrega; mudanças do cadeado só atualizam a foto
+  onJobsChange(ev => { if (ev.type === 'commit') setTimeout(announceUnlocks, 0); else syncUnlocks(); });
 
   /** Confirma as missões cumpridas na partida que acabou de terminar com a entrega certa: salva (só aumenta; o que já estava
    *  concluído não conta de novo), avisa e, com as 5 do bairro salvas, o próximo fica desbloqueado (vem do progresso salvo). */
   function confirm(l, ids) {
-    const wasDone = levelDone(l), names = [];
+    const names = [];
     MISSIONS[l].forEach((m, i) => { if (m.id && ids.has(m.id) && progress[l][i] < m.goal) { progress[l][i] = m.goal; names.push(m.name); } });
-    if (!names.length) return;
-    save();
-    const ms = toast(names.length === 1 ? `✔ Missão concluída: ${names[0]}` : `✔ Missões concluídas: ${names.join(', ')}`);
-    let nx = l + 1; while (RESERVED.includes(nx)) nx++;
-    if (!wasDone && levelDone(l) && nx < LEVELS && !allOpen) setTimeout(() => toast(`🔓 ${nx === 9 ? 'Nível' : 'Bairro'} ${nx + 1} desbloqueado!`), ms + 200);   // (Veneza é o "Nível 10", como no cartão e na placa)
+    if (names.length) {
+      save();
+      queueToast(names.length === 1 ? `✔ Missão concluída: ${names[0]}` : `✔ Missões concluídas: ${names.join(', ')}`);
+    }
+    announceUnlocks();                                   // (só se um bairro estava fechado e abriu agora)
   }
 
   // tentativa atual (Carreira): o que foi cumprido fica PENDENTE e só é salvo se esta partida terminar com a entrega certa
@@ -249,28 +277,43 @@ export function createCareer() {
     levelComplete: l => levelDone(l),
 
     // ---- painel de desenvolvimento (cadeado): só missões e progressão da Carreira ----
-    /** Liberação de desenvolvimento (todos os bairros abertos), independente das missões. */
+    /** Liberação de desenvolvimento (todos os bairros abertos), independente das missões e dos serviços. */
     setAllOpen(on) {
       allOpen = !!on;
       try { if (allOpen) localStorage.setItem(KEY + '.all', '1'); else localStorage.removeItem(KEY + '.all'); } catch (e) { /* ignora */ }
+      syncUnlocks();
     },
-    /** Todas as missões de todos os bairros voltam a ficar incompletas (inclusive o que estava pendente nesta partida) e a
-     *  liberação de teste é desligada: só o Bairro 1 fica aberto. */
+    /** Todas as missões de todos os bairros voltam a ficar incompletas (inclusive o que estava pendente nesta partida), os
+     *  serviços, a carteira e os eventos do cargo são zerados e a liberação de teste é desligada: só o Bairro 1 fica aberto. */
     resetAll() {
+      jobs.reset();
       this.setCompleted(new Set()); this.setAllOpen(false);
       try { localStorage.removeItem(KEY + '.unlocks'); } catch (e) { /* ignora */ }
     },
     /** Os bairros em sel ficam com todas as missões concluídas; os outros (com missões), todas incompletas; sem missões
-     *  cadastradas nunca contam como concluídos. Os desbloqueios saem daí pela regra de sempre (5 missões salvas de um bairro
-     *  liberam o próximo). */
+     *  cadastradas nunca contam como concluídos. Bairros 1–12: os marcados ficam também com todos os serviços concluídos
+     *  (sem pagar); os desmarcados que estavam concluídos pelos serviços voltam a ter os serviços incompletos (os parciais
+     *  ficam como estão). Os desbloqueios saem daí pela regra de sempre. */
     setCompleted(sel) {
       progress = MISSIONS.map((ms, l) => ms.map(m => (m.id && sel.has(l) ? m.goal : 0)));
       pending = new Set();
       save();
+      for (let l = 0; l <= JOB_LAST; l++) {
+        if (sel.has(l)) { if (!jobsLevelDone(l)) jobs.setLevelDone(l, true); }
+        else if (jobsLevelDone(l)) jobs.setLevelDone(l, false);
+      }
+      syncUnlocks();
     },
+    /** Bairro l concluído no painel do cadeado: todas as missões (se houver) e, nos Bairros 1–12, os serviços. */
+    devLevelDone: l => levelDone(l) || (l <= JOB_LAST && jobsLevelDone(l)),
+    /** Aviso na fila (não cobre o que está na tela), por exemplo "Serviço concluído!". */
+    notify: text => queueToast(text),
+    /** Confere se algum bairro abriu desde o começo da partida e avisa (o commit dos serviços já chama sozinho). */
+    checkUnlocks: () => announceUnlocks(),
 
     /** Nova partida da Carreira na fase l: tudo que foi cumprido na tentativa anterior (e não salvo) é descartado. */
     startMatch(l) {
+      syncUnlocks();
       level = l; active = l >= 0; pending = new Set(); hintUsed = false; announced = new Set();
       legs = new Map(); barHits = new Map(); barHitN = 0; offRoute = new Set();
       deliveries = 0; fueled = false; fuelStops = 0; lastDelT = null; lastH = null; rev = null; look = null; stopAt = null; lookSet = new Set(); prevPos = null;
@@ -447,10 +490,12 @@ export function createCareer() {
     },
 
     /** Depois de cada tentativa de entrega. indicated = era a casa da pista vigente. Na entrega certa (success), confirma
-     *  e salva as missões cumpridas nesta partida; ctx = { time (s no cronômetro), bumps (batidas da van) }. */
+     *  e salva as missões cumpridas nesta partida; ctx = { time (s no cronômetro), bumps (batidas da van), partial (serviço
+     *  em lote: um pedido aceito antes do último — conta como entrega, mas não é falsa nem encerra a partida) }. */
     visit(h, success, indicated, stepBefore, game, ctx = {}) {
       if (!active) return;
-      if (level === 2 && !success && !indicated) {                        // Fora da rota: 2 casas diferentes fora da indicação
+      const fine = success || !!ctx.partial;                              // (entrega aceita: não conta como "falsa")
+      if (level === 2 && !fine && !indicated) {                        // Fora da rota: 2 casas diferentes fora da indicação
         offRoute.add(h); if (offRoute.size >= 2) pending.add('offRoute');
       }
       if (level === 6 && game) {
@@ -464,9 +509,10 @@ export function createCareer() {
       }
       if (level === 5 && game) {
         const H = HOUSES[h], clue = (game.clues && game.clues[stepBefore]) || [], target = game.route && game.route[stepBefore];
-        if (H.kind === 'house' && ((clue.includes('roof:red') && H.roof === 'blue') || (clue.includes('roof:blue') && H.roof === 'red'))) pending.add('colors');   // Confundi as cores
-        if (H.kind === 'house' && target != null && HOUSES[target].kind !== 'house') pending.add('houseOrBuilding');   // Casa ou prédio?
-        needEntrance = !success;                                         // Esqueci uma coisa: nova tentativa a cada entrega falsa
+        // (só numa entrega recusada: no lote, um pedido aceito já passou a seleção — e a pista vigente — para o pedido seguinte)
+        if (!fine && H.kind === 'house' && ((clue.includes('roof:red') && H.roof === 'blue') || (clue.includes('roof:blue') && H.roof === 'red'))) pending.add('colors');   // Confundi as cores
+        if (!fine && H.kind === 'house' && target != null && HOUSES[target].kind !== 'house') pending.add('houseOrBuilding');   // Casa ou prédio?
+        needEntrance = !fine;                                            // Esqueci uma coisa: nova tentativa a cada entrega falsa
         lastLap = null;                                                  // (o oito é contínuo)
       }
       const again = h === lastH; lastH = h;                               // tocar de novo na mesma casa não é outra entrega (posto/tempo)
@@ -481,7 +527,7 @@ export function createCareer() {
       if (level === 4 && fuelStops >= 2) pending.add('twoStops');         // Duas paradas: em 2 intervalos diferentes
       if (level === 0) {
         pending.add('firstDelivery');                                    // Primeira entrega: qualquer entrega (certa ou falsa)
-        if (!success && !indicated) pending.add('wrongAddress');         // Endereço errado: numa casa diferente da indicada
+        if (!fine && !indicated) pending.add('wrongAddress');            // Endereço errado: numa casa diferente da indicada
       }
       if (!success) { notePending(); return; }
       if (level === 0) {

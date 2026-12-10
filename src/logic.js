@@ -55,7 +55,7 @@ export function makeClue(h, pool = ALL) {
 export function makeClueWith(h, pool, tag) {
   const tags = tagsOf(h);
   if (!tags.includes(tag)) return makeClue(h, pool);
-  for (let k = 1; k <= tags.length; k++) { const opts = subsets(tags, k).filter(s => s.includes(tag) && isUnique(h, s, pool)); if (opts.length) return pick(opts); }
+  for (let k = 1; k <= tags.length; k++) { const opts = subsets(tags, k).filter(s => s.includes(tag) && s.some(t => !isPlace(t)) && isUnique(h, s, pool)); if (opts.length) return pick(opts); }   // (sempre com algo visível: uma etiqueta de lugar sozinha não é pista)
   return makeClue(h, pool);
 }
 
@@ -177,6 +177,55 @@ function fit(name, parts, used) {
   return ch.filter(Boolean).join(' ');
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Carreira (Bairros 1–12): SERVIÇOS dentro da partida (game.startJob). Sem serviço (Modo Livre, Bairros 13–24) nada
+// disto roda. Itens dos lotes: { n: 'Pizza', a: 'a pizza', icon: '🍕' } (jobs.js; 'N' também vale).
+// ---------------------------------------------------------------------------------------------------------------------
+const lower1 = s => s.charAt(0).toLowerCase() + s.slice(1);
+const cap1 = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+const COLD = /refrigerante|caldo de cana|suco|açaí|picolé|sorvete|milk/i;
+const HOT = /pizza|marmita|sopa|caldo verde|feijoada|pastel|burguer|batata|pão|esfiha|lanche/i;
+const PLURAL_W = { pão: 'pães', pastel: 'pastéis', francês: 'franceses', 'x-burguer': 'x-búrgueres', mel: 'méis' };
+const pluralWord = w => PLURAL_W[w] || (/[aeiouáéíóúâêôãõ]$/i.test(w) ? w + 's' : /[rzs]$/i.test(w) ? w + 'es' : /l$/i.test(w) ? w.slice(0, -1) + 'is' : w);
+/** "pizza" → "pizzas", "batata frita" → "batatas fritas", "pão de queijo" → "pães de queijo". */
+function pluralName(n) {
+  const ws = n.split(' '), de = ws.findIndex(w => w === 'de' || w === 'do' || w === 'da');
+  return ws.map((w, i) => (de < 0 || i < de ? pluralWord(w) : w)).join(' ');
+}
+const NUM_F = ['', 'uma', 'duas', 'três', 'quatro', 'cinco'], NUM_M = ['', 'um', 'dois', 'três', 'quatro', 'cinco'];
+/** Palavras para falar de um item do pedido (gênero e número saem do artigo de 'a': "a pizza", "o x-burguer", "os docinhos"). */
+export function itemWords(it) {
+  it = it || {};
+  const N = cap1(it.n || it.N || 'Pedido'), a = it.a || 'o ' + lower1(N);
+  const art = a.split(' ')[0].toLowerCase(), f = art[0] === 'a', pl = art.length > 1, n = a.slice(art.length + 1);
+  const end = (f ? 'a' : 'o') + (pl ? 's' : ''), mine = (f ? 'minha' : 'meu') + (pl ? 's' : '');
+  return { N, n, a, art, f, pl, end, icon: it.icon || '', da: 'd' + art + ' ' + n, esse: (f ? 'essa' : 'esse') + (pl ? 's' : '') + ' ' + n,
+    mine, meu: mine + ' ' + n, temp: (COLD.test(n) ? 'geladinh' : HOT.test(n) ? 'quentinh' : 'fresquinh') + end, chegou: pl ? 'chegaram' : 'chegou', ta: pl ? 'tão' : 'tá' };
+}
+/** "as duas pizzas e o refrigerante" (itens iguais viram um só, com o número). */
+export function itemList(items) {
+  const groups = [];
+  for (const it of items || []) { const w = itemWords(it), g = groups.find(x => x.w.n === w.n); if (g) g.c++; else groups.push({ w, c: 1 }); }
+  const parts = groups.map(({ w, c }) => (c === 1 || w.pl ? w.a : `${w.f ? 'as' : 'os'} ${(w.f ? NUM_F : NUM_M)[c] || c} ${pluralName(w.n)}`));
+  return parts.length < 2 ? parts[0] || '' : parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1];
+}
+/** Lojas que vendem comida (se a do serviço não veio na composição, a retirada vai para outra destas). */
+const SHOP_FOOD = [67, 32, 35, 36], SHOP_LABEL = { 32: 'Padaria', 35: 'Sorveteria', 36: 'Mercadinho', 67: 'Lanchonete' };
+/** Nome de quem entrega na retirada (lojas: "Dona Odete (Lanchonete)"). */
+const pickupWho = (pk, base) => (pk.type === 'shop' && pk.label && (base + ' (' + pk.label + ')').length <= 28 ? base + ' (' + pk.label + ')' : base);
+/** Palavra do veículo do serviço (todas femininas: "da bicicleta", "da moto", "da van", "da lancha"). */
+const VEH_WORD = { bike: 'bicicleta', moto: 'moto', van: 'van', boat: 'lancha', lancha: 'lancha', bicicleta: 'bicicleta' };
+const vehWordOf = (job, opts) => VEH_WORD[opts.vehicle] || (job.level === 9 ? 'lancha' : job.level <= 2 ? 'bicicleta' : job.level <= 5 ? 'moto' : 'van');
+/** Troca de palavras nas falas de sempre conforme o serviço (carta/garrafa; bicicleta/moto/lancha). */
+function makeSwap(cargo, veh) {
+  const rules = (TALK.CARGO_SWAP[cargo] || []).slice();
+  if (veh !== 'van') rules.push([/\b(da|a|na|de) van\b/g, `$1 ${veh}`]);
+  return rules.length ? s => rules.reduce((t, [re, to]) => t.replace(re, to), s) : null;
+}
+/** Etiqueta do que é entregue numa cadeia ("Carta para a casa com …"). */
+const CHAIN_LABEL = (job, lv) => job.cargo === 'carta' ? (lv >= 6 ? '✉️ Carta registrada' : '✉️ Carta') : job.cargo === 'leite' ? '🥛 Leite'
+  : job.cargo === 'comida' ? '🍱 Pedido' : '📦 Encomenda do Correio Ipê';
+
 export class Game {
   constructor() {
     this.delivered = 0;
@@ -199,6 +248,7 @@ export class Game {
 
   /** Embaralha as casas nos lotes e sorteia uma nova rota de ROUTE_LEN casas (4 erradas + a certa). */
   newRound() {
+    this.clearJob();                          // (o serviço da Carreira é montado de novo por startJob depois da composição)
     const fixedHouses = Object.values(this.fixed);
     const free = this.slots.filter(s => !(s in this.fixed));
     let perm;
@@ -238,6 +288,7 @@ export class Game {
    * só entre as casas disponíveis (`available`, ex.: as que não foram destruídas).
    */
   newDelivery(available) {
+    this.clearJob();
     const pool = available.slice();
     const len = Math.min(pool.length, ROUTE_LEN);
     let route;
@@ -257,8 +308,247 @@ export class Game {
 
   get recipient() { return this.route[this.route.length - 1]; }
 
+  // ===================================================================================================================
+  // Carreira (Bairros 1–12): o SERVIÇO da partida. newRound/newDelivery apagam o serviço; o main chama startJob de novo
+  // depois da composição e do applyJams (toda partida nova). Sem serviço, Game funciona exatamente como no Modo Livre.
+  // ===================================================================================================================
+  /** Apaga o serviço (o Modo Livre nunca tem um). */
+  clearJob() {
+    this.job = null; this.lot = null; this.jobPk = null; this.jobDone = false; this.jobSwap = null;
+    this.jobAcross = new Set(); this.jobLv = 0; this.pkPersona = null;
+  }
+
+  /** O que os filtros dos serviços (pick/fallback/clueTag em jobs.js) sabem de um destino da partida. */
+  info(h) {
+    const H = HOUSES[h], s = this.slotOf[h], slot = s == null ? -1 : s;
+    return { h, kind: H.kind || 'house', tags: new Set(tagsOf(h)), slot, row: slot >= 0 ? Math.floor(slot / GRID) : -1, col: slot >= 0 ? slot % GRID : -1,
+      twin: twinOf(h, this.layout, this.slotOf) >= 0, acrossJam: this.jobAcross.has(slot) };
+  }
+
+  /**
+   * Monta o serviço `job` (jobs.js) nesta partida, DEPOIS da composição e do applyJams. opts:
+   *  avail       destinos possíveis (padrão: this.pool; o main passa o pool sem os lotes engarrafados)
+   *  jammed      lotes engarrafados (barriers.jammedSlots): saem dos destinos e dão o "outro lado" do Bairro 7
+   *  acrossJam   (opcional) lotes do outro lado de um engarrafamento, se o main já calculou
+   *  pickupH     casa/loja da retirada (padrão: job.pickup.h); pickupPoint {x, z} para posto/café/parada
+   *  pickupLabel / pickupWhere   nome e "onde" da retirada (ex.: 'na Parada Oeste'), se diferentes dos de jobs.js
+   *  vehicle     'bike'|'moto'|'van'|'boat' (só muda palavras das falas; padrão: pelo bairro do serviço)
+   *  lv          bairro (índice; padrão job.level)
+   * chain: a cadeia de palpites de sempre (len casas), com o destinatário escolhido por job.pick (senão job.fallback,
+   *   senão qualquer um) e job.clueTag forçada na pista final; game.ensure só mexe nas casas do meio.
+   * lot: um pedido por item, clientes DIFERENTES (casas e prédios residenciais), cada um com pista direta e única.
+   * Devolve o resumo { kind, route | orders, pickup }.
+   */
+  startJob(job, opts = {}) {
+    this.clearJob();
+    if (!job) return null;
+    this.job = job; this.jobLv = opts.lv != null ? opts.lv : job.level || 0;
+    this.jobSwap = makeSwap(job.cargo, vehWordOf(job, opts));
+    const jammed = new Set(opts.jammed || []);
+    this.jobAcross = new Set(opts.acrossJam || [...jammed].map(s => s + GRID).filter(s => s < GRID * GRID && !jammed.has(s)));
+    const inPlay = h => h != null && h >= 0 && HOUSES[h] && this.slotOf[h] != null && this.layout[this.slotOf[h]] === h;
+    // ---- retirada ----
+    const P = job.pickup;
+    if (P) {
+      let ph = opts.pickupH != null ? opts.pickupH : P.h != null ? P.h : null, label = opts.pickupLabel || P.label || '', where = opts.pickupWhere || P.where || '';
+      if (ph != null && !inPlay(ph)) {                                 // (a loja do serviço não veio na composição: outra que venda comida, para nunca travar)
+        const alt = SHOP_FOOD.find(x => x !== ph && inPlay(x));
+        ph = P.type === 'shop' && alt != null ? alt : null;
+        if (ph != null) { label = SHOP_LABEL[ph]; where = 'na ' + label; }
+      }
+      const point = opts.pickupPoint || null;
+      this.jobPk = { type: P.type, h: ph, point, label, where, foot: !!(opts.pickupFoot != null ? opts.pickupFoot : P.foot),
+        picked: ph == null && !point, missing: ph == null && !point, clue: ph != null ? makeClue(ph, this.pool) : null };   // (sem lugar nenhum: já começa retirado)
+    }
+    const pk = this.jobPk && this.jobPk.h;
+    const inter = (opts.avail || this.pool).filter(h => inPlay(h) && !HOUSES[h].noDelivery && h !== pk && !jammed.has(this.slotOf[h]));
+    const dest = inter.filter(h => !HOUSES[h].narrator);              // a casa do K nunca é destinatário nem cliente
+    const test = f => h => { try { return !!f(h, this.info(h)); } catch (e) { return false; } };
+    if (job.kind === 'lot') {
+      const items = job.items || [], client = h => { const k = HOUSES[h].kind || 'house'; return k === 'house' || k === 'apt'; };
+      const want = job.pick ? test(job.pick) : () => true;
+      const ord = shuffle(dest.filter(h => client(h) && want(h))).concat(shuffle(dest.filter(h => client(h) && !want(h))), shuffle(dest.filter(h => !client(h))));
+      this.lot = { sel: 0, orders: items.map((item, i) => ({ i, item, h: ord[i], name: speaker(ord[i]), clue: makeClue(ord[i], this.pool), done: false })).filter(o => o.h != null) };
+      if (this.ensure && !job.pick && this.lot.orders.length) {          // garantias das missões (Bairro 6: "Confundi as cores") também no lote:
+        const os = this.lot.orders, r0 = this.route, c0 = this.clues;  // os clientes fazem o papel da rota (casa vermelha/azul com a cor na pista)
+        this.route = os.map(o => o.h); this.clues = os.map(o => o.clue);
+        try { this.ensure(this, dest.filter(client)); } catch (e) { /* fica o sorteio */ }
+        os.forEach((o, i) => { const h = this.route[i]; if (h != null && h !== o.h) { o.h = h; o.name = speaker(h); } if (this.clues[i]) o.clue = this.clues[i]; });
+        this.route = r0; this.clues = c0;
+      }
+      this.jobSync();
+      return { kind: 'lot', orders: this.orders, pickup: this.pickup };
+    }
+    // ---- cadeia (carta, leite, encomenda) ----
+    const len = Math.max(1, Math.min(job.len || ROUTE_LEN, inter.length));
+    let cands = job.pick ? dest.filter(test(job.pick)) : dest.slice();
+    if (!cands.length && job.fallback) cands = dest.filter(test(job.fallback));
+    if (!cands.length) cands = dest.length ? dest : inter;
+    const prev = this.prevRoute && this.prevRoute[this.prevRoute.length - 1];
+    const rec = pick(cands.length > 1 ? cands.filter(h => h !== prev) : cands);
+    const route = shuffle(inter.filter(h => h !== rec)).slice(0, len - 1).concat(rec);
+    let tag = job.clueTag;
+    if (typeof tag === 'function') { try { tag = tag(this.info(rec)); } catch (e) { tag = null; } }
+    this.route = route;
+    this.clues = route.map((h, i) => (i === route.length - 1 && tag ? makeClueWith(h, this.pool, tag) : makeClue(h, this.pool)));
+    if (this.ensure && route.length > 1) {                            // garantias das missões (Bairros 6/7): só nas casas do meio
+      const rc = this.clues[route.length - 1];
+      this.route = route.slice(0, -1); this.clues = this.clues.slice(0, -1);
+      this.ensure(this, inter.filter(h => h !== rec));
+      this.route.push(rec); this.clues.push(rc);
+    }
+    this.step = 0; this.hintByNarrator = false; this.visits = new Map();
+    this.prevRoute = this.route.slice();
+    return { kind: 'chain', route: this.route.slice(), pickup: this.pickup };
+  }
+
+  /** Lote: route/clues/step espelham o alvo atual (retirada ou pedido selecionado), para o código que lê
+   *  game.route[game.step] (DICA, missões, copas do Bosque) continuar valendo sem mudança. */
+  jobSync() {
+    if (!this.lot) return;
+    const t = this.target, c = this.targetClue;
+    this.route = t != null ? [t] : this.route; this.clues = c ? [c] : this.clues; this.step = 0; this.hintByNarrator = false;
+  }
+
+  /** Casa para a DICA: a retirada (antes de retirar), o pedido selecionado (lote) ou a casa indicada (cadeia). null = sem casa (posto/café/parada: use pickup.point). */
+  get target() {
+    const pk = this.jobPk;
+    if (pk && !pk.picked) return pk.h;
+    if (this.lot) { const o = this.lot.orders[this.lot.sel]; return o ? o.h : null; }
+    return this.route[this.step];
+  }
+  /** Pista do alvo (lista de características) ou null. */
+  get targetClue() {
+    const pk = this.jobPk;
+    if (pk && !pk.picked) return pk.clue;
+    if (this.lot) { const o = this.lot.orders[this.lot.sel]; return o ? o.clue : null; }
+    return this.clues[this.step];
+  }
+  /** Muda quando o alvo muda (DICA uma vez por alvo): 'p' = retirada, 'o<i>' = pedido i, número = passo da cadeia (Livre: o mesmo game.step de sempre). */
+  get targetKey() {
+    const pk = this.jobPk;
+    if (pk && !pk.picked) return 'p';
+    if (this.lot) { const o = this.lot.orders[this.lot.sel]; return o ? 'o' + o.i : 'o'; }
+    return this.step;
+  }
+  /** Pedidos do lote (cópias): { i, item, icon, n (nome do item), h, name, clue, clueText ('a casa com …'), done, selected }. */
+  get orders() {
+    const L = this.lot;
+    return L ? L.orders.map(o => ({ i: o.i, item: o.item, icon: o.item.icon || '', n: itemWords(o.item).N, h: o.h, name: o.name, clue: o.clue.slice(),
+      clueText: `${ref(o.h).a} com ${phrase(o.clue)}`, done: o.done, selected: o.i === L.orders[L.sel].i })) : [];
+  }
+  /** Índice do pedido selecionado (-1 sem lote). */
+  get sel() { return this.lot ? this.lot.sel : -1; }
+  /** Seleciona o próximo pedido ainda não entregue (d = 1 / -1), em ciclo. Devolve o índice selecionado. */
+  selectNext(d = 1) {
+    const L = this.lot; if (!L) return -1;
+    const n = L.orders.length, s = d < 0 ? -1 : 1;
+    for (let k = 1; k <= n; k++) { const j = (((L.sel + s * k) % n) + n) % n; if (!L.orders[j].done) { L.sel = j; break; } }
+    this.jobSync();
+    return L.sel;
+  }
+  /** Seleciona o pedido i (se ainda não foi entregue). */
+  select(i) {
+    const L = this.lot; if (!L || !L.orders[i] || L.orders[i].done) return false;
+    L.sel = i; this.jobSync(); return true;
+  }
+  /** Lote: pedidos entregues / total. Cadeia: 0 ou 1 de 1. Sem serviço: 0 de 0. */
+  get doneCount() { return this.lot ? this.lot.orders.filter(o => o.done).length : this.job ? (this.jobDone ? 1 : 0) : 0; }
+  get total() { return this.lot ? this.lot.orders.length : this.job ? 1 : 0; }
+  /** Pedidos ainda na bag. */
+  get pending() { return this.lot ? this.lot.orders.filter(o => !o.done).length : 0; }
+  /** Retirada: { type, h (casa/loja ou null), point ({x, z} ou null), picked, label, where, foot, clue, missing } ou null. */
+  get pickup() {
+    const pk = this.jobPk;
+    return pk ? { type: pk.type, h: pk.h, point: pk.point, picked: pk.picked, label: pk.label, where: pk.where, foot: pk.foot, clue: pk.clue && pk.clue.slice(), missing: pk.missing } : null;
+  }
+  /** Cartão do pedido selecionado para o HUD (hud.setOrder): { i, icon, item, name, clue, pending, total } ou null (sem lote ou antes da retirada). */
+  get orderCard() {
+    const L = this.lot, pk = this.jobPk;
+    if (!L || (pk && !pk.picked)) return null;
+    const o = L.orders[L.sel]; if (!o || o.done) return null;
+    return { i: o.i, icon: o.item.icon || '', item: itemWords(o.item).N, name: o.name, clue: `${ref(o.h).a} com ${phrase(o.clue)}`, pending: this.pending, total: L.orders.length };
+  }
+  /** Comanda do lote (para mostrar na retirada): ['🍕 Pizza — para Dona Cida', …]. */
+  comanda() { return this.lot ? this.lot.orders.map(o => `${o.item.icon ? o.item.icon + ' ' : ''}${itemWords(o.item).N} — para ${o.name}`) : []; }
+
+  /** Retirada feita (o main chama no ponto de retirada; na loja/casa também vale visit(pickup.h)). Devolve a fala de quem
+   *  entrega, no formato de visit (kind 'pickup'), ou null se não há retirada pendente. */
+  markPicked() {
+    const pk = this.jobPk; if (!pk || pk.picked) return null;
+    pk.picked = true;
+    const r = this.pickupTalk();
+    this.jobSync();
+    return r;
+  }
+  /** Fala de quem entrega na retirada (loja, Dona Cotinha no portão, frentista, garçom do café, fiscal do bonde). */
+  pickupTalk(again = false) {
+    const pk = this.jobPk, L = this.lot, lv = this.jobLv;
+    const P = pk.h != null ? this.persona(pk.h, lv) : (this.pkPersona ||= { t: pick(TALK.TEMPERS), name: TALK.PICKUP_WHO[pk.type] || 'Atendente', fem: false, used: new Set() });
+    const name = pk.h != null ? pickupWho(pk, P.name) : P.name, T = TALK.LOT[P.t] || TALK.LOT.direto;
+    const open = TALK.PICKUP_OPEN[pk.label] || TALK.PICKUP_OPEN[pk.type] || TALK.PICKUP_OPEN.shop;
+    const x = { list: L ? itemList(L.orders.map(o => o.item)) : 'a encomenda', n: L ? L.orders.length : 1 };
+    const parts = again ? [{ alts: T.again, pri: 0 }]
+      : L ? [{ alts: open, pri: 2 }, { alts: T.pickup.map(f => f(x)), pri: 0 }] : [{ alts: open, pri: 0 }, { alts: TALK.PICKUP_ONE, pri: 2 }];
+    const text = fit(name, parts, P.used).replace(/\{o\}/g, P.fem ? 'a' : 'o');
+    P.met = true;
+    return { h: pk.h, name, text, success: false, ok: false, kind: again ? 'pickupDone' : 'pickup', order: -1, info: null, facts: [], temper: P.t, comanda: this.comanda() };
+  }
+
+  /** Lote (e qualquer serviço antes da retirada): a campainha numa casa. Formato de visit + { ok, kind, order, wants }:
+   *  'pickup' (retirada) · 'pickupDone' (já retirado) · 'locked' (ainda não retirou: nada muda) · 'ok' (o pedido certo para
+   *  este cliente: só ele fica entregue; a seleção vai ao próximo pendente; success = era o último) · 'wrong' (cliente com
+   *  outro pedido pendente: avisa qual pediu, nada muda) · 'already' (cliente já atendido) · 'notClient' (sem palpite). */
+  lotVisit(h, lv = this.jobLv) {
+    const pk = this.jobPk, L = this.lot;
+    if (pk && pk.h === h) return pk.picked ? this.pickupTalk(true) : this.markPicked();
+    const base = { h, success: false, ok: false, order: -1, wants: -1, info: null, facts: [] };
+    if (HOUSES[h].narrator) return { ...base, name: HOUSES[h].name, kind: 'notClient', narrator: true, text: pick(NARRATOR.nohint) };
+    const P = this.persona(h, lv), T = TALK.LOT[P.t] || TALK.LOT.direto;
+    const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
+    const done = (kind, alts, extra = {}) => {
+      const text = fit(P.name, [{ alts, pri: 0 }], P.used).replace(/\{o\}/g, P.fem ? 'a' : 'o');
+      if (kind !== 'locked') P.met = true; else this.visits.set(h, n - 1);   // (antes da retirada não conta como visita)
+      return { ...base, ...extra, name: P.name, kind, text, temper: P.t };
+    };
+    if ((pk && !pk.picked) || !L) return done('locked', TALK.LOT_EARLY.map(f => f({ lot: !!L, where: pk ? pk.where : '' })));
+    const sel = L.orders[L.sel], mine = L.orders.find(o => o.h === h);
+    const deWho = nm => (FEM.test(nm) ? 'da ' : 'do ') + nm;
+    const x = { o: itemWords(sel.item), w: mine ? itemWords(mine.item) : null, who: sel.name, deWho: deWho(sel.name), praWho: (FEM.test(sel.name) ? 'pra ' : 'pro ') + sel.name };
+    if (!mine) return done('notClient', T.notClient.map(f => f(x)));
+    if (mine.done) return done('already', T.already.map(f => f(x)), { order: mine.i });
+    const same = mine === sel || itemWords(mine.item).n === x.o.n;   // (dois itens iguais no lote: qualquer um serve para quem pediu esse item)
+    if (!same) return done('wrong', T.wrong.map(f => f(x)), { order: sel.i, wants: mine.i });
+    const met = P.met;
+    mine.done = true; this.delivered++;
+    const success = L.orders.every(o => o.done);
+    if (success) this.jobDone = true;
+    else if (mine === sel) this.selectNext(1);                          // (entregou o selecionado: vai ao próximo pendente)
+    this.jobSync();
+    x.o = itemWords(mine.item);
+    return done('ok', (met ? T.okAgain : T.ok).map(f => f(x)), { ok: true, success, order: mine.i, swapped: mine !== sel });
+  }
+
+  /** Texto principal com serviço (null = o de sempre: palpites da cadeia). */
+  jobText() {
+    const pk = this.jobPk, L = this.lot;
+    if (pk && !pk.picked) {
+      const what = pk.clue ? ` — ${ref(pk.h).a} com ${phrase(pk.clue)}` : '';
+      return L ? `Retire os ${L.orders.length} pedidos ${pk.where}${what}.` : `Busque a encomenda${pk.foot ? ' a pé' : ''} ${pk.where}${what}.`;
+    }
+    if (L) {
+      const o = L.orders[L.sel];
+      if (!o || o.done) return 'Todos os pedidos entregues!';
+      const w = itemWords(o.item);
+      return `${w.icon ? w.icon + ' ' : ''}${w.N} para ${o.name}: ${ref(o.h).a} com ${phrase(o.clue)}.`;
+    }
+    if (this.step === 0 && this.route.length) return `${CHAIN_LABEL(this.job, this.jobLv)} para ${ref(this.route[0]).a} com ${phrase(this.clues[0])}.`;
+    return null;
+  }
+
   /** Texto principal do topo durante a direção. */
   mainText() {
+    if (this.job) { const t = this.jobText(); if (t) return t; }   // (Carreira com serviço: retirada, pedido selecionado ou etiqueta da carta)
     if (this.step === 0) return `Entrega para ${ref(this.route[0]).a} com ${phrase(this.clues[0])}.`;
     const r = ref(this.route[this.step]), p = phrase(this.clues[this.step]);
     return this.hintByNarrator ? `(Talvez seja ${r.a} com ${p}…)` : `Palpite do morador: ${r.n} com ${p}.`;   // palpite do narrador: entre parênteses
@@ -292,26 +582,32 @@ export class Game {
 
   /** Casa cujo morador não atende (K): mesma lógica da rota, mas o texto é um pensamento do narrador. */
   narratorVisit(h) {
-    let text, success = false;
+    let text, success = false, kind = 'nohint';
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
-    if (h === this.recipient) { success = true; text = pick(NARRATOR.success); this.delivered++; }
+    if (h === this.recipient) { success = true; kind = 'ok'; text = pick(NARRATOR.success); this.delivered++; if (this.job) this.jobDone = true; }
     else {
       const idx = this.route.indexOf(h);
-      if (idx === this.step) { this.step++; this.hintByNarrator = true; text = pick(NARRATOR.hint)(phrase(this.clues[this.step]), ref(this.route[this.step])); }
-      else if (idx >= 0 && idx < this.step) text = choose(NARRATOR.repeat, this.narrUsed ||= new Set())(phrase(this.clues[idx + 1]), ref(this.route[idx + 1]));
+      if (idx === this.step) { kind = 'hint'; this.step++; this.hintByNarrator = true; text = pick(NARRATOR.hint)(phrase(this.clues[this.step]), ref(this.route[this.step])); }
+      else if (idx >= 0 && idx < this.step) { kind = 'repeat'; text = choose(NARRATOR.repeat, this.narrUsed ||= new Set())(phrase(this.clues[idx + 1]), ref(this.route[idx + 1])); }
       else if (n > 1) text = choose(NARRATOR.nohintAgain, this.narrUsed ||= new Set());   // (sem repetir a última)
       else text = pick(NARRATOR.nohint);
     }
-    return { h, name: HOUSES[h].name, text, success, narrator: true };
+    if (this.job && this.jobSwap) text = this.jobSwap(text);   // (Carreira: "a carta era dele mesmo"; no Livre nada muda)
+    return { h, name: HOUSES[h].name, text, success, ok: success, kind, narrator: true };
   }
 
   /** Tentativa de entrega na casa h (lv = bairro, índice 0–23). Retorna { h, name, text, success }. */
   visit(h, lv = 0) {
+    if (this.job && (this.lot || (this.jobPk && !this.jobPk.picked))) return this.lotVisit(h, lv);   // (Carreira: lote do BiteHop, ou antes da retirada)
     if (HOUSES[h].narrator) return this.narratorVisit(h);
     const P = this.persona(h, lv), V = TALK.VOICE[P.voice] || TALK.VOICE.base, T = V[P.t] || TALK.VOICE.base[P.t];
-    const B = TALK.VOICE.base[P.t], get = k => { const t = T[k] && T[k].length ? T[k] : B[k]; return t.length < 2 && T !== B && /^(rep|nohint)/.test(k) ? t.concat(B[k] || []) : t; };   // (voz temática com uma só opção: soma as da base para a insistência não repetir igual)
+    const W = this.job ? this.jobSwap : null;   // (serviço com carta/leite ou outro veículo: troca caixa→carta, van→bicicleta…; no Livre nada muda)
+    const B = TALK.VOICE.base[P.t], get0 = k => { const t = T[k] && T[k].length ? T[k] : B[k]; return t.length < 2 && T !== B && /^(rep|nohint)/.test(k) ? t.concat(B[k] || []) : t; };   // (voz temática com uma só opção: soma as da base para a insistência não repetir igual)
+    const get = W ? k => get0(k).map(x => (typeof x === 'string' ? W(x) : x)) : get0;
     const n = (this.visits.get(h) || 0) + 1; this.visits.set(h, n);
-    const [actFirst, actBack, actOk] = P.act;
+    let [actFirst, actBack, actOk] = P.act;
+    if (W) { actFirst = actFirst.map(W); actBack = actBack.map(W); actOk = actOk.map(W); }
+    if (this.job && TALK.CARGO_OK[this.job.cargo]) { const keep = actOk.filter(x => !TALK.CARGO_OK_DROP.test(x)); actOk = keep.length ? keep : TALK.CARGO_OK[this.job.cargo]; }   // (carta/leite: nada de "deve ser o parafuso")
     const facts = [];
     let text, success = false, info = null;
     const infoOf = i => { const r0 = ref(this.route[i]), r = { ...r0, A: r0.a.charAt(0).toUpperCase() + r0.a.slice(1) }; return { p: phrase(this.clues[i]), r, h: this.route[i] }; };
@@ -319,19 +615,20 @@ export class Game {
       const w = whereIs(this, h, target);
       return !w || Math.random() > REL_P[w] ? null : { alts: TALK.REL[w], pri: 2 };
     };
-    const tpl = (k, I) => ({ alts: get(k).map(f => f(I.p, I.r)), pri: 0 });
+    const tpl = W ? (k, I) => ({ alts: get(k).map(f => W(f(I.p, I.r))), pri: 0 }) : (k, I) => ({ alts: get(k).map(f => f(I.p, I.r)), pri: 0 });
+    let kind = 'nohint';
     if (h === this.recipient) {                                   // entrega certa
-      success = true; this.delivered++;
+      success = true; this.delivered++; kind = 'ok'; if (this.job) this.jobDone = true;
       text = fit(P.name, [{ alts: P.met ? get('okAgain') : actOk, pri: 1 }, { alts: get('ok'), pri: 0 }], P.used);
     } else {
       const idx = this.route.indexOf(h);
       if (idx === this.step) {                                    // casa indicada: reação + o próximo palpite
-        this.step++; this.hintByNarrator = false;
+        this.step++; this.hintByNarrator = false; kind = 'hint';
         info = infoOf(this.step);
         const react = n > 1 ? { alts: actBack, pri: 1 } : P.met ? { alts: get('again'), pri: 1 } : { alts: actFirst, pri: 1 };
         text = fit(P.name, [react, tpl(n > 1 ? 'late' : 'hint', info), relPart(info.h)], P.used);
       } else if (idx >= 0 && idx < this.step) {                   // já deu palpite: repete o mesmo, reconhecendo a insistência
-        info = infoOf(idx + 1);
+        info = infoOf(idx + 1); kind = 'repeat';
         const parts = n === 2 ? [{ alts: actBack, pri: 1 }, tpl('rep2', info)] : n === 3 ? [tpl('rep3', info)] : [tpl('repN', info)];
         text = fit(P.name, [...parts, relPart(info.h)], P.used);
       } else if (n === 1) {                                       // fora da indicação: não altera a rota
@@ -343,6 +640,6 @@ export class Game {
     if (P.act === TALK.TWIN && TALK.TWIN.flat().some(x => text.includes(x))) facts.push('twin:' + P.twin);
     P.met = true;
     text = text.replace(/\{o\}/g, P.fem ? 'a' : 'o');
-    return { h, name: P.name, text, success, info: info && { p: info.p, n: info.r.n, h: info.h }, facts, temper: P.t };
+    return { h, name: P.name, text, success, ok: success, kind, info: info && { p: info.p, n: info.r.n, h: info.h }, facts, temper: P.t };
   }
 }

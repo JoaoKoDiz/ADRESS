@@ -1,7 +1,8 @@
 // Cadeado no mapa da Carreira (canto inferior direito, no lugar do botão DICA): pede uma senha e, se ela
 // estiver certa, abre o PAINEL DE DESENVOLVIMENTO (a liberação de teste de todos os bairros é a caixa do painel), com duas
-// seções separadas: "História secundária" (checkpoints) e "Missões do Modo Carreira" (reiniciar todas / escolher os bairros
-// com todas as missões completas). Não rouba o foco do teclado enquanto fechado.
+// seções separadas: "História secundária" (checkpoints) e "Missões e serviços do Modo Carreira" (reiniciar tudo / escolher os
+// bairros concluídos: missões completas e, nos Bairros 1–12, serviços concluídos). Não rouba o foco do teclado enquanto fechado.
+import { JOB_LAST, jobsLevelDone } from './jobs.js';
 const CSS = `
 .lock-btn { position: absolute; right: clamp(10px, 1.4vw, 20px); bottom: clamp(10px, 1.6vh, 20px); z-index: 3;
   width: clamp(54px, 4.4vw, 68px); height: clamp(54px, 4.4vw, 68px); padding: 0; display: none; place-items: center;
@@ -67,6 +68,7 @@ const CSS = `
 `;
 
 const PASSWORD = '1225';
+const OFF_NOTE = 'Liberação de teste desligada: valem só os desbloqueios pelos serviços e pelas missões.';
 const LOCK_SVG = open => `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path d="${open ? 'M7 11V7a5 5 0 0 1 9.6-2' : 'M7 11V7a5 5 0 0 1 10 0v4'}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
   <rect x="4" y="11" width="16" height="11" rx="2.5" fill="#fff"/><circle cx="12" cy="16" r="1.8" fill="#3a2a1a"/></svg>`;
@@ -74,7 +76,7 @@ const LOCK_SVG = open => `<svg viewBox="0 0 24 24" aria-hidden="true">
 /** onUnlock(): chamado quando a senha certa é digitada. isUnlockedAll(): o cadeado já foi aberto antes?
  *  cp (checkpoints de teste da história): { names: [...], current(): índice, apply(i) } — depois da senha abre o painel.
  *  dev (missões da Carreira): { levels(): [{ i, label, has }], completed(i), resetAll(), apply(Set de índices),
- *  devOpen(), setDevOpen(on) } — mexe só nas missões e na progressão da Carreira. */
+ *  devOpen(), setDevOpen(on) } — mexe só nas missões, nos serviços (career.js chama jobs.js) e na progressão da Carreira. */
 export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, dev = null) {
   const style = document.createElement('style');
   style.textContent = CSS;
@@ -132,15 +134,15 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
     const storyHtml = cp ? `<section class="dev-sec story"><h4>História secundária <small>CHECKPOINTS</small></h4>
         <div class="cps">${cp.names.map((n, i) => `<button type="button" data-cp="${i}" class="${i === cur ? 'cur' : ''}">${i + 1}. ${n}</button>`).join('')}</div>
         <div class="msg ok" data-m="story"></div></section>` : '';
-    const missHtml = dev ? `<section class="dev-sec miss"><h4>Missões do Modo Carreira <small>MISSÕES</small></h4>
-        <button type="button" class="dev-reset" data-k="reset">Reiniciar todas as missões</button>
-        <div class="dev-help">Selecione os bairros que devem ficar com todas as missões completas.</div>
-        <div class="dev-levels">${dev.levels().map(L => `<label class="dev-lv${L.has ? '' : ' off'}"><input type="checkbox" data-lv="${L.i}"${L.has && dev.completed(L.i) ? ' checked' : ''}${L.has ? '' : ' disabled'}>
-          <span>${L.label}</span>${L.has ? '' : '<span class="none">Sem missões</span>'}</label>`).join('')}</div>
-        <div class="dev-row"><label class="dev-all"><input type="checkbox" data-k="devall"${dev.devOpen() ? ' checked' : ''}> Todos os bairros liberados para teste (não conclui missões)</label>
+    const missHtml = dev ? `<section class="dev-sec miss"><h4>Missões e serviços do Modo Carreira <small>CARREIRA</small></h4>
+        <button type="button" class="dev-reset" data-k="reset">Reiniciar missões e serviços</button>
+        <div class="dev-help">Selecione os bairros que devem ficar concluídos: todas as missões completas e, nos Bairros 1 a 12, todos os serviços (sem pagamento).</div>
+        <div class="dev-levels">${dev.levels().map(L => { const ok = canMark(L); return `<label class="dev-lv${ok ? '' : ' off'}"><input type="checkbox" data-lv="${L.i}"${ok && isDone(L.i) ? ' checked' : ''}${ok ? '' : ' disabled'}>
+          <span>${L.label}</span>${L.has ? '' : `<span class="none">${ok ? 'Só serviços' : 'Sem missões'}</span>`}</label>`; }).join('')}</div>
+        <div class="dev-row"><label class="dev-all"><input type="checkbox" data-k="devall"${dev.devOpen() ? ' checked' : ''}> Todos os bairros liberados para teste (não conclui missões nem serviços)</label>
           <button type="button" data-k="apply">Aplicar seleção</button></div>
         <div class="msg ok" data-m="miss"></div>
-        <div class="dev-confirm"><div><p>Reiniciar as missões de todos os bairros? Todas voltarão a ficar incompletas. O progresso da história secundária será mantido.</p>
+        <div class="dev-confirm"><div><p>Reiniciar as missões e os serviços de todos os bairros? Tudo voltará a ficar incompleto e a carteira será zerada. O progresso da história secundária será mantido.</p>
           <div class="row"><button type="button" class="ghost" data-k="no">Cancelar</button><button type="button" data-k="yes">Reiniciar</button></div></div></div>
       </section>` : '';
     card.classList.add('dev');
@@ -150,14 +152,17 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
     msg = storyMsg || missMsg; field = { blur() {}, focus() {}, value: '' };
     paintNote();
   }
-  const paintNote = () => { const n = card.querySelector('.dev-note'); if (n) n.textContent = isUnlockedAll() ? 'Todos os bairros liberados para teste (liberação de desenvolvimento).' : 'Liberação de teste desligada: valem só os desbloqueios das missões.'; };
+  const paintNote = () => { const n = card.querySelector('.dev-note'); if (n) n.textContent = isUnlockedAll() ? 'Todos os bairros liberados para teste (liberação de desenvolvimento).' : OFF_NOTE; };
+  // bairro marcável: tem missões ou (Bairros 1–12) serviços; concluído = missões completas ou serviços concluídos
+  const canMark = L => L.has || L.i <= JOB_LAST;
+  const isDone = i => dev.completed(i) || (i <= JOB_LAST && jobsLevelDone(i));
   const say = (el, text) => { if (el) { el.textContent = text; el.className = 'msg ok'; } };
-  const refreshChecks = () => card.querySelectorAll('[data-lv]').forEach(c => { if (!c.disabled) c.checked = dev.completed(+c.dataset.lv); });
+  const refreshChecks = () => card.querySelectorAll('[data-lv]').forEach(c => { if (!c.disabled) c.checked = isDone(+c.dataset.lv); });
   btn.addEventListener('click', () => { btn.blur(); if (!open) show(); });
   panel.addEventListener('change', e => {
     if (dev && e.target.dataset && e.target.dataset.k === 'devall') {
       dev.setDevOpen(e.target.checked); paint(); paintNote();
-      say(missMsg, e.target.checked ? 'Todos os bairros liberados para teste.' : 'Liberação de teste desligada: valem só os desbloqueios das missões.');
+      say(missMsg, e.target.checked ? 'Todos os bairros liberados para teste.' : OFF_NOTE);
     }
   });
   panel.addEventListener('click', e => {
@@ -173,12 +178,12 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
       dev.resetAll(); confirmBox.classList.remove('on'); refreshChecks();
       const all = card.querySelector('[data-k="devall"]'); if (all) all.checked = dev.devOpen();
       paint(); paintNote();
-      say(missMsg, 'Missões de todos os bairros reiniciadas: só o Bairro 1 está desbloqueado.'); return;
+      say(missMsg, 'Missões, serviços e carteira reiniciados: só o Bairro 1 está desbloqueado.'); return;
     }
     if (k === 'apply' && dev) {
       const sel = new Set([...card.querySelectorAll('[data-lv]')].filter(x => x.checked && !x.disabled).map(x => +x.dataset.lv));
       dev.apply(sel); refreshChecks(); paint(); paintNote();
-      say(missMsg, sel.size ? `Seleção aplicada: ${sel.size} bairro${sel.size > 1 ? 's' : ''} com todas as missões completas.` : 'Seleção aplicada: nenhum bairro com missões completas.');
+      say(missMsg, sel.size ? `Seleção aplicada: ${sel.size} bairro${sel.size > 1 ? 's' : ''} concluído${sel.size > 1 ? 's' : ''}.` : 'Seleção aplicada: nenhum bairro concluído.');
       return;
     }
     if (k === 'ok') submit();

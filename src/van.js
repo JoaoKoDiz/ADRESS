@@ -9,14 +9,28 @@ import { registerVan } from './models/vanLook.js';
 import { PAINT, setVanPaint, getVanPaint, VAN_PAINT_DEFAULT } from './models/paint.js';
 import { decalTexture } from './models/decals.js';
 import { buildBody, BODY } from './models/driver.js';
+import { createRide } from './models/twoWheel.js';
 
 // ---------- Física ----------
-const MAX = 21, ACC = 2.2, DEC = 3.5, TURN = 4.6;
-const MAX_REVERSE = 8, BRAKE = 30, STEER = 2.6;  // controle estilo carro (câmera atrás da van)
-// Carro (câmera atrás da van): aceleração e frenagem suaves, constantes (0 → 21 em ~2 s; freio de 21 → 0 em ~1.3 s).
-const CAR_ACC = 10, CAR_BRAKE = 16, REV_ACC = 8, CAR_COAST = 1.8, CAR_ROLL = 2.5;
-const CORNER_SPEED = 11;                     // virando acima disso a van perde velocidade aos poucos (curvas mais fáceis)
-const R = 1.25, OFFS = [-1.5, 0, 1.5];      // círculos de colisão ao longo do eixo da van
+// Perfis por veículo (cada van criada tem o seu; a van continua exatamente como era). Campos:
+//  MAX, ACC, DEC, TURN: controle pela tela (visão geral). MAX_REVERSE, BRAKE, STEER: controle estilo carro (câmera atrás).
+//  CAR_ACC, CAR_BRAKE, REV_ACC, CAR_COAST, CAR_ROLL: aceleração/frenagem suaves (van: 0 → 21 em ~2 s; freio de 21 → 0 em ~1,3 s).
+//  CORNER: virando acima disso perde velocidade aos poucos (curvas mais fáceis). GRIP: velocidade em que a direção responde inteira.
+//  R, OFFS: círculos de colisão ao longo do eixo. TF/TB/TL, TW/TT: pontos e medidas para a inclinação do chão (rodas).
+//  foot/side/reach: medidas para o personagem a pé (walker.js). height/length/width: tamanho (balão, câmera). cam: escala da câmera.
+// Duas rodas: R ≥ 0,65 (diâmetro maior que o vão de 0,7 entre um cavalete e o lote: não dá para contornar por dentro).
+const PROFILES = {
+  van: { MAX: 21, ACC: 2.2, DEC: 3.5, TURN: 4.6, MAX_REVERSE: 8, BRAKE: 30, STEER: 2.6, CAR_ACC: 10, CAR_BRAKE: 16, REV_ACC: 8, CAR_COAST: 1.8, CAR_ROLL: 2.5,
+    CORNER: 11, GRIP: 5, R: 1.25, OFFS: [-1.5, 0, 1.5], TF: 1.5, TB: -1.45, TL: 1.1, TW: 2.95, TT: 2.2,
+    foot: 2.5, side: [3.4, 4.2, 5.0], reach: 5.6, height: 2.6, length: 4.8, width: 2.6, cam: 1 },
+  bike: { MAX: 12.5, ACC: 2.6, DEC: 3.2, TURN: 5.4, MAX_REVERSE: 2.2, BRAKE: 24, STEER: 3.1, CAR_ACC: 5.4, CAR_BRAKE: 13, REV_ACC: 2.6, CAR_COAST: 1.25, CAR_ROLL: 1.6,
+    CORNER: 9.5, GRIP: 2.5, R: 0.65, OFFS: [-0.42, 0.42], TF: 0.6, TB: -0.6, TL: 0, TW: 1.2, TT: 0,
+    foot: 0.8, side: [1.4, 1.9, 2.5], reach: 2.6, height: 2.3, length: 1.8, width: 0.7, cam: 0.72 },
+  moto: { MAX: 18.5, ACC: 2.5, DEC: 3.6, TURN: 5.0, MAX_REVERSE: 2.2, BRAKE: 27, STEER: 2.9, CAR_ACC: 8.4, CAR_BRAKE: 16, REV_ACC: 2.6, CAR_COAST: 1.5, CAR_ROLL: 2.0,
+    CORNER: 10.5, GRIP: 3, R: 0.68, OFFS: [-0.5, 0.5], TF: 0.66, TB: -0.56, TL: 0, TW: 1.22, TT: 0,
+    foot: 0.85, side: [1.45, 1.95, 2.55], reach: 2.7, height: 2.25, length: 1.95, width: 0.75, cam: 0.8 },
+};
+export const VEHICLES = Object.keys(PROFILES);
 const MAX_STEP = 0.5;                        // deslocamento máximo por subpasso (evita atravessar obstáculos)
 
 const angleDiff = (a, b) => {
@@ -314,6 +328,10 @@ export function createVan(scene, opts) {
   root.name = 'van';
   scene.add(root);
 
+  // veículo desta instância: perfil de física/colisão e, nas duas rodas, o modelo com o personagem montado (criado na 1ª vez)
+  let P = PROFILES.van, vkind = 'van', hullHidden = false, ride = null, cabOn = true, cargo = null;
+  const rides = {};
+  let lastSteer = null, lastDrive = 0;              // volante e acelerador do último quadro (guidão e pedalada)
   let x = VAN_START.x, z = VAN_START.z, heading = VAN_START.heading, speed = 0;
   let spin = 0, roll = 0, pitch = 0, prevSpeed = 0;
   // carroceria sobre molas (2ª ordem: assenta com um balanço curto, sem estalos quando a van para de repente)
@@ -345,9 +363,9 @@ export function createVan(scene, opts) {
     tiltX = x; tiltZ = z; tiltH = heading; tiltFn = TERRAIN.h;
     const fx = Math.cos(heading), fz = Math.sin(heading), H = TERRAIN.h;
     const at2 = (a, l) => H(x + fx * a + fz * l, z + fz * a - fx * l);      // a: ao longo da van; l: para a esquerda (+)
-    const fl = at2(1.5, 1.1), fr = at2(1.5, -1.1), bl = at2(-1.45, 1.1), br = at2(-1.45, -1.1);
-    TILT[0] = THREE.MathUtils.clamp(Math.atan2((fl + fr) - (bl + br), 2 * 2.95), -0.45, 0.45);
-    TILT[1] = THREE.MathUtils.clamp(Math.atan2((fl + bl) - (fr + br), 2 * 2.2), -0.3, 0.3);
+    const fl = at2(P.TF, P.TL), fr = at2(P.TF, -P.TL), bl = at2(P.TB, P.TL), br = at2(P.TB, -P.TL);
+    TILT[0] = THREE.MathUtils.clamp(Math.atan2((fl + fr) - (bl + br), 2 * P.TW), -0.45, 0.45);
+    TILT[1] = P.TT ? THREE.MathUtils.clamp(Math.atan2((fl + bl) - (fr + br), 2 * P.TT), -0.3, 0.3) : 0;   // (duas rodas: não inclinam de lado com o chão)
     TILT[2] = Math.max((fl + fr + bl + br) / 4, H(x, z) - 0.05);
     return TILT;
   }
@@ -376,6 +394,7 @@ export function createVan(scene, opts) {
   function collide() {
     let hit = false;
     const moon = TERRAIN.kind === 'moon';
+    const R = P.R, OFFS = P.OFFS;
     const lo = BOUNDS.min + R, hi = BOUNDS.max - R, hiZ = BOUNDS.zMax - R;
     for (let it = 0; it < 3; it++) {
       for (let k = 0; k < OFFS.length; k++) {
@@ -426,7 +445,9 @@ export function createVan(scene, opts) {
   // Gravidade baixa (Nível 17): a altura da van tem velocidade própria; saindo de uma subida/degrau ela dá um saltinho e cai devagar
   let lowG = false, simY = 0, vy = 0, lastG = 0;
   function driveCar(dt, axis) {
+    const { MAX, MAX_REVERSE, STEER, CAR_ACC, CAR_BRAKE, REV_ACC, CAR_COAST, CAR_ROLL } = P, CORNER_SPEED = P.CORNER;
     const throttle = axis ? -axis.z : 0, steer = axis ? axis.x : 0;
+    lastSteer = steer; lastDrive = forceSpeed !== null ? 1 : throttle;
     const BRK = CAR_BRAKE * (1 - 0.65 * iceK), ACCL = CAR_ACC * (1 - 0.45 * iceK);
     if (throttle > 0) {
       if (speed < 0) speed = Math.min(0, speed + BRK * dt);
@@ -447,14 +468,16 @@ export function createVan(scene, opts) {
     }
     // quanto mais rápido, mais a direção responde (até um limite); parado não gira
     if (forceSpeed !== null) speed = forceSpeed;                     // condução automática (cena): velocidade imposta
-    const grip = Math.min(1, Math.abs(speed) / 5) * Math.sign(speed);
+    const grip = Math.min(1, Math.abs(speed) / P.GRIP) * Math.sign(speed);
     heading = angleDiff(heading + steer * STEER * grip * dt, 0);
   }
 
   function update(dt, axis, scheme = 'screen') {
     touched.clear();
     if (dt <= 0) return;
+    const { MAX, ACC, DEC, TURN, BRAKE } = P;
     const oldX = x, oldZ = z, oldHeading = heading;
+    if (scheme !== 'car') { lastSteer = null; lastDrive = axis && (axis.x || axis.z) ? 1 : 0; }
     if (scheme === 'car') {
       driveCar(dt, axis);
     } else if (speed < 0) {
@@ -519,6 +542,7 @@ export function createVan(scene, opts) {
     } else if (lowG && TERRAIN.kind !== 'flat') {
       const T = groundTilt(); tPitch = T[0]; tRoll = 0;
     } else { tPitch = 0; tRoll = 0; }
+    if (ride) ride.tick(dt, { moved, speed, turnRate, accel, steer: lastSteer, drive: lastDrive, riderOn: cabOn });
     tickRack(rackModel, performance.now() / 1000);
     if (sway) {
       const inR = THREE.MathUtils.clamp(-turnRate * (speed / MAX), -2.2, 2.2) * 38, inP = THREE.MathUtils.clamp(accel, -22, 22) * 0.6;
@@ -535,11 +559,37 @@ export function createVan(scene, opts) {
     x = nx; z = nz; heading = angleDiff(nh, 0); moveAngle = heading; iceK = 0; simY = lastG = TERRAIN.h(nx, nz); vy = 0;
     speed = 0; prevSpeed = 0; roll = 0; pitch = 0; rollV = pitchV = sus = susV = 0; swR = swVR = swP = swVP = 0; if (sway) sway.rotation.set(0, 0, 0);
     const T = groundTilt(); tPitch = T[0]; tRoll = lowG ? 0 : T[1];
+    if (ride) ride.reset(cabOn);
     sync();
+  }
+
+  /** Mostra a van, a bicicleta ou a moto (e a lancha esconde o casco: hideHull). */
+  function applyVis() {
+    const vanOn = !hullHidden && vkind === 'van';
+    body.visible = vanOn; for (const w of wheels) w.visible = vanOn;
+    if (ride) ride.object.visible = !hullHidden;
+  }
+  /** Troca o veículo desta instância: física, colisão e modelo. Mantém posição e direção; para (velocidade 0) e zera as animações. */
+  function setVehicle(kind) {
+    if (!PROFILES[kind]) kind = 'van';
+    if (kind === vkind) { applyVis(); return; }                    // (mesmo veículo: só garante o que aparece)
+    vkind = kind; P = PROFILES[kind];
+    if (ride) { root.remove(ride.object); ride = null; }          // (fora de uso, a bicicleta/moto sai da cena: a van fica como era)
+    if (kind !== 'van') {
+      ride = rides[kind] || (rides[kind] = createRide(kind));
+      root.add(ride.object); ride.setCargo(cargo);
+    }
+    speed = 0; prevSpeed = 0; lastSteer = null; lastDrive = 0;
+    if (cab) cab.visible = cabOn && kind === 'van';
+    collide(); touched.clear();
+    applyVis();
+    if (ride) ride.reset(cabOn);
+    tiltX = NaN; sync();
   }
 
   teleport(VAN_START.x, VAN_START.z, VAN_START.heading);
 
+  const _cp = new THREE.Vector3();
   const api = {
     object: root,
     /** Grupo da carroceria (balança na suspensão / afunda com o bagageiro pesado): porta, janelas e cabine. */
@@ -548,15 +598,15 @@ export function createVan(scene, opts) {
     get touched() { return touched; },
     /** Folga entre a van (seus 3 círculos) e a caixa b: ≤ 0 = encostada. */
     gapTo(b) {
-      const c = Math.cos(heading), s = Math.sin(heading); let g = Infinity;
-      for (const o of OFFS) { const cx = x + c * o, cz = z + s * o, px = Math.max(b.x0, Math.min(cx, b.x1)), pz = Math.max(b.z0, Math.min(cz, b.z1)); g = Math.min(g, Math.hypot(cx - px, cz - pz) - R); }
+      const c = Math.cos(heading), s = Math.sin(heading), R = P.R; let g = Infinity;
+      for (const o of P.OFFS) { const cx = x + c * o, cz = z + s * o, px = Math.max(b.x0, Math.min(cx, b.x1)), pz = Math.max(b.z0, Math.min(cz, b.z1)); g = Math.min(g, Math.hypot(cx - px, cz - pz) - R); }
       return g;
     },
     get x() { return x; },
     get z() { return z; },
     get heading() { return heading; },
     get speed() { return speed; },
-    get maxSpeed() { return MAX; },
+    get maxSpeed() { return P.MAX; },
     reset() { teleport(VAN_START.x, VAN_START.z, VAN_START.heading); },
     /** Para a van. A carroceria não "estala" para a posição neutra: assenta nas molas (settle). */
     stop() {
@@ -567,13 +617,59 @@ export function createVan(scene, opts) {
     settle(dt) {
       if (fresh) { fresh = false; return; }
       if (!(dt > 0)) return;
-      springs(dt, 0, 0); sync();
+      springs(dt, 0, 0);
+      if (ride) ride.tick(dt, { moved: 0, speed, turnRate: 0, accel: 0, steer: 0, drive: 0, riderOn: cabOn });
+      sync();
     },
     /** O motorista desce ou sobe (side: +1 lado do motorista, −1 o outro): a carroceria cede um pouco para aquele lado. */
-    jolt(side = 1, k = 1) { susV -= 0.55 * k; rollV -= side * 0.5 * k; },   // (+1 = esquerda/motorista, −Z)
-    /** Motorista na cabine: some quando o personagem desce da van (e volta quando ele sobe). */
-    setCabDriver(on) { if (cab) cab.visible = !!on; },
-    get cabDriver() { return !!(cab && cab.visible); },
+    jolt(side = 1, k = 1) { susV -= 0.55 * k; rollV -= side * 0.5 * k; if (ride) ride.jolt(side * k); },   // (+1 = esquerda/motorista, −Z)
+    /** Motorista na cabine (ou montado na bicicleta/moto): some quando o personagem desce (e volta quando ele sobe). */
+    setCabDriver(on) { cabOn = !!on; if (cab) cab.visible = cabOn && vkind === 'van'; if (ride) ride.setRider(cabOn); },
+    get cabDriver() { return vkind === 'van' ? !!(cab && cab.visible) : cabOn; },
+    // ---- veículo (Carreira: bicicleta nos Bairros 1–3, moto do BiteHop nos 4–6, van depois) ----
+    setVehicle,
+    /** Esconde o casco (van, bicicleta ou moto) — a lancha de Veneza usa a física da van com outro modelo. */
+    hideHull(on) { hullHidden = !!on; applyVis(); },
+    get hullHidden() { return hullHidden; },
+    /** 'van' | 'bike' | 'moto'. */
+    get vehicle() { return vkind; },
+    /** Raio dos círculos de colisão e onde ficam ao longo do eixo. */
+    get radius() { return P.R; },
+    get offs() { return P.OFFS; },
+    /** A pé (walker.js): raio do veículo como obstáculo, distâncias ao lado para descer e alcance do E para subir. */
+    get footR() { return P.foot; },
+    get sideDist() { return P.side; },
+    get reach() { return P.reach; },
+    /** Tamanho (balão do E, enquadramento) e escala da câmera atrás do veículo. */
+    get height() { return P.height; },
+    get length() { return P.length; },
+    get width() { return P.width; },
+    get camScale() { return P.cam; },
+    /** Ponto do mundo de onde sai a carga entregue ({ x, y, z, r }: r = afastamento para o lado do morador). Van: como antes. */
+    cargoPoint() {
+      if (ride && !hullHidden) { const p = ride.cargoWorld(_cp); return { x: p.x, y: p.y, z: p.z, r: vkind === 'bike' ? 0.22 : 0.3, kind: cargo ? cargo.kind : null }; }   // (kind: o que chega às mãos do morador — cartas, leite, comida)
+      return { x, y: root.position.y + 1.6, z, r: 1.35 };
+    },
+    /** Carga visível: { kind: 'carta'|'leite'|'comida'|'encomenda'|null, n, open } — cartas ou garrafas de leite na cesta da
+     *  bicicleta; pedidos dentro da bag da moto (open: tampa aberta). A van não muda. null esvazia. */
+    setCargo(c) { cargo = c ? { kind: c.kind || null, n: c.n === undefined ? 1 : c.n, open: !!c.open } : null; if (ride) ride.setCargo(cargo); },
+    /** Onde o personagem fica ao lado do veículo para montar/descer (side: +1 esquerda, −1 direita). */
+    doorPoint(side = 1) {
+      const fx = Math.cos(heading), fz = Math.sin(heading);
+      if (vkind === 'van') return { x: x + fx * 0.75 + side * fz * 1.45, z: z + fz * 0.75 - side * fx * 1.45 };
+      const d = P.side[0], b = -0.15;
+      return { x: x + fx * b + side * fz * d, z: z + fz * b - side * fx * d };
+    },
+    /** Move sem física (ex.: o mapa da Carreira levando o veículo pela estrada), animando rodas, pedalada e inclinação. */
+    glide(dt, nx, nz, nh) {
+      if (!(dt > 0)) { teleport(nx, nz, nh); return; }
+      const c = Math.cos(heading), s = Math.sin(heading), moved = (nx - x) * c + (nz - z) * s, turnRate = angleDiff(nh, heading) / dt, sp = moved / dt;
+      const accel = (sp - speed) / dt;
+      x = nx; z = nz; heading = angleDiff(nh, 0); moveAngle = heading; speed = sp; prevSpeed = sp;
+      spin = (spin - moved / WHEEL_R) % (Math.PI * 2);
+      if (ride) ride.tick(dt, { moved, speed: sp, turnRate, accel, steer: null, drive: Math.abs(sp) > 0.05 ? 1 : 0, riderOn: cabOn });
+      tiltX = NaN; fresh = true; sync();
+    },
     /** Altura do chão sob a van (média das rodas nas ladeiras). */
     get groundY() { return groundY; },
     /** Condução automática: impõe a velocidade (null devolve ao jogador; acima do máximo ela cai aos poucos). */
@@ -615,6 +711,8 @@ export function createVan(scene, opts) {
     turn(d) { heading = angleDiff(heading + d, 0); sync(); },
     teleport,
     update,
+    /** (testes) a bicicleta/moto em uso. */
+    get _ride() { return ride; },
   };
   if (!(opts && opts.look === false)) registerVan(api);   // recebe o visual salvo no Shop (a van de pré-visualização do Shop não)
   return api;

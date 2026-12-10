@@ -7,6 +7,9 @@ import { box, cone, sphere, cyl, torus, at, mat, textTexture, bakeStatic } from 
 import { ROOF_COL, WALL_COL } from './data.js';
 import { LEVEL_NAMES, MISSIONS } from './missions.js';
 import { MINI_MODULES } from './minis/index.js';
+import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney } from './jobs.js';
+import { buildFigure, animatePerson } from './models/resident.js';
+import { createRide, BITEHOP, BITEHOP_CREAM } from './models/twoWheel.js';
 
 const ROAD_W = 6;
 const SPEED = 14;                 // unidades por segundo ao longo da estrada
@@ -22,6 +25,16 @@ const CSS = `
 .cmap-prompt .nm { display: block; margin-bottom: .3em; text-align: center; font-weight: 900; font-size: .92em; letter-spacing: .04em; color: #c2570c; }
 .cmap-prompt.locked .nm { color: #6e6e6e; }
 .cmap-prompt .ks { display: block; text-align: center; }
+/* carteira e cargo (canto superior direito do mapa) */
+.cmap-wallet { position: absolute; right: clamp(10px, 1.4vw, 20px); top: clamp(10px, 1.6vh, 18px); z-index: 3; display: none; align-items: center; gap: .6em;
+  padding: .35em .9em .35em .45em; border-radius: 16px; background: rgba(255,243,214,.95); border: 3px solid #ff7a1a; color: #3a2a1a; pointer-events: none;
+  font: 700 clamp(13px, 1.2vw, 17px) "Trebuchet MS","Segoe UI",system-ui,sans-serif; box-shadow: 0 4px 0 rgba(168,72,11,.3), 0 8px 18px rgba(0,0,0,.2); }
+body.on-map .cmap-wallet.on { display: flex; }
+.cmap-wallet .ic { width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; background: #ffe2b8; font-size: 1.15em; }
+.cmap-wallet .tx { display: flex; flex-direction: column; line-height: 1.15; }
+.cmap-wallet .tx small { font-size: .78em; font-weight: 800; color: #8a6a44; letter-spacing: .02em; }
+.cmap-wallet .tx b { font-size: 1.3em; font-weight: 900; color: #2e8048; }
+@media (max-width: 600px) { .cmap-wallet { font-size: 12px; } .cmap-wallet .tx small { max-width: 14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 `;
 
 function roadGeometry(curve, samples) {
@@ -786,15 +799,33 @@ export function createCareerMap(stageEl, audio) {
   prompt.className = 'cmap-prompt';
   // balão sobre a van: nome do bairro (mesmo título das placas e da tela de missões) + o que dá para fazer ali
   const TITLE = l => `${l === 9 ? 'Nível' : 'Bairro'} ${l + 1}`;
+  // Bairros 1–12: E abre o painel de serviços (jobsPanel.js) e o desbloqueio vem dos serviços do anterior; 13+ como antes
   const promptHtml = (l, locked) => {
     const nm = `<span class="nm">${TITLE(l).toUpperCase()}${LEVEL_NAMES[l] ? ' · ' + LEVEL_NAMES[l] : ''}</span>`;
-    if (!locked) return nm + '<span class="ks"><b>E</b> Jogar &nbsp; <b>M</b> Missões</span>';
+    if (!locked) return nm + `<span class="ks"><b>E</b> ${l <= JOB_LAST ? 'Serviços' : 'Jogar'} &nbsp; <b>M</b> Missões</span>`;
     let pv = l - 1; while (pv > 0 && !MINI_KINDS[pv]) pv--;
+    if (l <= JOB_LAST) return nm + `<span class="ks">🔒 Bloqueado — conclua os serviços do ${TITLE(pv)}</span>`;
     const none = !MISSIONS[pv] || MISSIONS[pv].every(m => !m.id);          // o anterior ainda não tem missões: não dá para liberar jogando
     return nm + `<span class="ks">🔒 ${none ? `Bloqueado — o ${TITLE(pv)} ainda não tem missões` : `Bloqueado — conclua as 5 missões do ${TITLE(pv)}`}</span>`;
   };
   let promptKey = '';
   stageEl.appendChild(prompt);
+  // carteira e cargo: só no mapa (enter/leave), atualizados quando um serviço é concluído ou o cadeado muda o progresso
+  const jobs = createJobs();
+  const ROLE_ICON = { bike: '🚲', moto: '🛵', van: '🚐' };
+  const wallet = document.createElement('div');
+  wallet.className = 'cmap-wallet';
+  wallet.innerHTML = '<span class="ic"></span><span class="tx"><small></small><b></b></span>';
+  stageEl.appendChild(wallet);
+  let walletKey = '';
+  function paintWallet() {
+    const r = shownRole(), key = r + '|' + jobs.wallet;
+    if (key === walletKey) return;
+    walletKey = key;
+    wallet.querySelector('.ic').textContent = ROLE_ICON[r];
+    wallet.querySelector('small').textContent = ROLE_NAME[r];
+    wallet.querySelector('b').textContent = formatMoney(jobs.wallet);
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bfe3f5');
@@ -874,6 +905,18 @@ export function createCareerMap(stageEl, audio) {
   // a van do jogo, levada pela estrada
   const van = createVan(scene);
   van.setGhost(true);
+  // veículo do cargo atual (bicicleta → moto do BiteHop → van do Correio Ipê); setVehicle vem de van.js quando existir
+  let vehShown = '';
+  // eventos do cargo (BiteHop, Correio Ipê): até a cena mostrar a troca, o mapa segura o veículo/cargo de antes (holdRole)
+  let held = null;
+  function shownRole() { return held || jobs.role(); }
+  function syncVehicle() {
+    const r = shownRole();
+    if (r === vehShown || typeof van.setVehicle !== 'function') return;
+    vehShown = r; van.setVehicle(r);
+    van.object.scale.setScalar(r === 'van' ? 1 : 1.8);   // (de longe, a bicicleta e a moto em tamanho real sumiam na estrada)
+  }
+  onJobsChange(() => { walletKey = ''; paintWallet(); syncVehicle(); });
   let dist = stops[0].d - 10;             // começa um pouco antes do primeiro bairro
   let moving = 0, near = -1, nearLocked = -1, entered = false;
 
@@ -881,17 +924,68 @@ export function createCareerMap(stageEl, audio) {
   let camScale = 1;                       // distância extra da câmera em telas em pé (resize)
   const camTarget = new THREE.Vector3();
 
-  function placeVan() {
+  /** dt > 0 (andando pela estrada): a bicicleta/moto desliza com as rodas, a pedalada e a inclinação (glide); a van e as
+   *  entradas no mapa seguem com teleport, como antes (teleport zera a pose: a bicicleta deslizaria com o pé no chão). */
+  function placeVan(dt = 0) {
     const u = THREE.MathUtils.clamp(dist / length, 0, 1);
     curve.getPointAt(u, p); curve.getTangentAt(u, tg);
-    van.teleport(p.x, p.z, Math.atan2(tg.z, tg.x));
+    const hd = Math.atan2(tg.z, tg.x);
+    if (dt > 0 && vehShown && vehShown !== 'van' && typeof van.glide === 'function') van.glide(dt, p.x, p.z, hd);
+    else van.teleport(p.x, p.z, hd);
   }
 
   function updateCamera(dt) {
     const k = dt ? 1 - Math.exp(-4 * dt) : 1;
     camTarget.lerp(van.object.position, k);
     camera.position.copy(camTarget).addScaledVector(CAM_OFFSET, camScale);
+    if (ev || evK > 0) {                                     // cena do cargo: a câmera desce até o veículo (e quem está com ele) e depois volta
+      evK = THREE.MathUtils.clamp(evK + (ev && !ev.out ? 1 : -1) * (dt || 0) / 1.3, 0, 1);
+      const e = evK * evK * (3 - 2 * evK);
+      // tela em pé: recua como a câmera do mapa (camScale); tela baixa (celular deitado): mira mais embaixo, para quem fala
+      // ficar acima da caixa de fala
+      const short = stageEl.clientHeight < 520, k2 = camScale * (short ? 1.12 : 1);
+      _evL.copy(evCam.look); if (short) _evL.y -= 2.6; if (camera.aspect < 1) _evL.add(evShift);
+      _evA.copy(evCam.pos).sub(evCam.look).multiplyScalar(k2).add(_evL);
+      camera.position.lerp(_evA, e);
+      _evL.lerp(camTarget, 1 - e);
+      camera.lookAt(_evL);
+      if (!ev && evK <= 0) clearEventProps();
+      return;
+    }
     camera.lookAt(camTarget);
+  }
+
+  // ---- cena do cargo no mapa (main.js conduz as falas e o aviso) ----
+  // 'bitehop': a recrutadora do BiteHop ao lado da bicicleta, com uma moto do BiteHop estacionada; na troca, quem está na
+  // bicicleta passa para a moto. 'ipe': só a câmera perto do veículo; na troca, a moto vira a van do Correio Ipê.
+  let ev = null, evK = 0, evFig = null, evMoto = null, evPuff = null;
+  const evCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, _evL = new THREE.Vector3(), _evA = new THREE.Vector3();
+  const evShift = new THREE.Vector3();                        // (tela em pé: a mira anda um pouco ao longo da estrada para caber a moto estacionada)
+  function recruiter() {                                    // a Bia, recrutadora do BiteHop: camisa vermelha com gola creme, boné do BiteHop
+    if (evFig) return evFig;
+    evFig = buildFigure({ top: BITEHOP, collar: BITEHOP_CREAM, buttons: BITEHOP_CREAM, tag: BITEHOP_CREAM, pants: '#2f3440', shoes: '#f1ede4', sneakers: true,
+      hair: '#4a2a1a', hairStyle: 'long', hat: 'cap', hatColor: BITEHOP, capLogo: BITEHOP_CREAM, brows: '#4a2a1a', skin: '#d9a77c', k: 3, shadowDist: 0 });
+    evFig.root.name = 'bitehop-recruiter';
+    return evFig;
+  }
+  function clearEventProps() {
+    if (evFig && evFig.root.parent) evFig.root.parent.remove(evFig.root);
+    if (evMoto && evMoto.object.parent) evMoto.object.parent.remove(evMoto.object);
+    dropPuff();
+  }
+  function dropPuff() { if (!evPuff) return; scene.remove(evPuff.g); evPuff.bits.forEach(b => b.geometry.dispose()); evPuff.m.dispose(); evPuff = null; }
+  /** Fumacinha de troca (o veículo muda): bolinhas brancas que abrem e somem em ~0,8 s. */
+  function puff(at) {
+    dropPuff();
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false });
+    const bits = [];
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2, b = new THREE.Mesh(new THREE.SphereGeometry(0.45 + (i % 3) * 0.15, 10, 8), m);
+      b.position.set(Math.cos(a) * 1.2, (i % 4) * 0.5, Math.sin(a) * 1.2);
+      b.userData.v = new THREE.Vector3(Math.cos(a) * 3.2, 0.8 + (i % 4) * 0.6, Math.sin(a) * 3.2); bits.push(b); g.add(b);
+    }
+    g.position.copy(at); g.position.y += 0.9; scene.add(g);
+    evPuff = { g, bits, m, t: 0 };
   }
 
   const proj = new THREE.Vector3();
@@ -902,11 +996,12 @@ export function createCareerMap(stageEl, audio) {
       if (startAt !== undefined) { const s = stops.filter(q => q.level <= startAt).pop() || stops[0]; dist = s.d; }
       else if (!entered) dist = stops[0].d - 10;
       entered = true;
+      syncVehicle(); walletKey = ''; paintWallet(); wallet.classList.add('on');
       placeVan();
       camTarget.copy(van.object.position);
       updateCamera(0);
     },
-    leave() { prompt.style.display = 'none'; },
+    leave() { prompt.style.display = 'none'; wallet.classList.remove('on'); },
     resize(w, h) {
       camera.aspect = w / Math.max(1, h);
       // tela em pé/estreita: garante ~34° de abertura na horizontal (antes só cabia um pedaço da estrada e as placas saíam cortadas)
@@ -927,15 +1022,15 @@ export function createCareerMap(stageEl, audio) {
         const sc = b.scale.x + ((on ? 10 : 8.4) - b.scale.x) * k; b.scale.set(sc, sc * 0.4, 1);
       });
       dist = THREE.MathUtils.clamp(dist + dir * SPEED * dt, 0, length);
-      placeVan();
+      placeVan(dt);
       updateCamera(dt);
       near = -1; nearLocked = -1;
       for (let i = 0; i < stops.length; i++) if (Math.abs(stops[i].d - dist) < NEAR) { if (stops[i].locked) nearLocked = stops[i].level; else near = stops[i].level; }   // índice do nível (com os reservados)
       const shown = near >= 0 ? near : nearLocked;
-      if (shown >= 0) {
+      if (shown >= 0 && !ev && evK <= 0) {
         const lockedNow = near < 0, key = shown + (lockedNow ? 'L' : 'O');
         if (key !== promptKey) { promptKey = key; prompt.classList.toggle('locked', lockedNow); prompt.innerHTML = promptHtml(shown, lockedNow); }
-        proj.copy(van.object.position); proj.y += 4;
+        proj.copy(van.object.position); proj.y += vehShown && vehShown !== 'van' ? 5.2 : 4;   // (acima da cabeça do piloto)
         proj.project(camera);
         prompt.style.display = 'block';
         prompt.style.left = ((proj.x + 1) / 2 * stageEl.clientWidth) + 'px';
@@ -947,6 +1042,8 @@ export function createCareerMap(stageEl, audio) {
     get near() { return near; },
     /** Marca quais fases estão bloqueadas (cinza, sem interação). */
     setLocked(isLocked) {
+      promptKey = '';                                         // (o balão é refeito: o texto depende da regra e do progresso)
+      syncVehicle(); paintWallet();
       stops.forEach((s, i) => {
         s.locked = isLocked(s.level);
         s.hood.visible = !s.locked; s.hoodGray.visible = s.locked;
@@ -955,5 +1052,70 @@ export function createCareerMap(stageEl, audio) {
       });
     },
     get progress() { return dist / length; },
+    /** Mostra este cargo ('bike'|'moto'|'van') no lugar do atual até holdRole(null) (a cena do evento faz a troca). */
+    holdRole(r) { held = r || null; syncVehicle(); walletKey = ''; paintWallet(); },
+    get held() { return held; },
+    /** Começa a cena do evento do cargo ao lado do veículo ('bitehop' | 'ipe'). */
+    eventStart(kind) {
+      clearEventProps(); evK = 0;
+      const u = THREE.MathUtils.clamp(dist / length, 0, 1);
+      curve.getPointAt(u, p); curve.getTangentAt(u, tg);
+      const hd = Math.atan2(tg.z, tg.x);
+      let sd = tg.x >= 0 ? -1 : 1;                                             // lado da estrada longe da câmera (a câmera fica ao sul)
+      const st = stops.reduce((a, s) => (Math.abs(s.d - dist) < Math.abs(a.d - dist) ? s : a), stops[0]);
+      if (Math.abs(st.d - dist) < 30) {                                        // maquete ao lado: a câmera da cena fica do OUTRO lado da estrada
+        const m = st.hood.position, k = (m.x - p.x) * -tg.z + (m.z - p.z) * tg.x;   // (do lado dela, a câmera entrava nos prédios do Bairro 6)
+        if (Math.abs(k) > 1) sd = Math.sign(k);
+      }
+      const ox = -tg.z * sd, oz = tg.x * sd, S = 1.8;                        // (mesma escala da bicicleta/moto no mapa)
+      ev = { kind, t: 0, out: false, x: p.x, z: p.z, ox, oz, hd };
+      if (kind === 'bitehop') {
+        const f = recruiter(), fx = p.x + ox * 3.4 + tg.x * 3.0, fz = p.z + oz * 3.4 + tg.z * 3.0;   // do outro lado da estrada, um pouco à frente
+        f.root.position.set(fx, 0.05, fz); f.root.scale.setScalar(S);
+        f.root.rotation.y = Math.atan2(p.x - fx, p.z - fz);                // de frente para quem está na bicicleta
+        scene.add(f.root);
+        evMoto = evMoto || createRide('moto'); evMoto.setRider(false); evMoto.setCargo(null);
+        evMoto.object.position.set(p.x + ox * 4.6 + tg.x * 7.4, 0.05, p.z + oz * 4.6 + tg.z * 7.4);   // a moto do BiteHop, estacionada atrás dela
+        evMoto.object.rotation.y = -hd + 0.5; evMoto.object.scale.setScalar(S);
+        scene.add(evMoto.object);
+        // de frente para os dois, do lado de cá da estrada (o rosto dela e o de quem está na bicicleta, de três quartos)
+        evCam.look.set(p.x + ox * 2.0 + tg.x * 2.6, 2.4, p.z + oz * 2.0 + tg.z * 2.6);
+        evCam.pos.set(evCam.look.x - ox * 17 + tg.x * 9, 8, evCam.look.z - oz * 17 + tg.z * 9);
+        evShift.set(tg.x * 1.4, 0, tg.z * 1.4);
+      } else {
+        evShift.set(0, 0, 0);
+        evCam.look.set(p.x, 4.2, p.z);                                      // (o veículo fica na parte de baixo: o aviso, no meio da tela, não o cobre)
+        evCam.pos.set(p.x - ox * 15 - tg.x * 6, 8.5, p.z - oz * 15 - tg.z * 6);
+      }
+      prompt.style.display = 'none';
+    },
+    /** Quadro da cena: talk = a recrutadora falando; wave = acenando. */
+    eventPose(dt, o = {}) {
+      if (!ev) return;
+      ev.t += dt;
+      if (evFig && evFig.root.parent) {
+        const look = Math.atan2(van.x - evFig.root.position.x, van.z - evFig.root.position.z) - evFig.root.rotation.y;
+        animatePerson(evFig, { mode: 'idle', t: ev.t, act: o.wave ? 'wave' : o.talk ? 'talk' : null, talk: o.talk ? 1 : 0, lookYaw: Math.atan2(Math.sin(look), Math.cos(look)) });
+      }
+      if (evMoto && evMoto.object.parent) evMoto.tick(dt, { moved: 0, speed: 0, turnRate: 0, steer: 0, drive: 0, riderOn: false });
+      if (evPuff) {
+        const P = evPuff; P.t += dt;
+        for (const b of P.bits) { b.position.addScaledVector(b.userData.v, dt * Math.max(0, 1 - P.t * 1.2)); b.scale.setScalar(1 + P.t * 1.1); }
+        P.m.opacity = Math.max(0, 0.85 * (1 - P.t / 0.8));
+        if (P.t > 0.9) dropPuff();
+      }
+    },
+    /** A troca: o veículo do cargo novo aparece no lugar (a moto estacionada vai junto), com uma fumacinha. */
+    eventSwap() {
+      held = null; syncVehicle(); walletKey = ''; paintWallet();
+      if (evMoto && evMoto.object.parent) evMoto.object.parent.remove(evMoto.object);
+      _evA.copy(van.object.position); puff(_evA);
+    },
+    /** Fim da cena: a câmera volta e a recrutadora some (quando a câmera já voltou). */
+    eventEnd() { if (ev) ev.out = true; ev = null; },
+    get eventOn() { return !!ev || evK > 0; },
+    /** Cargo mostrado no mapa ('bike' | 'moto' | 'van'; o som do motor do mapa depende dele) e a van do mapa (testes). */
+    get vehicle() { return shownRole(); },
+    get van() { return van; },
   };
 }

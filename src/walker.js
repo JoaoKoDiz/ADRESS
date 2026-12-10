@@ -30,8 +30,10 @@ export function createWalker(scene) {
 
   let area = null;                             // Veneza: onde dá para pisar (ilhas, praças, pontes); fora disso é água
   const hits = (x, z, boxes) => (area && !area(x, z)) || boxes.some(b => x > b.x0 - RADIUS && x < b.x1 + RADIUS && z > b.z0 - RADIUS && z < b.z1 + RADIUS && (!b.r || Math.hypot(x - b.cx, z - b.cz) < b.r + RADIUS) && (!b.obb || obbHits(b.obb, x, z, RADIUS)));   // (b.obb: casa girada)   // (b.r: obstáculo redondo, Órbita)
-  // a van é um círculo; se o personagem já está dentro dele (acabou de descer), só impede de entrar mais fundo
-  const hitsVan = (x, z, van) => { const d = Math.hypot(x - van.x, z - van.z); return d < 2.5 + RADIUS && d < Math.hypot(st.x - van.x, st.z - van.z) - 1e-6; };
+  // a van é um círculo (raio van.footR: 2,5 na van, menor na bicicleta/moto); se o personagem já está dentro dele (acabou de
+  // descer), só impede de entrar mais fundo
+  const footR = van => (van.footR !== undefined ? van.footR : 2.5);
+  const hitsVan = (x, z, van) => { const d = Math.hypot(x - van.x, z - van.z); return d < footR(van) + RADIUS && d < Math.hypot(st.x - van.x, st.z - van.z) - 1e-6; };
   const blocked = (x, z, boxes, van) => hits(x, z, boxes) || hitsVan(x, z, van);
 
   let floorY = 0;                              // altura do chão (0; no terraço de um prédio, a laje)
@@ -226,25 +228,29 @@ export function createWalker(scene) {
     placeBesideVan(van, boxes, strict = false) {
       const fx = Math.cos(van.heading), fz = Math.sin(van.heading);
       lastSide = 0; vel = 0; script = null; visOff = 0;
-      for (const d of [3.4, 4.2, 5.0]) for (const side of [1, -1]) {
+      const two = van.vehicle !== undefined && van.vehicle !== 'van';  // bicicleta/moto: desce direto ao lado (sem o passo pela porta da cabine)
+      for (const d of van.sideDist || [3.4, 4.2, 5.0]) for (const side of [1, -1]) {
         yAbs = -999;                                                   // (gravidade baixa: começa apoiado no chão)
         const x = van.x + side * fz * d, z = van.z - side * fx * d;
-        if (!hits(x, z, boxes)) { st.x = x; st.z = z; st.heading = van.heading; st.speed = 0; lastSide = d < 4.5 ? side : 0; apply(); return true; }
+        if (!hits(x, z, boxes)) { st.x = x; st.z = z; st.heading = van.heading; st.speed = 0; lastSide = d < 4.5 && !two ? side : 0; apply(); return true; }
       }
       if (strict) {                                   // também tenta na frente e atrás (proa/popa encostada no cais)
         for (const d of [3.6, 4.6]) for (const sg of [1, -1]) { const x = van.x + sg * fx * d, z = van.z + sg * fz * d; if (!hits(x, z, boxes)) { st.x = x; st.z = z; st.heading = van.heading; st.speed = 0; apply(); return true; } }
         return false;
       }
       // sem lugar ao lado: o ponto livre mais perto em volta (fora da van), para não começar preso dentro de um sólido
-      const clearOfVan = (x, z) => [-1.5, 0, 1.5].every(k => Math.hypot(x - van.x - fx * k, z - van.z - fz * k) > 1.85);
-      for (let d = 2.5; d <= 8; d += 0.5) for (let k = 0; k < 16; k++) {
+      const offs = van.offs || [-1.5, 0, 1.5], clr = two ? van.radius + 0.6 : 1.85, d0 = two ? 1.2 : 2.5;
+      const clearOfVan = (x, z) => offs.every(k => Math.hypot(x - van.x - fx * k, z - van.z - fz * k) > clr);
+      for (let d = d0; d <= 8; d += 0.5) for (let k = 0; k < 16; k++) {
         const a = van.heading + Math.PI / 2 + k * Math.PI / 8, x = van.x + Math.cos(a) * d, z = van.z + Math.sin(a) * d;
         if (clearOfVan(x, z) && !hits(x, z, boxes)) { yAbs = -999; st.x = x; st.z = z; st.heading = van.heading; st.speed = 0; apply(); return true; }
       }
-      st.x = van.x + fz * 3.4; st.z = van.z - fx * 3.4; st.heading = van.heading; st.speed = 0; apply();
+      const d1 = (van.sideDist || [3.4])[0];
+      st.x = van.x + fz * d1; st.z = van.z - fx * d1; st.heading = van.heading; st.speed = 0; apply();
       return true;
     },
-    nearVan(van) { return Math.hypot(st.x - van.x, st.z - van.z) < 5.6; },
+    /** Perto o bastante para subir de volta (E): 5,6 da van; menos na bicicleta/moto (van.reach). */
+    nearVan(van) { return Math.hypot(st.x - van.x, st.z - van.z) < (van.reach !== undefined ? van.reach : 5.6); },
     /**
      * axis: teclas (x: −1 esquerda…1 direita, z: −1 norte…1 sul). mode 'car': W/S andam, A/D viram (câmera atrás);
      * 'screen': anda na direção da tecla (visão geral). boxes: obstáculos; van: parada, também é obstáculo.

@@ -110,6 +110,53 @@ body.on-map .ahud-count { visibility: hidden; }
 .ahud-main-txt .who { font-weight: bold; color: #4a2a18; }
 .ahud-main-txt[data-tone="success"] .who { color: #17602d; }
 
+/* ---------- cartão do pedido selecionado (Carreira, lotes do BiteHop): ocupa o lugar da pista, nas mesmas linhas ---------- */
+.ahud-order {
+  display: none; position: relative; max-width: 64em; min-width: 0; margin: 0 auto;
+  align-items: center; gap: .45em;
+  padding: .12em .42em .12em .18em;
+  border: 2px solid #e8661a; border-radius: .75em;
+  background: linear-gradient(#fffaf0, #ffeccb);
+  box-shadow: 0 .12em 0 rgba(201, 138, 74, .35);
+  color: #3a2a1a; text-align: left; line-height: 1.12;
+  cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.ahud-main.order-on .ahud-main-txt { display: none; }
+.ahud-main.order-on .ahud-order { display: flex; }
+.ahud-order:hover { border-color: #c4500f; background: linear-gradient(#fffdf6, #ffe7bd); }
+.ahud-order:active { box-shadow: none; }
+.ao-icon { flex: none; width: 1.95em; height: 1.95em; border-radius: 50%; background: #ffd9a3; box-shadow: inset 0 -.1em 0 rgba(201, 120, 40, .3);
+  display: grid; place-items: center; }
+.ao-icon span { font-size: 1.32em; line-height: 1; }
+.ao-body { min-width: 0; flex: 0 1 auto; }
+.ao-head { display: block; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ao-item { font-weight: 900; color: #c4500f; letter-spacing: .01em; }
+.ao-for { font-weight: 600; color: #5a3c1e; }
+.ao-sep { display: none; }
+.ao-clue { display: block; font-size: .84em; font-weight: bold; color: #33230f; overflow-wrap: break-word; }
+.ao-clue::first-letter { text-transform: uppercase; }
+.ao-swap { flex: none; display: inline-flex; align-items: center; gap: .22em; margin-left: .15em; padding: .12em .5em .12em .42em;
+  border-radius: 999px; background: #f1dcb0; color: #6b4a26; box-shadow: inset 0 -.12em 0 rgba(150, 104, 52, .25);
+  font-size: .7em; font-weight: bold; white-space: nowrap; }
+.ao-swap i { font-style: normal; font-size: 1.25em; line-height: 1; }
+.ao-swap[hidden] { display: none; }
+/* telas estreitas (celular em pé) e o celular deitado (barra de uma linha): o pedido vira um parágrafo corrido
+   "Pizza para Dona Cida: a casa com …", como a pista de sempre, para caber nas linhas reservadas */
+@media (max-width: 560px) {
+  .ahud-order { gap: .38em; padding: .1em .36em .1em .14em; }
+  .ao-body { line-height: 1.17; }
+  .ao-head, .ao-clue { display: inline; white-space: normal; font-size: .94em; }
+  .ao-sep { display: inline; font-size: .94em; }
+  .ao-icon { width: 1.75em; height: 1.75em; }
+  .ao-swap { font-size: .74em; padding: .14em .42em; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  body.touch-on .ao-body { line-height: 1.15; }
+  body.touch-on .ao-head, body.touch-on .ao-clue { display: inline; white-space: normal; font-size: .94em; }
+  body.touch-on .ao-sep { display: inline; font-size: .94em; }
+  body.touch-on .ao-icon { width: 1.6em; height: 1.6em; }
+}
+
 /* janelas médias: as dicas podem ocupar 2 linhas (altura fixa de 2 linhas: a barra não muda de tamanho entre os estados) */
 @media (max-width: 1100px) {
   .ahud-sub { flex-wrap: wrap; white-space: normal; align-content: center; height: 2.95em; row-gap: .25em; }
@@ -281,12 +328,22 @@ export function createHUD(hudEl, stageEl) {
     <div class="ahud-logo">${VAN_SVG}<span>ADRESS</span></div>
     <div class="ahud-sub" data-tone="muted"></div>
     <div class="ahud-count">${BOX_SVG}<span>Entregas: <b>0</b></span></div>
-    <div class="ahud-main"><div class="ahud-main-txt" data-tone="clue" aria-live="polite" aria-atomic="true"></div></div>`;
+    <div class="ahud-main"><div class="ahud-main-txt" data-tone="clue" aria-live="polite" aria-atomic="true"></div>
+      <div class="ahud-order" role="button" tabindex="-1" aria-live="polite"><span class="ao-icon"><span></span></span>
+        <span class="ao-body"><span class="ao-head"><span class="ao-item"></span> <span class="ao-for"></span></span><span class="ao-sep">: </span><span class="ao-clue"></span></span>
+        <span class="ao-swap" hidden><i>⇄</i><span></span></span></div></div>`;
   const subEl = hudEl.querySelector('.ahud-sub');
   const countPill = hudEl.querySelector('.ahud-count');
-  const countEl = countPill.querySelector('b');
+  const countLbl = countPill.querySelector('span');
+  let countEl = countPill.querySelector('b');
   const mainBox = hudEl.querySelector('.ahud-main');
   const mainEl = hudEl.querySelector('.ahud-main-txt');
+  // cartão do pedido selecionado (lotes do BiteHop)
+  const card = hudEl.querySelector('.ahud-order');
+  const cardIcon = card.querySelector('.ao-icon span'), cardItem = card.querySelector('.ao-item'), cardFor = card.querySelector('.ao-for');
+  const cardClue = card.querySelector('.ao-clue'), cardSwap = card.querySelector('.ao-swap'), cardSwapN = cardSwap.querySelector('span');
+  let order = null, orderKey = '', orderOn = false, orderTap = null;
+  card.addEventListener('click', e => { e.stopPropagation(); if (orderOn && orderTap) orderTap(order); });
 
   // ---------- balão no palco ----------
   const prompt = document.createElement('div');
@@ -301,7 +358,7 @@ export function createHUD(hudEl, stageEl) {
   // Aquece a fonte de emoji (a 1ª "Ding-dong… 🔔" custava ~20 ms procurando a fonte no meio do jogo).
   const warm = document.createElement('span');
   warm.className = 'ahud-main-txt ahud-warm';
-  warm.textContent = '🔔 ✔';
+  warm.textContent = '🔔 ✔ 🍕 ⇄';   // (o ícone e o ⇄ do cartão do pedido também)
   hudEl.appendChild(warm);
   void warm.offsetHeight;
 
@@ -311,7 +368,7 @@ export function createHUD(hudEl, stageEl) {
   document.body.appendChild(fadeEl);
 
   // ---------- estado em cache (evita tocar no DOM à toa) ----------
-  let counter = 0, subText = '', subTone = 'muted', mainText = '', mainTone = 'clue';
+  let counter = 0, counterTotal = null, subText = '', subTone = 'muted', mainText = '', mainTone = 'clue';
   let promptOn = false, px = NaN, py = NaN, fadeA = 0, promptSide = 'up';
 
   /** Reduz a fonte do texto principal até caber nas linhas reservadas (--fit-lines; nunca abaixo de --fit-min, nunca corta). */
@@ -329,6 +386,41 @@ export function createHUD(hudEl, stageEl) {
       if (lines <= maxLines || fs <= minFs) break;
       fs = Math.max(minFs, fs - step);
     }
+  }
+
+  /** Cartão do pedido: mesma regra da pista — reduz a fonte até caber nas linhas reservadas (a barra não muda de altura). */
+  function fitOrder() {
+    if (!orderOn) return;
+    const cs = getComputedStyle(mainBox);
+    const base = parseFloat(cs.fontSize) || 20;
+    const maxLines = parseInt(cs.getPropertyValue('--fit-lines'), 10) || 2;
+    const minFs = Math.min(base, parseFloat(cs.getPropertyValue('--fit-min')) || 15) * 0.92, step = Math.max(0.5, base * 0.03);
+    const maxH = Math.floor(parseFloat(cs.minHeight) || maxLines * LINE_H * base);   // (a altura reservada da pista: a barra nunca cresce)
+    let fs = base;
+    for (;;) {
+      card.style.fontSize = fs + 'px';
+      if (card.offsetHeight <= maxH || fs <= minFs) break;
+      fs = Math.max(minFs, fs - step);
+    }
+  }
+  /** O cartão só aparece com o texto principal no tom de pista ('clue'): fala de morador, campainha e sucesso o escondem
+   *  sozinhos (nunca aparece num diálogo); de volta à pista, ele volta. */
+  function syncOrder(anim) {
+    const on = !!order && mainTone === 'clue';
+    if (on !== orderOn) {
+      orderOn = on;
+      mainBox.classList.toggle('order-on', on);
+      if (!on) { if (mainText) fitMain(); return; }
+      anim = anim || 'show';
+    }
+    if (!on || !anim) return;
+    fitOrder();
+    play(card, anim === 'swap' ? 240 : 260, p => {
+      if (p >= 1) { card.style.opacity = ''; card.style.transform = ''; return; }
+      const e = easeOutBack(p);
+      card.style.opacity = (0.2 + 0.8 * easeOut(p)).toFixed(3);
+      card.style.transform = anim === 'swap' ? `translateX(${(14 * (1 - e)).toFixed(2)}px)` : `translateY(${(5 * (1 - e)).toFixed(2)}px) scale(${(0.97 + 0.03 * e).toFixed(4)})`;
+    });
   }
 
   /** Dicas de teclado: compacta em etapas (tira teclas alternativas, depois os detalhes entre parênteses, depois aperta
@@ -390,7 +482,7 @@ export function createHUD(hudEl, stageEl) {
 
   // refaz o encaixe quando a largura da barra muda (janela, celular girado, modo toque que troca o formato da barra)
   let lastW = -1, lastTouch = null;
-  const refit = () => { if (mainText) fitMain(); fitSub(); };
+  const refit = () => { if (mainText) fitMain(); fitOrder(); fitSub(); };
   const watch = () => {
     const w = hudEl.clientWidth, t = document.body.classList.contains('touch-on');
     if (t !== lastTouch && lastTouch !== null && mainText) renderMain(mainText);   // (frases com teclas mudam no toque)
@@ -402,16 +494,55 @@ export function createHUD(hudEl, stageEl) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit).catch(() => {});
 
   return {
-    setCounter(n) {
+    /** Contador: setCounter(n) = "Entregas: n" (como sempre); setCounter(n, total) = "n/total entregues" (lotes da Carreira). */
+    setCounter(n, total) {
       tickAnims();
-      if (n === counter) return;
-      const up = n > counter;
+      const t = total > 0 ? total : null;
+      if (n === counter && t === counterTotal) return;
+      const up = n > counter && t === counterTotal;
       counter = n;
-      countEl.textContent = String(n);
+      if (t !== counterTotal) {
+        counterTotal = t;
+        countEl = document.createElement('b');
+        countLbl.replaceChildren(...(t ? [countEl, document.createTextNode(' entregues')] : [document.createTextNode('Entregas: '), countEl]));
+      }
+      countEl.textContent = t ? `${n}/${t}` : String(n);
+      countPill.title = t ? `${n} de ${t} pedidos entregues` : '';
       if (up) play(countPill, 420, p => {
         countPill.style.transform = p >= 1 ? '' : `scale(${(1 + 0.14 * Math.sin(Math.PI * p)).toFixed(4)})`;
       });
     },
+
+    /**
+     * Pedido selecionado (lotes do BiteHop) como um cartão no lugar da pista: ícone, item em destaque, "para Nome", a pista
+     * e um ⇄ discreto com quantos pedidos ainda estão na bag (só com mais de 1). o = game.orderCard
+     * ({ i, icon, item, name, clue, pending }) ou null. Só aparece com o texto principal no tom 'clue' (nunca num diálogo).
+     */
+    setOrder(o) {
+      tickAnims();
+      const c = o ? { i: o.i != null ? o.i : 0, icon: o.icon || (o.item && o.item.icon) || '', item: typeof o.item === 'string' ? o.item : (o.item && (o.item.n || o.item.N)) || '',
+        name: o.name || '', clue: typeof o.clue === 'string' ? o.clue : o.clueText || '', pending: o.pending | 0 } : null;
+      const key = c ? [c.i, c.icon, c.item, c.name, c.clue, c.pending].join('|') : '';
+      if (key === orderKey) return;
+      const swap = !!(c && order && order.i !== c.i);
+      order = c; orderKey = key;
+      if (c) {
+        cardIcon.textContent = c.icon || '🛍️';
+        cardItem.textContent = c.item;
+        cardFor.textContent = c.name ? 'para ' + c.name : '';
+        cardClue.textContent = c.clue;
+        cardSwap.hidden = c.pending < 2;
+        cardSwapN.textContent = String(c.pending);
+        const tip = c.pending > 1 ? ` — ${c.pending} pedidos na bag; clique ou aperte Q para trocar` : '';
+        card.title = `${c.item}${c.name ? ' para ' + c.name : ''}: ${c.clue}${tip}`;
+        card.setAttribute('aria-label', card.title);
+      }
+      syncOrder(c ? (swap ? 'swap' : 'show') : null);
+    },
+    /** cb(order) ao clicar/tocar no cartão do pedido (o main troca o pedido selecionado). */
+    onOrderTap(cb) { orderTap = typeof cb === 'function' ? cb : null; },
+    /** O cartão do pedido está na tela agora? */
+    get orderShown() { return orderOn; },
 
     /** Linha de ajuda (dicas de teclado): "W / ↑: acelerar  ·  E: entregar" vira grupos de teclas desenhadas + ação; "[E]" também vira tecla. */
     setSub(text, tone = 'muted') {
@@ -428,10 +559,11 @@ export function createHUD(hudEl, stageEl) {
     setMain(text, tone = 'clue') {
       tickAnims();
       text = text == null ? '' : String(text);
-      if (tone !== mainTone) { mainTone = tone; mainEl.dataset.tone = tone; }
+      if (tone !== mainTone) { mainTone = tone; mainEl.dataset.tone = tone; if (order) syncOrder(); }
       if (text === mainText) return;
       mainText = text;
       renderMain(text);
+      if (orderOn) return;                                         // (o cartão do pedido está no lugar: o texto fica guardado)
       fitMain();
       if (text) play(mainEl, 260, p => {
         if (p >= 1) { mainEl.style.opacity = ''; mainEl.style.transform = ''; return; }
