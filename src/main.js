@@ -3635,7 +3635,7 @@ function update(dt, t) {
   if (neighborhood === 'med10' && !medActive) medLife.silence();   // menus, título, mapa: o burgo fica em silêncio
   if (medActive) {                                 // Medieval: a vida do burgo continua mesmo com o jogador parado
     const me = walker.visible ? walker : van, playing = IN_GAME.includes(state) || state === 'chat';
-    medLife.update(wdt, { t, playing, listener: { x: me.x, z: me.z }, van: { x: van.x, z: van.z, heading: van.heading, speed: van.speed, visible: van.object.visible && !heli.flying },
+    medLife.update(wdt, { t, playing, listener: { x: me.x, z: me.z }, van: { x: van.x, z: van.z, heading: van.heading, speed: van.speed, visible: van.object.visible && !heli.flying, offs: van.offs, radius: van.radius },
       walker: { x: walker.x, z: walker.z, visible: walker.visible }, camera: rig.camera,
       isDestroyed: s => { const h = game.layout[s]; return h >= 0 && boom.isDestroyed(h); },
       busySpot: (state === 'ring' || state === 'dialog') && pending >= 0 ? game.slotOf[pending] : nearHouse >= 0 ? game.slotOf[nearHouse] : -1 });

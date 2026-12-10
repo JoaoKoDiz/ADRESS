@@ -609,7 +609,7 @@ function createSled() {
     Vm.flag.rotation.x = 0.08 * Math.sin(flap * 1.7);
     swingV += (-(s.accel || 0) * 0.02 - swing * 40 - swingV * 4) * h; swing += swingV * h;
     Vm.lamp.rotation.z = clamp(swing, -0.4, 0.4);
-    R.group.visible = riderOn;
+    R.group.visible = riderOn; for (const m of Vm.ropes) m.visible = riderOn;   // (sem o personagem, a corda não fica no ar)
     if (riderOn) pose(dt);
     // rastros: pontos de contato dos patins (meio da parte reta), no mundo
     if (root.parent && root.parent.parent) {
@@ -618,19 +618,20 @@ function createSled() {
       root.updateWorldMatrix(true, false);
       for (let i = 0; i < 2; i++) { cp[i].set(-1.4, 0.0, (i ? 1 : -1) * SL.RZ); root.localToWorld(cp[i]); cp[i].y = TERRAIN.h(cp[i].x, cp[i].z); }
       const hd = s.heading || 0;
-      trail.push(dt, cp, -Math.sin(hd), Math.cos(hd), Math.abs(speed) > 0.4);
+      const vp = root.parent.position, air = vp.y - TERRAIN.h(vp.x, vp.z) > 0.3;          // (no ar, de helicóptero: sem rastro lá embaixo)
+      trail.push(dt, cp, -Math.sin(hd), Math.cos(hd), Math.abs(speed) > 0.4 && !air);
     }
   }
   function reset(on = riderOn) {
     riderOn = on; steer = 0; lean = leanV = 0; swing = swingV = 0; push = 0; Vm.bar.rotation.y = 0; Vm.g.rotation.set(0, 0, 0);
-    R.group.visible = on; if (on) pose(0);
+    R.group.visible = on; for (const m of Vm.ropes) m.visible = on; if (on) pose(0);
     trail.clear();
   }
   reset(true);
   return {
     object: root, kind: 'sled',
     tick, reset,
-    setRider(on) { riderOn = !!on; R.group.visible = riderOn; if (riderOn) pose(0); },
+    setRider(on) { riderOn = !!on; R.group.visible = riderOn; for (const m of Vm.ropes) m.visible = riderOn; if (riderOn) pose(0); },
     get riderOn() { return riderOn; },
     setCargo() {},
     cargoWorld(out) { Vm.g.updateWorldMatrix(true, false); return Vm.g.localToWorld(out.set(-0.95, SL.DECK + 0.6, 0)); },

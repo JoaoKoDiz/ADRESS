@@ -892,7 +892,7 @@ export function createVan(scene, opts) {
     /** Gravidade baixa (Órbita). */
     setLowGravity(on) { lowG = !!on; simY = lastG = TERRAIN.h(x, z); vy = 0; sync(); },
     get lowGravity() { return lowG; },
-    get simY() { return lowG ? simY : TERRAIN.h(x, z); },
+    get simY() { return P.hover ? hovG : lowG ? simY : TERRAIN.h(x, z); },   // (pairando: a altura da mola — main.js aplica isto na Lua; sem os saltinhos)
     setGhost(v, list = null) { ghost = !!v; ghostList = ghost ? list : null; },
     /** Troca o modelo das rodas (Shop): 0 = padrão. */
     /** Troca a carga do teto (Shop): 0 = caixas. */

@@ -641,7 +641,11 @@ export class Game {
     this.hitNow = this.hintHits && this.hintHits.delete(h) ? h : -1; this.hitAlts = null;
     try {
       const r = this.visitOnce(h, lv);
-      if (r && this.hitNow === h) { r.hintHit = true; r.hintNote = r.narrator ? '(narrador)' : (this.hitAlts || []).find(a => r.text.startsWith(a)) || null; }   // (testes: o comentário que entrou)
+      if (r && this.hitNow === h) {
+        const note = r.narrator ? '(narrador)' : (this.hitAlts || []).find(a => r.text.startsWith(a)) || null;   // (testes: o comentário que entrou)
+        if (note) { r.hintHit = true; r.hintNote = note; }
+        else this.hintHits.add(h);   // (nem o comentário mais curto coube nesta fala: o registro fica e o morador comenta na próxima tentativa ali)
+      }
       return r;
     } finally { this.hitNow = -1; this.hitAlts = null; }
   }

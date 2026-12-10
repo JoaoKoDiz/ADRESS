@@ -739,7 +739,7 @@ const BASE_VOICE = {
     nohintN: ['Continuo sem saber, desculpa.', 'Hum… ainda não sei, desculpa.'],
     ok: ['Nem lembrava que tinha pedido!', 'Eu tinha esquecido completamente.'],
     okAgain: ['Ah, é você! E dessa vez é meu.', 'Ué, você de novo? E é meu mesmo!'],
-    again: ['Ah, oi! A gente já se viu hoje, né?', 'Ah, você! Esqueci seu nome, mas lembro da van.'],
+    again: ['Ah, oi! A gente já se viu hoje, né?', 'Ah, você! Esqueci seu nome, mas lembro do boné.'],
   },
   falante: {
     hint: [(p, r) => `Não é meu, mas aposto que é ${r.da} com ${p}.`, (p, r) => `Meu não é. Se eu fosse você, tentava ${r.a} com ${p}.`, (p, r) => `Não é meu! Pergunta ${r.na} com ${p}, que lá sempre chega coisa.`, (p, r) => `Aposto ${r.na} com ${p}!`],
@@ -1241,7 +1241,7 @@ const ACTS = {
   // ---- Medieval ----
   med: [
     A(['Tenho sopa no caldeirão, então serei breve.'], ['A sopa já ferveu duas vezes.'], ['Chegou a tempo da sopa!']),
-    A(['Essa carroça sem cavalo ainda me assusta.'], ['A carroça sem cavalo voltou!'], ['Chegou! Até me acostumei com a carroça sem cavalo.']),
+    A(['Seu cavalo bufou na minha janela e eu levei um susto.'], ['O cavalo bufão voltou!'], ['Chegou! Até me acostumei com o seu cavalo bufão.']),
     A(['As galinhas escaparam e eu estava catando uma por uma.'], ['Ainda falta uma galinha.'], ['Que bom! E as galinhas voltaram todas.']),
     A(['Estava fiando lã para o inverno.'], ['O fuso continua girando.'], ['Deve ser a lã nova! Que alegria.']),
     A(['Estava remendando minha capa de chuva.'], ['A capa ainda tem um furo.'], ['Ah, chegou! A capa pode esperar.']),

@@ -45,7 +45,7 @@ const LINES = {
   gardener: ['Essas flores gostam de sol, mas hoje só tem nuvem.', 'Um pouco de água todo dia, e elas ficam felizes.', 'As floreiras são o orgulho da rua.',
     'Os pássaros comem as sementes antes de elas nascerem.'],
   guard: ['Tudo calmo no portão. Do jeito que eu gosto.', 'Cuidado com as carroças na subida.', 'Bom dia! Entregas são sempre bem-vindas no burgo.',
-    'Essa sua carroça sem cavalo passou e o portão nem rangeu.', 'Minha lança está mais limpa que as minhas botas.'],
+    'Seu cavalo passou pelo portão de cabeça erguida. Bonito animal.', 'Minha lança está mais limpa que as minhas botas.'],
   guard2: ['O castelo está tranquilo hoje.', 'Daqui de cima dá para ver todos os telhados.', 'Ninguém entra sem avisar. Nem as galinhas.',
     'Troca de guarda só ao pôr do sol. Ainda falta muito.'],
   baker: ['Hoje a farinha chegou cedo. Ainda bem.', 'O forno está quente desde antes de o galo cantar.', 'Sinta o cheiro! A próxima fornada sai já, já.',
@@ -57,7 +57,7 @@ const LINES = {
   keeper: ['Hoje tem sopa de legumes. Passe mais tarde!', 'Caneca limpa, freguês feliz.', 'À noite a taverna fica cheia de histórias.',
     'Alguém esqueceu um chapéu aqui ontem. Ninguém veio buscar.'],
   child: ['Pega! Agora é você!', 'A gente está brincando de pega-pega em volta da fonte!', 'Quando eu crescer, vou ser guarda do castelo!',
-    'Sua carroça não tem cavalo! Onde ele está?'],
+    'Posso fazer carinho no seu cavalo? Qual é o nome dele?'],
   walker: ['Vou visitar minha irmã. Ela mora aqui perto.', 'Que dia cinzento! Mas o burgo está animado.', 'Já viu o castelo de perto? Vale a subida.',
     'Esqueci aonde eu ia. Vou andando até lembrar.'],
   browser: ['Só estou olhando. Tudo é tão bonito aqui!', 'Vim ver se chegaram tecidos novos.', 'Adoro o barulho da fonte.',
@@ -1124,7 +1124,8 @@ export function createMedievalLife(audio) {
       // obstáculos grandes: van, personagem, carroças
       OBS = [];
       const van = ctxRef.van;
-      if (van && van.x != null && van.visible !== false) { const c = Math.cos(van.heading || 0), s2 = Math.sin(van.heading || 0); for (const k of [-1.5, 0, 1.5]) OBS.push([van.x + c * k, van.z + s2 * k, 1.25]); }
+      let nV = 0;
+      if (van && van.x != null && van.visible !== false) { nV = (van.offs || [0, 0, 0]).length; const c = Math.cos(van.heading || 0), s2 = Math.sin(van.heading || 0); for (const k of van.offs || [-1.5, 0, 1.5]) OBS.push([van.x + c * k, van.z + s2 * k, van.radius || 1.25]); }   // (a carruagem: os círculos dela, até a cabeça do cavalo)
       if (ctxRef.walker && ctxRef.walker.visible) OBS.push([ctxRef.walker.x, ctxRef.walker.z, 0.5]);
       for (const c of carts.list) for (const k of [1.4, -1.0]) OBS.push([c.x + c.ux * k, c.z + c.uz * k, 1.3]);
       // pessoas
@@ -1171,7 +1172,7 @@ export function createMedievalLife(audio) {
         }
       }
       // carroças
-      const obs = [{ circles: OBS.filter((o, i) => i < 3 || o[2] < 1) }, { circles: npcs.filter(n => n.vis && !n.dead).map(n => [n.x, n.z, 0.4]) }];
+      const obs = [{ circles: OBS.filter((o, i) => i < nV || o[2] < 1) }, { circles: npcs.filter(n => n.vis && !n.dead).map(n => [n.x, n.z, 0.4]) }];
       carts.update(dt, obs, null);
       let cBest = 1e9, cPan = 0, cSpd = 0;
       for (const c of carts.list) {
