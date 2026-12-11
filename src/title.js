@@ -1,6 +1,8 @@
 // Tela inicial: o bairro (cena real, câmera do bairro inteiro) desfocado ao fundo + Jogar / Configurações / Sair.
 // "Jogar" abre o painel: logo + Voltar + "Escolha como jogar" + Carreira / Livre / Shop à esquerda; a van (com a customização) à direita.
 // Por enquanto só Jogar, Livre (inicia a partida) e Sair têm ação.
+// Textos bilíngues por data-en (localizeDom); a troca de idioma redesenha na hora, sem mudar de tela.
+import { tx, onLang, localizeDom } from './i18n.js';
 const CSS = `
 .title { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
   backdrop-filter: blur(9px) saturate(1.1); -webkit-backdrop-filter: blur(9px) saturate(1.1); background: rgba(38,51,31,.28);
@@ -103,23 +105,24 @@ export function createTitle({ onFree, onCareer, onPlay, onShop, onBack, onSettin
   el.innerHTML = `
     <div class="title-play">
       <div class="tp-logo">ADRESS</div>
-      <button type="button" class="tp-back">← Voltar</button>
-      <div class="tp-title">Escolha como jogar</div>
-      <div class="title-card career">${ICON_MAP}<div class="tc-text"><b>Carreira</b><small>Avance pelos bairros</small></div><span class="tc-arrow">›</span></div>
-      <div class="title-card free">${ICON_COMPASS}<div class="tc-text"><b>Livre</b><small>Explore no seu ritmo</small></div><span class="tc-arrow">›</span></div>
+      <button type="button" class="tp-back" data-en="← Back">← Voltar</button>
+      <div class="tp-title" data-en="How do you want to play?">Escolha como jogar</div>
+      <div class="title-card career">${ICON_MAP}<div class="tc-text"><b data-en="Career">Carreira</b><small data-en="Work your way across town">Avance pelos bairros</small></div><span class="tc-arrow">›</span></div>
+      <div class="title-card free">${ICON_COMPASS}<div class="tc-text"><b data-en="Free Play">Livre</b><small data-en="Explore at your own pace">Explore no seu ritmo</small></div><span class="tc-arrow">›</span></div>
       <div class="title-card shop">${ICON_BOX}<div class="tc-text"><b>Shop</b></div><span class="tc-arrow">›</span></div>
     </div>
     <div class="title-driver"></div>
     <div class="title-main">
       <div class="title-logo">ADRESS</div>
       <div class="title-buttons">
-        <button type="button" class="title-btn" data-act="play">Jogar</button>
-        <button type="button" class="title-btn" data-act="settings">Configurações</button>
-        <button type="button" class="title-btn" data-act="quit">Sair</button>
+        <button type="button" class="title-btn" data-act="play" data-en="Play">Jogar</button>
+        <button type="button" class="title-btn" data-act="settings" data-en="Settings">Configurações</button>
+        <button type="button" class="title-btn" data-act="quit" data-en="Exit">Sair</button>
       </div>
     </div>
     <div class="title-fade"></div>`;
   document.body.appendChild(el);
+  localizeDom(el);
 
   el.querySelectorAll('button').forEach(b => { b.tabIndex = -1; b.addEventListener('mousedown', e => e.preventDefault()); });
   el.querySelector('[data-act="play"]').addEventListener('click', () => {
@@ -135,11 +138,14 @@ export function createTitle({ onFree, onCareer, onPlay, onShop, onBack, onSettin
   el.querySelector('[data-act="settings"]').addEventListener('click', () => { if (!starting && onSettings) onSettings(); });
   el.querySelector('[data-act="quit"]').addEventListener('click', () => {
     window.close();                                   // só funciona se a aba foi aberta por script
-    el.innerHTML = '<div class="title-bye">Até a próxima!<br>Você já pode fechar esta aba.<br><button type="button" class="title-btn title-back-in" style="margin-top:1.2em;font-size:.7em">Voltar ao jogo</button></div>';
+    el.innerHTML = '<div class="title-bye"><span data-en="See you next time!<br>You can close this tab now.">Até a próxima!<br>Você já pode fechar esta aba.</span><br><button type="button" class="title-btn title-back-in" style="margin-top:1.2em;font-size:.7em" data-en="Back to the game">Voltar ao jogo</button></div>';
+    localizeDom(el);
     el.querySelector('.title-back-in').addEventListener('click', () => location.reload());   // (o progresso fica salvo; sem isto a tela ficava sem saída)
   });
 
   document.body.classList.add('title-on');
+  let noteText = null;                                // aviso do canto (loc): redesenhado na troca de idioma
+  onLang(() => { localizeDom(el); const n = el.querySelector('.title-note'); if (n && noteText != null) n.textContent = tx(noteText); });
   function hide() { el.classList.add('hidden'); document.body.classList.remove('title-on'); }
   return {
     hide,
@@ -157,7 +163,7 @@ export function createTitle({ onFree, onCareer, onPlay, onShop, onBack, onSettin
     /** Aviso discreto no canto (some sozinho depois de ms). */
     notify(text, ms = 9000) {
       let n = el.querySelector('.title-note'); if (!n) { n = document.createElement('div'); n.className = 'title-note'; el.appendChild(n); }
-      n.textContent = text; n.classList.remove('on'); void n.offsetWidth;
+      noteText = text; n.textContent = tx(text); n.classList.remove('on'); void n.offsetWidth;
       setTimeout(() => n.classList.add('on'), 600); clearTimeout(n._h); n._h = setTimeout(() => n.classList.remove('on'), 600 + ms);
     },
     get starting() { return starting; },

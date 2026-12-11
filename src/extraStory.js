@@ -8,6 +8,8 @@ import { buildStandingReader, walkK, kTalk, kGestureReset } from './models/reade
 import { smoothCharacter } from './models/kit.js';
 import { buildStandingReader as buildFigureBody } from './models/readerClassic.js';   // a figura mantém o formato antigo
 import { buildBody } from './models/driver.js';
+import { loc } from './i18n.js';
+import { EXTRA2, EXTRA3 } from './i18n/en/story.js';
 
 export const EXTRA_DONE_KEY = 'adress.extra.done';     // os 4 níveis extras concluídos (fim da chuva) — ainda nunca gravado
 export const EXTRA1_KEY = 'adress.extra.1';            // extra 1 concluído (gravado no instante da quebra da imagem)
@@ -24,7 +26,7 @@ const FIG_H = 9.5;                                        // altura da figura (p
 const T = { hold: 5, kWalk: 5.2, kAfter: 1.1, crack: 0.75, fall: 3.0, empty: 1.4, rise: 0.7, ease: 5, travel: 2, up: 1.1, pull: 1.0 };
 // Falas da figura (avanço manual: E/Espaço ou toque no balão; "[…]" = pausa curta na digitação, não aparece).
 const P_ = s => { const out = []; for (const part of s.split(/(\[…\])/)) { if (!part) continue; if (part === '[…]') out.push({ p: 0.6 }); else out.push(out.length && out[out.length - 1].p ? part.replace(/^\s+/, '') : part); } return out; };
-const TALK2 = [   // diálogo 2: depois que o cubo se quebra e a figura aparece
+const TALK2_PT = [   // diálogo 2: depois que o cubo se quebra e a figura aparece
   'Você está aqui.',
   'Já se foram. […] Ele está longe. […] E você ficou.',
   'Esperando que alguma coisa fosse dita para você também?',
@@ -43,7 +45,7 @@ const TALK2 = [   // diálogo 2: depois que o cubo se quebra e a figura aparece
   '[…] E não vejo bem algum.',
   'Ao menos, […] nenhum que seja verdadeiro.',
 ].map(P_);
-const TALK3 = [   // diálogo 3: durante o deslocamento, depois que ela reaparece à frente
+const TALK3_PT = [   // diálogo 3: durante o deslocamento, depois que ela reaparece à frente
   'Você ainda acha que existe alguma coisa boa aí dentro.',
   'Algo que eu não vi.',
   '[…] Eu vi.',
@@ -83,8 +85,10 @@ const TALK3 = [   // diálogo 3: durante o deslocamento, depois que ela reaparec
   'Seria você contra todos.',
   'Eu só fui o primeiro a dizer.',
 ].map(P_);
-TALK3[15].unshift({ p: 0.5 });                           // "Patético.": um silêncio antes
-const HINT = 'E / Espaço — Continuar';
+const TALK3_EN = EXTRA3.map(P_);
+TALK3_PT[15].unshift({ p: 0.5 }); TALK3_EN[15].unshift({ p: 0.5 });   // "Patético." / "Pathetic.": um silêncio antes
+const TALK2 = loc(TALK2_PT, EXTRA2.map(P_)), TALK3 = loc(TALK3_PT, TALK3_EN);   // (inglês: i18n/en/story.js, mesmas falas na mesma ordem)
+const HINT = loc('E / Espaço — Continuar', 'E / Space — Continue');
 // a figura fala devagar, sem pressa nenhuma: letras mais lentas e pausas maiores na pontuação (o texto é o mesmo)
 const FIG_TALK = { hint: HINT, cps: 27, beat: 1.4 };
 // pequenos movimentos da figura (só a silhueta muda): yaw/pitch/roll da cabeça e lean = inclinar o corpo para o jogador.
@@ -103,7 +107,7 @@ const FIG2 = [
   { yaw: Y2, pitch: -0.26, lean: 0.12, think: { roll: 0.2 } },
   { yaw: Y2, pitch: -0.14, lean: 0.08, roll: 0.08 },
 ];
-const FIG3 = TALK3.map(() => ({}));
+const FIG3 = TALK3_PT.map(() => ({}));
 Object.assign(FIG3, {
   0: { pitch: -0.1, rate: 0.8 }, 2: { pitch: -0.14, think: { roll: 0.14 } },
   7: { roll: 0.2, rate: 0.8 },                              // "É isso que você chama de integridade?"

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mat, box, sphere, cone, cyl, at } from './models/kit.js';
 import { MAP, VAN_START } from './layout.js';
+import { L, onLang } from './i18n.js';
 
 let CX = MAP / 2, CZ = MAP / 2;              // meio do bairro (onde o monstro sobe)
 const OUT = { x: MAP / 2, z: -48 };          // onde a van para, fora do bairro (em frente à entrada)
@@ -117,12 +118,20 @@ export function createMonster(scene, stageEl, audio) {
   wrap.className = 'boss-wrap';
   wrap.innerHTML = '<div class="boss-name">O DEVORADOR DE BAIRROS</div><div class="boss-bar"><div class="boss-fill"></div></div><div class="boss-tip"></div>';
   const tip = wrap.querySelector('.boss-tip');
+  const bossName = wrap.querySelector('.boss-name');
   let tipText = '';
   const setTip = s => { if (s !== tipText) { tipText = s; tip.textContent = s; } };
   const fill = wrap.querySelector('.boss-fill');
   const dead = document.createElement('div');
   dead.className = 'boss-dead';
   dead.innerHTML = '<span>VOCÊ MORREU</span>';
+  const deadText = dead.querySelector('span');
+  // idioma: nome do chefe e "VOCÊ MORREU" trocam na hora (a dica da contagem é refeita a cada quadro com L())
+  const drawLabels = () => {
+    bossName.textContent = L('O DEVORADOR DE BAIRROS', 'THE NEIGHBORHOOD DEVOURER');
+    deadText.textContent = L('VOCÊ MORREU', 'YOU DIED');
+  };
+  drawLabels();
   const flash = document.createElement('div');
   flash.className = 'boss-flash';
   stageEl.append(wrap, dead, flash);
@@ -143,6 +152,8 @@ export function createMonster(scene, stageEl, audio) {
   let van = null, path = [], startHeading = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), closePos = new THREE.Vector3(), closeLook = new THREE.Vector3(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
   const setPhase = p => { phase = p; t = 0; };
+  const tipFor = left => (robotOn ? L(`Ande com W A S D…  ${Math.ceil(left)}`, `Walk with W A S D…  ${Math.ceil(left)}`) : L(`Aperte T para se transformar!  ${Math.ceil(left)}`, `Press T to transform!  ${Math.ceil(left)}`));
+  onLang(() => { drawLabels(); if (phase === 'grace' && tipText) setTip(tipFor(Math.max(0, GRACE - t))); });   // (também com o MENU aberto, que pausa a contagem)
 
   function transform() {
     robotOn = true; formT = 0;
@@ -240,7 +251,7 @@ export function createMonster(scene, stageEl, audio) {
         if (!robotOn && input && input.hint()) transform();
         if (robotOn) walkRobot(dt, input);
         const left = Math.max(0, GRACE - t);
-        setTip(robotOn ? `Ande com W A S D…  ${Math.ceil(left)}` : `Aperte T para se transformar!  ${Math.ceil(left)}`);
+        setTip(tipFor(left));
         if (t > GRACE) { setTip(''); setPhase('kill'); audio.roar && audio.roar(); }
       } else if (phase === 'kill') {
         // inclina sobre a van e esmaga

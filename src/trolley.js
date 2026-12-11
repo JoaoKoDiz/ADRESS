@@ -7,6 +7,7 @@ import { buildTram } from './train.js';
 import { buildResident } from './models/resident.js';
 import { buildPewReader, buildStandingReader, kTalk as kTalkGestures, kGestureReset } from './models/reader.js';
 import { buildBody } from './models/driver.js';
+import { localizeDom, onLang } from './i18n.js';
 
 const FORK = 0, START = -38, END = 70, SPLIT = 16, SPREAD = 6, HIT_X = 25, SPEED = 3.3;   // ~10 s até a bifurcação
 // olhares do K na conversa depois do dilema ('p' = o jogador; 'tracks' = a bifurcação, para onde o bonde foi)
@@ -31,7 +32,8 @@ const CSS = `
 export function createTrolley(stageEl) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   const ui = document.createElement('div'); ui.className = 'trolley-ui';
-  ui.innerHTML = '<div class="q">Quem você salva?</div><div class="k"><b>E</b> Mudar o trajeto</div>';
+  ui.innerHTML = '<div class="q" data-en="Who do you save?">Quem você salva?</div><div class="k"><b>E</b> <span data-en="Switch the track">Mudar o trajeto</span></div>';
+  localizeDom(ui); onLang(() => localizeDom(ui));            // troca de idioma: os dois textos na hora, no mesmo estado
   (stageEl || document.body).appendChild(ui);
   const keyHint = ui.querySelector('.k');
 

@@ -8,9 +8,11 @@ import * as THREE from 'three';
 import { buildWorkshop } from './models/workshop.js';
 import { buildStandingReader, reachArm, kTalk, kGestureReset } from './models/reader.js';
 import { buildMedPerson, animatePerson } from './models/medievalPeople.js';
+import { L, loc, tx } from './i18n.js';
+import { WS_MEET, WS_DOOR, WS_END, WS_TASKS } from './i18n/en/story.js';
 
 export const SHOP_KEY = 'adress.med.shop';
-const L = s => {
+const P_ = s => {
   const out = [];
   for (const part of s.split(/(\[\.\.\.\]|\*\*[^*]+\*\*)/)) {
     if (!part) continue;
@@ -20,12 +22,12 @@ const L = s => {
   }
   return out;
 };
-const W1 = ['Você encontrou.', 'Eu queria ter deixado tudo pronto antes de você chegar.', '[...] Ainda não consegui.', 'Este lugar estava fechado há bastante tempo.',
+const W1 = loc(['Você encontrou.', 'Eu queria ter deixado tudo pronto antes de você chegar.', '[...] Ainda não consegui.', 'Este lugar estava fechado há bastante tempo.',
   'Pensei que poderia servir para alguma coisa de novo. [...] Consertar uma cadeira, uma roda, uma porta.', 'Coisas pequenas. [...] Mas que fazem falta quando deixam de funcionar.',
   'Consegui arrumar algumas partes. [...] Outras continuam dando trabalho.', 'Hoje achei que finalmente ia terminar essa porta.', '[...] Acho que vou precisar tentar de outro jeito.',
-  'Se quiser ajudar, há algumas peças que precisamos buscar.'].map(L);
-const W_DOOR = ['Agora abriu.', '[...] E fechou.', 'Parece pouco quando a gente olha.', 'Mas, ontem, isso ainda não funcionava.', 'Vamos guardar as peças que sobraram. [...] Podem servir para outra coisa.'].map(L);
-const W_END = ['Agora temos uma porta que abre. [...] Uma bancada que aguenta o trabalho.', 'Este lugar já pode ser usado de novo.',
+  'Se quiser ajudar, há algumas peças que precisamos buscar.'].map(P_), WS_MEET.map(P_));
+const W_DOOR = loc(['Agora abriu.', '[...] E fechou.', 'Parece pouco quando a gente olha.', 'Mas, ontem, isso ainda não funcionava.', 'Vamos guardar as peças que sobraram. [...] Podem servir para outra coisa.'].map(P_), WS_DOOR.map(P_));
+const W_END = loc(['Agora temos uma porta que abre. [...] Uma bancada que aguenta o trabalho.', 'Este lugar já pode ser usado de novo.',
   'Eu passei tanto tempo olhando para o que faltava que quase esqueci de olhar para o que estava conseguindo fazer.', 'Quando alguma coisa dava errado, [...] parecia que tudo tinha dado errado.',
   'Hoje, a porta continuou pronta enquanto resolvíamos a bancada.', 'Uma dificuldade não levou embora o que já tínhamos construído.',
   '[...] Também pensei que, quando esse lugar estivesse pronto, alguém fosse perceber quanto trabalho deu.', 'Talvez percebam. [...] Talvez estejam ocupados com coisas que eu nem conheço.',
@@ -34,16 +36,20 @@ const W_END = ['Agora temos uma porta que abre. [...] Uma bancada que aguenta o 
   'O que fizemos continua aqui, mesmo enquanto ninguém está olhando.', 'Eu queria que este lugar pudesse servir às pessoas de novo.', 'Isso ainda importa para mim.',
   'Para mim, a **perseverança** começa a fazer sentido aí.',
   'Continuar cuidando do que importa. [...] Aprender com o que não funcionou. [...] Aceitar ajuda.', 'Sem precisar esquecer que também ficamos cansados.',
-  'Obrigado por ter dividido esse trabalho comigo.', 'Bom, [...] acho que já podemos ir.'].map(L);
+  'Obrigado por ter dividido esse trabalho comigo.', 'Bom, [...] acho que já podemos ir.'].map(P_), WS_END.map(P_));
+const W_LAST = loc(tx(W_END, 'pt').slice(-1), tx(W_END, 'en').slice(-1));   // (só a última fala: "Bom, [...] acho que já podemos ir.")
 export const INTRO_KEY = 'adress.med.churchIntro';                    // a montagem da igreja já terminou (não repete)
 const introDone = () => { try { return localStorage.getItem(INTRO_KEY) === '1'; } catch (e) { return false; } };
+// (inglês: WS_TASKS em i18n/en/story.js, mesmas chaves e formatos; T_(step, campo) devolve loc)
+const T_ = (step, k) => loc(TASKS[step][k], WS_TASKS[step][k]);
+const lines_ = (step, k) => loc(TASKS[step][k].map(P_), WS_TASKS[step][k].map(P_));
 // pedidos curtos do K (quem procurar) e falas dos fornecedores (onde estava guardado), sem virar uma missão à parte
 const TASKS = {
   1: { item: 'ferragens', ask: ['O ferreiro, perto da praça, deve ter dobradiças e um ferrolho que sirvam. [...] Estas aqui já desistiram faz tempo.'], from: 'smith', give: ['Dobradiças e um ferrolho, como ele pediu. Ainda mornos da forja.', 'Diga a ele que, se faltar alguma coisa, é só voltar.'], obj: ['Busque as ferragens com o ferreiro (perto da praça).', 'Leve as ferragens até a oficina, ao lado da igreja.'] },
   2: { item: 'madeira', ask: ['No depósito perto da praça há tábuas boas. [...] Vamos precisar delas para a bancada.', 'Esta aqui balança só de olhar para ela.'], from: 'depot', give: ['Tábuas de carvalho, secas há dois invernos.', 'Pode levar. [...] Eu estava mesmo precisando de espaço aqui.'], obj: ['Busque a madeira no depósito (perto da praça).', 'Leve a madeira até a oficina.'] },
   3: { item: 'travessa', ask: ['Falta uma travessa firme para a frente da bancada.', 'A senhora do largo, no oeste do bairro, guarda madeira antiga. [...] Talvez tenha uma.'], from: 'elder', give: ['Uma travessa? [...] Guardei uma no celeiro, do tear da minha mãe.', 'Madeira boa. [...] Só estava esperando alguém precisar dela.'], obj: ['A tábua da frente rachou. Busque uma travessa com a senhora do largo oeste.', 'Entregue a travessa a K.'] },
 };
-const HINT = { hint: 'E / Espaço — Continuar' };   // as conversas da oficina avançam só com E / Espaço
+const HINT = { hint: loc('E / Espaço — Continuar', 'E / Space — Continue') };   // as conversas da oficina avançam só com E / Espaço
 // Olhares do K nas conversas da oficina (kTalk em models/reader.js): 'p' = o jogador; 'door' = a porta; 'bench' = a bancada;
 // 'wheel' = a roda consertada; 'room' = o alto da oficina (o lugar todo). think = durante as pausas [...] (pensando).
 const G_W1 = [
@@ -137,18 +143,25 @@ export function createWorkshopStory(ctx) {
   const nearK = () => on() && k.visible && (Math.hypot(walker.x - E.shop.door.x, walker.z - E.shop.door.z) < 3.4 || W(k.position.x, 0, k.position.z).distanceTo(_v.set(walker.x, 0, walker.z)) < 2.4);
   // coleta também a pé (perto do fornecedor); o material fica com a atividade, a pé ou na van (a entrega continua de van)
   const footNear = p => Math.hypot(walker.x - p.x, walker.z - p.z) < (p === E.from.elder ? 5.5 : 4);
-  function walkPrompt() {
-    if (on() && task && !task.picked && footNear(E.from[TASKS[task.step].from])) return 'Buscar ' + TASKS[task.step].item;
-    if (on() && task && task.picked && nearK()) return 'Entregar ' + TASKS[task.step].item;   // a pé também: entregar ao K na oficina
+  // indicações "E — …": a ação é um id fixo ('pick' | 'give' | 'talk' | 'help'); o texto sai no idioma atual (recalculado a cada quadro)
+  const pickTxt = step => L('Buscar ' + TASKS[step].item, 'Pick up the ' + WS_TASKS[step].item);
+  const giveTxt = step => L('Entregar ' + TASKS[step].item, 'Deliver the ' + WS_TASKS[step].item);
+  function walkKind() {
+    if (on() && task && !task.picked && footNear(E.from[TASKS[task.step].from])) return 'pick';
+    if (on() && task && task.picked && nearK()) return 'give';   // a pé também: entregar ao K na oficina
     if (!nearK() || task) return '';
     const st = stage();
-    return st === 0 || st === 4 || (st >= 5 && !introDone()) ? 'Conversar' : st >= 1 && st <= 3 ? 'Ajudar na oficina' : '';
+    return st === 0 || st === 4 || (st >= 5 && !introDone()) ? 'talk' : st >= 1 && st <= 3 ? 'help' : '';
+  }
+  function walkPrompt() {
+    const a = walkKind();
+    return a === 'pick' ? pickTxt(task.step) : a === 'give' ? giveTxt(task.step) : a === 'talk' ? L('Conversar', 'Talk') : a === 'help' ? L('Ajudar na oficina', 'Help at the workshop') : '';
   }
   function walkAction() {
-    const a = walkPrompt(); if (!a) return false;
+    const a = walkKind(); if (!a) return false;
     const st = stage();
-    if (a.startsWith('Buscar')) startCine('pickup');
-    else if (a.startsWith('Entregar')) startCine(task.step === 1 ? 'door' : task.step === 2 ? 'bench' : 'finish');
+    if (a === 'pick') startCine('pickup');
+    else if (a === 'give') startCine(task.step === 1 ? 'door' : task.step === 2 ? 'bench' : 'finish');
     else if (st === 0) startCine('meet');
     else if (st === 4) startCine('end');
     else if (st >= 5) startCine('again');                      // (o jogo fechou durante a montagem: só a última fala e a montagem de novo)
@@ -159,8 +172,8 @@ export function createWorkshopStory(ctx) {
   function drivePrompt() {
     if (!on() || !task) return '';
     const T = TASKS[task.step];
-    if (!task.picked && vanNear(E.from[T.from])) return 'Buscar ' + T.item;
-    if (task.picked && vanNear(E.shop.front, 7.5)) return 'Entregar ' + T.item;
+    if (!task.picked && vanNear(E.from[T.from])) return pickTxt(task.step);
+    if (task.picked && vanNear(E.shop.front, 7.5)) return giveTxt(task.step);
     return '';
   }
   function driveAction() {
@@ -170,7 +183,7 @@ export function createWorkshopStory(ctx) {
     return true;
   }
   /** Objetivo na tela durante uma atividade (no lugar da pista da entrega normal). */
-  const objective = () => on() && task ? '🔧 Oficina: ' + TASKS[task.step].obj[task.picked ? 1 : 0] : '';
+  const objective = () => on() && task ? L('🔧 Oficina: ', '🔧 Workshop: ') + tx(T_(task.step, 'obj'))[task.picked ? 1 : 0] : '';
 
   // ---------- cenas (estado 'wstory'; câmera fixa dentro da oficina, menos na coleta) ----------
   /** Conversa: o jogador de frente para o K (o K vira o corpo para ele quando começa a falar). */
@@ -189,11 +202,11 @@ export function createWorkshopStory(ctx) {
     if (kind === 'meet') { placeK(K_DOOR); ws.doorPivot.rotation.y = 0.9; faceTalk(P_DOOR); S.face = null; }   // (o jogador já dentro, longe do arco da porta)
     if (kind === 'ask') faceTalk(st >= 2 ? P_BENCH : P_DOOR);
     if (kind === 'end' || kind === 'again') { placeK(K_BENCH); faceTalk(P_BENCH); }
-    if (kind === 'pickup') talkBox.show(TASKS[task.step].give.map(L), () => { task.picked = true; done(); }, HINT);
-    if (kind === 'ask') { const step = st; talkBox.show(TASKS[step].ask.map(L), () => { task = { step, picked: false }; done(); }, HINT); }
+    if (kind === 'pickup') talkBox.show(lines_(task.step, 'give'), () => { task.picked = true; done(); }, HINT);
+    if (kind === 'ask') { const step = st; talkBox.show(lines_(step, 'ask'), () => { task = { step, picked: false }; done(); }, HINT); }
     if (kind === 'end' || kind === 'again') {
       if (ctx.preload) ctx.preload();                                // a faixa da montagem fica pronta antes do tempo zero
-      talkBox.show(kind === 'end' ? W_END : W_END.slice(-1), () => {
+      talkBox.show(kind === 'end' ? W_END : W_LAST, () => {
         kGestureReset(k);                                            // (corte para a montagem)
         setStage(5); try { localStorage.setItem('adress.med.talk1', '1'); } catch (e) { /* */ }   // oficina concluída (salva antes da montagem)
         S = { kind: 'call', t: 0, phase: 0 }; ctx.onEnding();          // tempo zero: a chamada no celular (main.js conduz a montagem)

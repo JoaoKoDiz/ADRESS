@@ -3,6 +3,8 @@
 // seções separadas: "História secundária" (checkpoints) e "Missões e serviços do Modo Carreira" (reiniciar tudo / escolher os
 // bairros concluídos: missões completas e, nos Bairros 1–12, serviços concluídos). Não rouba o foco do teclado enquanto fechado.
 import { JOB_LAST, jobsLevelDone } from './jobs.js';
+import { L, loc, tx, onLang } from './i18n.js';
+// Troca de idioma com o painel aberto: redesenha no mesmo lugar (senha digitada, caixas marcadas, confirmação aberta e avisos).
 const CSS = `
 .lock-btn { position: absolute; right: clamp(10px, 1.4vw, 20px); bottom: clamp(10px, 1.6vh, 20px); z-index: 3;
   width: clamp(54px, 4.4vw, 68px); height: clamp(54px, 4.4vw, 68px); padding: 0; display: none; place-items: center;
@@ -68,7 +70,7 @@ const CSS = `
 `;
 
 const PASSWORD = '1225';
-const OFF_NOTE = 'Liberação de teste desligada: valem só os desbloqueios pelos serviços e pelas missões.';
+const OFF_NOTE = loc('Liberação de teste desligada: valem só os desbloqueios pelos serviços e pelas missões.', 'Test unlock off: only unlocks from jobs and missions count.');
 const LOCK_SVG = open => `<svg viewBox="0 0 24 24" aria-hidden="true">
   <path d="${open ? 'M7 11V7a5 5 0 0 1 9.6-2' : 'M7 11V7a5 5 0 0 1 10 0v4'}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
   <rect x="4" y="11" width="16" height="11" rx="2.5" fill="#fff"/><circle cx="12" cy="16" r="1.8" fill="#3a2a1a"/></svg>`;
@@ -86,30 +88,33 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
   btn.type = 'button';
   btn.className = 'lock-btn';
   btn.tabIndex = -1;
-  btn.title = 'Desbloquear bairros';
+  const paintTitle = () => { btn.title = L('Desbloquear bairros', 'Unlock neighborhoods'); };
+  paintTitle();
   btn.addEventListener('mousedown', e => e.preventDefault());
   stageEl.appendChild(btn);
 
   const panel = document.createElement('div');
   panel.className = 'lock-panel';
-  const PASS_HTML = `<h3>🔒 SENHA</h3>
+  const PASS_HTML = () => `<h3>🔒 ${L('SENHA', 'CODE')}</h3>
     <input type="password" inputmode="numeric" maxlength="8" autocomplete="off">
     <div class="msg"></div>
-    <div class="row"><button type="button" class="ghost" data-k="cancel">Cancelar</button><button type="button" data-k="ok">Desbloquear</button></div>`;
-  panel.innerHTML = `<div class="lock-card">${PASS_HTML}</div>`;
+    <div class="row"><button type="button" class="ghost" data-k="cancel">${L('Cancelar', 'Cancel')}</button><button type="button" data-k="ok">${L('Desbloquear', 'Unlock')}</button></div>`;
+  panel.innerHTML = `<div class="lock-card">${PASS_HTML()}</div>`;
   stageEl.appendChild(panel);
   const card = panel.querySelector('.lock-card');
   let field = panel.querySelector('input'), msg = panel.querySelector('.msg');
 
-  let open = false, shown = false;
+  let open = false, shown = false, view = 'pass';
+  const msgs = new WeakMap();                                    // aviso mostrado em cada .msg (loc: redesenhado na troca de idioma)
+  const setMsg = (el, text, ok) => { if (!el) return; msgs.set(el, { text, ok }); el.textContent = tx(text); el.className = ok ? 'msg ok' : 'msg'; };
   const paint = () => { const o = isUnlockedAll(); btn.dataset.open = o ? '1' : ''; btn.innerHTML = LOCK_SVG(o); };
   paint();
 
   function show() {
     card.classList.remove('dev'); confirmBox = null;
-    card.innerHTML = PASS_HTML; field = card.querySelector('input'); msg = card.querySelector('.msg');
+    card.innerHTML = PASS_HTML(); field = card.querySelector('input'); msg = card.querySelector('.msg'); view = 'pass';
     field.addEventListener('input', () => { field.value = field.value.replace(/\D/g, ''); });
-    open = true; field.value = ''; msg.textContent = ''; msg.className = 'msg';
+    open = true; field.value = ''; setMsg(msg, '', false);
     panel.classList.add('on');
     setTimeout(() => field.focus(), 0);
   }
@@ -118,10 +123,10 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
     if (field.value === PASSWORD) {
       onUnlock(); paint();
       if (cp || dev) { showDev(); return; }
-      msg.textContent = 'Todos os bairros desbloqueados!'; msg.className = 'msg ok';
+      setMsg(msg, loc('Todos os bairros desbloqueados!', 'All neighborhoods unlocked!'), true);
       setTimeout(close, 900);
     } else {
-      msg.textContent = 'Senha incorreta'; msg.className = 'msg';
+      setMsg(msg, loc('Senha incorreta', 'Wrong code'), false);
       field.value = ''; field.focus();
       card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
     }
@@ -131,38 +136,38 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
   let storyMsg = null, missMsg = null, confirmBox = null;
   function showDev() {
     const cur = cp ? cp.current() : -1;
-    const storyHtml = cp ? `<section class="dev-sec story"><h4>História secundária <small>CHECKPOINTS</small></h4>
-        <div class="cps">${cp.names.map((n, i) => `<button type="button" data-cp="${i}" class="${i === cur ? 'cur' : ''}">${i + 1}. ${n}</button>`).join('')}</div>
+    const storyHtml = cp ? `<section class="dev-sec story"><h4>${L('História secundária', 'Side story')} <small>CHECKPOINTS</small></h4>
+        <div class="cps">${cp.names.map((n, i) => `<button type="button" data-cp="${i}" class="${i === cur ? 'cur' : ''}">${i + 1}. ${tx(n)}</button>`).join('')}</div>
         <div class="msg ok" data-m="story"></div></section>` : '';
-    const missHtml = dev ? `<section class="dev-sec miss"><h4>Missões e serviços do Modo Carreira <small>CARREIRA</small></h4>
-        <button type="button" class="dev-reset" data-k="reset">Reiniciar missões e serviços</button>
-        <div class="dev-help">Selecione os bairros que devem ficar concluídos: todas as missões completas e, nos Bairros 1 a 12, todos os serviços (sem pagamento).</div>
-        <div class="dev-levels">${dev.levels().map(L => { const ok = canMark(L); return `<label class="dev-lv${ok ? '' : ' off'}"><input type="checkbox" data-lv="${L.i}"${ok && isDone(L.i) ? ' checked' : ''}${ok ? '' : ' disabled'}>
-          <span>${L.label}</span>${L.has ? '' : `<span class="none">${ok ? 'Só serviços' : 'Sem missões'}</span>`}</label>`; }).join('')}</div>
-        <div class="dev-row"><label class="dev-all"><input type="checkbox" data-k="devall"${dev.devOpen() ? ' checked' : ''}> Todos os bairros liberados para teste (não conclui missões nem serviços)</label>
-          <button type="button" data-k="apply">Aplicar seleção</button></div>
+    const missHtml = dev ? `<section class="dev-sec miss"><h4>${L('Missões e serviços do Modo Carreira', 'Career missions and jobs')} <small>${L('CARREIRA', 'CAREER')}</small></h4>
+        <button type="button" class="dev-reset" data-k="reset">${L('Reiniciar missões e serviços', 'Reset missions and jobs')}</button>
+        <div class="dev-help">${L('Selecione os bairros que devem ficar concluídos: todas as missões completas e, nos Bairros 1 a 12, todos os serviços (sem pagamento).', 'Select the neighborhoods that should be complete: every mission done and, in Neighborhoods 1–12, every job (unpaid).')}</div>
+        <div class="dev-levels">${dev.levels().map(lv => { const ok = canMark(lv); return `<label class="dev-lv${ok ? '' : ' off'}"><input type="checkbox" data-lv="${lv.i}"${ok && isDone(lv.i) ? ' checked' : ''}${ok ? '' : ' disabled'}>
+          <span>${tx(lv.label)}</span>${lv.has ? '' : `<span class="none">${ok ? L('Só serviços', 'Jobs only') : L('Sem missões', 'No missions')}</span>`}</label>`; }).join('')}</div>
+        <div class="dev-row"><label class="dev-all"><input type="checkbox" data-k="devall"${dev.devOpen() ? ' checked' : ''}> ${L('Todos os bairros liberados para teste (não conclui missões nem serviços)', 'All neighborhoods unlocked for testing (doesn\'t complete missions or jobs)')}</label>
+          <button type="button" data-k="apply">${L('Aplicar seleção', 'Apply selection')}</button></div>
         <div class="msg ok" data-m="miss"></div>
-        <div class="dev-confirm"><div><p>Reiniciar as missões e os serviços de todos os bairros? Tudo voltará a ficar incompleto e a carteira será zerada. As compras do Shop e o progresso da história secundária serão mantidos.</p>
-          <div class="row"><button type="button" class="ghost" data-k="no">Cancelar</button><button type="button" data-k="yes">Reiniciar</button></div></div></div>
+        <div class="dev-confirm"><div><p>${L('Reiniciar as missões e os serviços de todos os bairros? Tudo voltará a ficar incompleto e a carteira será zerada. As compras do Shop e o progresso da história secundária serão mantidos.', 'Reset missions and jobs in every neighborhood? Everything goes back to incomplete and the wallet is emptied. Shop purchases and side-story progress are kept.')}</p>
+          <div class="row"><button type="button" class="ghost" data-k="no">${L('Cancelar', 'Cancel')}</button><button type="button" data-k="yes">${L('Reiniciar', 'Reset')}</button></div></div></div>
       </section>` : '';
-    card.classList.add('dev');
-    card.innerHTML = `<h3>PAINEL DE DESENVOLVIMENTO</h3><div class="dev-note"></div>${storyHtml}${missHtml}
-      <div class="dev-close"><button type="button" class="ghost" data-k="cancel">Fechar</button></div>`;
+    card.classList.add('dev'); view = 'dev';
+    card.innerHTML = `<h3>${L('PAINEL DE DESENVOLVIMENTO', 'DEVELOPER PANEL')}</h3><div class="dev-note"></div>${storyHtml}${missHtml}
+      <div class="dev-close"><button type="button" class="ghost" data-k="cancel">${L('Fechar', 'Close')}</button></div>`;
     storyMsg = card.querySelector('[data-m="story"]'); missMsg = card.querySelector('[data-m="miss"]'); confirmBox = card.querySelector('.dev-confirm');
     msg = storyMsg || missMsg; field = { blur() {}, focus() {}, value: '' };
     paintNote();
   }
-  const paintNote = () => { const n = card.querySelector('.dev-note'); if (n) n.textContent = isUnlockedAll() ? 'Todos os bairros liberados para teste (liberação de desenvolvimento).' : OFF_NOTE; };
+  const paintNote = () => { const n = card.querySelector('.dev-note'); if (n) n.textContent = isUnlockedAll() ? L('Todos os bairros liberados para teste (liberação de desenvolvimento).', 'All neighborhoods unlocked for testing (developer unlock).') : tx(OFF_NOTE); };
   // bairro marcável: tem missões ou (Bairros 1–12) serviços; concluído = missões completas ou serviços concluídos
   const canMark = L => L.has || L.i <= JOB_LAST;
   const isDone = i => dev.completed(i) || (i <= JOB_LAST && jobsLevelDone(i));
-  const say = (el, text) => { if (el) { el.textContent = text; el.className = 'msg ok'; } };
+  const say = (el, text) => setMsg(el, text, true);
   const refreshChecks = () => card.querySelectorAll('[data-lv]').forEach(c => { if (!c.disabled) c.checked = isDone(+c.dataset.lv); });
   btn.addEventListener('click', () => { btn.blur(); if (!open) show(); });
   panel.addEventListener('change', e => {
     if (dev && e.target.dataset && e.target.dataset.k === 'devall') {
       dev.setDevOpen(e.target.checked); paint(); paintNote();
-      say(missMsg, e.target.checked ? 'Todos os bairros liberados para teste.' : OFF_NOTE);
+      say(missMsg, e.target.checked ? loc('Todos os bairros liberados para teste.', 'All neighborhoods unlocked for testing.') : OFF_NOTE);
     }
   });
   panel.addEventListener('click', e => {
@@ -170,7 +175,7 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
     if (c !== undefined && cp) {                                          // checkpoint da história (não mexe nas missões)
       cp.apply(+c);
       card.querySelectorAll('.cps button').forEach(b => b.classList.toggle('cur', b.dataset.cp === c));
-      say(storyMsg || msg, 'Checkpoint aplicado: ' + cp.names[+c]); return;
+      const nm = cp.names[+c]; say(storyMsg || msg, loc('Checkpoint aplicado: ' + tx(nm, 'pt'), 'Checkpoint applied: ' + tx(nm, 'en'))); return;
     }
     if (k === 'reset' && confirmBox) { confirmBox.classList.add('on'); return; }
     if (k === 'no' && confirmBox) { confirmBox.classList.remove('on'); return; }
@@ -178,12 +183,13 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
       dev.resetAll(); confirmBox.classList.remove('on'); refreshChecks();
       const all = card.querySelector('[data-k="devall"]'); if (all) all.checked = dev.devOpen();
       paint(); paintNote();
-      say(missMsg, 'Missões, serviços e carteira reiniciados: só o Bairro 1 está desbloqueado. As compras do Shop foram mantidas.'); return;
+      say(missMsg, loc('Missões, serviços e carteira reiniciados: só o Bairro 1 está desbloqueado. As compras do Shop foram mantidas.', 'Missions, jobs and wallet reset: only Neighborhood 1 is unlocked. Shop purchases were kept.')); return;
     }
     if (k === 'apply' && dev) {
       const sel = new Set([...card.querySelectorAll('[data-lv]')].filter(x => x.checked && !x.disabled).map(x => +x.dataset.lv));
       dev.apply(sel); refreshChecks(); paint(); paintNote();
-      say(missMsg, sel.size ? `Seleção aplicada: ${sel.size} bairro${sel.size > 1 ? 's' : ''} concluído${sel.size > 1 ? 's' : ''}.` : 'Seleção aplicada: nenhum bairro concluído.');
+      const n = sel.size;
+      say(missMsg, n ? loc(`Seleção aplicada: ${n} bairro${n > 1 ? 's' : ''} concluído${n > 1 ? 's' : ''}.`, `Selection applied: ${n} neighborhood${n > 1 ? 's' : ''} complete.`) : loc('Seleção aplicada: nenhum bairro concluído.', 'Selection applied: no neighborhoods complete.'));
       return;
     }
     if (k === 'ok') submit();
@@ -199,6 +205,28 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
     e.stopPropagation();
     if (e.key === 'Enter' && field.addEventListener) submit();
     else if (e.key === 'Escape') { if (confirmBox && confirmBox.classList.contains('on')) confirmBox.classList.remove('on'); else close(); }
+  });
+  // troca de idioma: o mesmo painel, no mesmo estado
+  onLang(() => {
+    paintTitle();
+    if (!open) return;
+    if (view === 'pass') {
+      const v = field.value, m = msgs.get(msg), focused = document.activeElement === field;
+      card.innerHTML = PASS_HTML(); field = card.querySelector('input'); msg = card.querySelector('.msg');
+      field.addEventListener('input', () => { field.value = field.value.replace(/\D/g, ''); });
+      field.value = v; if (m) setMsg(msg, m.text, m.ok);
+      if (focused) field.focus();
+      return;
+    }
+    const checks = new Map([...card.querySelectorAll('[data-lv]')].map(c => [c.dataset.lv, c.checked]));
+    const all = card.querySelector('[data-k="devall"]'), allOn = all ? all.checked : null;
+    const conf = !!(confirmBox && confirmBox.classList.contains('on')), sm = storyMsg && msgs.get(storyMsg), mm = missMsg && msgs.get(missMsg), top = card.scrollTop;
+    showDev();
+    card.querySelectorAll('[data-lv]').forEach(c => { if (checks.has(c.dataset.lv)) c.checked = checks.get(c.dataset.lv); });
+    const all2 = card.querySelector('[data-k="devall"]'); if (all2 && allOn !== null) all2.checked = allOn;
+    if (conf && confirmBox) confirmBox.classList.add('on');
+    if (sm) setMsg(storyMsg, sm.text, sm.ok); if (mm) setMsg(missMsg, mm.text, mm.ok);
+    card.scrollTop = top;
   });
   return {
     get isOpen() { return open; },

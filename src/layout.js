@@ -49,6 +49,7 @@ import { planGarden } from './gardenPlan.js';
 import { planMoon } from './moonPlan.js';
 import { Vector3 as THREE_V } from 'three';
 import { FRAME } from './moonFrame.js';
+import { STOP_EN } from './i18n/en/names.js';                         // nomes das paradas do bonde em inglês (placas)
 // Posto de gasolina, em coordenadas locais do modelo (origem no canto noroeste do lote da esquerda, frente +Z).
 // A van entra nele: só a loja, as ilhas das bombas, os pilares da cobertura, o totem, o calibrador e a lixeira barram.
 export const GAS_W = LOT * 2 + ROAD;
@@ -219,7 +220,8 @@ function setupRail(kind) {
   // Cada parada tem lotes "anfitriões" em ordem de preferência (o lote junto da ponta do percurso, onde o bonde para; depois o
   // vizinho mais perto): `arrangeRailStops` garante, a cada partida, que o anfitrião escolhido seja um prédio residencial
   // (só troca lotes de lugar; a composição não muda). edge: lado do lote voltado para a rua dos trilhos; l: posição ao longo dele.
-  const st = (name, hosts) => ({ name, hosts, host: 0, x: 0, z: 0, ry: 0 });
+  // name = nome em português (como na placa; também é a chave das pistas e da retirada); en = o mesmo nome em inglês (STOP_EN)
+  const st = (name, hosts) => ({ name, en: STOP_EN[name] || name, hosts, host: 0, x: 0, z: 0, ry: 0 });
   const defs = [
     { P: [[rc(1) + STEP / 2, rc(0)], [rc(3), rc(0)], [rc(3), rc(3)], [rc(6), rc(3)], [rc(6), rc(6)], [rc(4) + 5, rc(6)]],
       stops: [st('PARADA ENTRADA', [{ slot: 1, edge: 'N', l: 11 }, { slot: 2, edge: 'N', l: 3 }]),

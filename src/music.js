@@ -1,6 +1,8 @@
 // Música de fundo (assets/musica-fundo.mp3, ao lado do index.html). Pausar/continuar só pelo botão
 // (canto inferior esquerdo): tocando mostra ⏸ (clicar pausa); pausada mostra ♪ (clicar continua).
 // Começa no primeiro toque de tecla/clique (regra dos navegadores).
+// Títulos e artistas das faixas nunca são traduzidos (os créditos aceitam loc só por segurança).
+import { L, tx, onLang } from './i18n.js';
 const CSS = `
 .music-btn { position: absolute; left: calc(clamp(10px, 1.4vw, 20px) + 7.6em); bottom: clamp(10px, 1.6vh, 20px); z-index: 3;
   display: flex; align-items: center; justify-content: center; width: 2.9em; height: 2.9em; padding: 0;
@@ -56,7 +58,7 @@ export function createMusic(stageEl, src = 'assets/musica-fundo.mp3') {
     const on = override ? override.on : isOn();
     btn.dataset.on = on ? '1' : '0';
     btn.innerHTML = on ? PAUSE : NOTE;
-    btn.title = on ? 'Pausar a música' : 'Continuar a música';
+    btn.title = on ? L('Pausar a música', 'Pause music') : L('Continuar a música', 'Resume music');
     btn.setAttribute('aria-label', btn.title);
   };
   const play = () => { if (blocked) return; const p = audio.play(); if (p && p.catch) p.catch(() => {}); };
@@ -70,7 +72,7 @@ export function createMusic(stageEl, src = 'assets/musica-fundo.mp3') {
   }
   btn.addEventListener('mousedown', e => e.preventDefault());
   btn.addEventListener('click', () => { btn.blur(); if (override) { override.toggle(); paint(); } else toggle(); });
-  paint();
+  paint(); onLang(() => paint());
   stageEl.appendChild(btn);
   // nome da faixa tocando agora ("Título — Autor"; sem autor cadastrado, só o título)
   const now = document.createElement('div'); now.className = 'music-now'; stageEl.appendChild(now);
@@ -116,12 +118,13 @@ export function createMusic(stageEl, src = 'assets/musica-fundo.mp3') {
     setLift(on) { now.classList.toggle('lift', !!on); },
     /** Mostra o que está tocando ({ title, author? }) ou esconde (null). */
     setNowPlaying(info) {
-      const t = info && info.title ? info.title + '|' + (info.author || '') : null;
+      const ti = info ? tx(info.title) : null, au = info ? tx(info.author) : null;
+      const t = ti ? ti + '|' + (au || '') : null;
       if (t === nowText) return;
       nowText = t; now.classList.toggle('on', !!t);
       now.innerHTML = '';                                            // 2 linhas: título (destaque) e compositor (menor)
       if (!t) return;
-      for (const [cls, txt] of [['mn-t', info.title], ['mn-a', info.author]]) if (txt) { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; now.appendChild(sp); }
+      for (const [cls, txt] of [['mn-t', ti], ['mn-a', au]]) if (txt) { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; now.appendChild(sp); }
     },
     /** Redesenha o ícone (o estado da faixa da cena mudou). */
     refresh: () => paint(),

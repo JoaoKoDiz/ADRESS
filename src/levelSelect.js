@@ -1,8 +1,11 @@
 // Modo Livre: escolha do bairro. Páginas de 8 cartões creme (4×2), setas laterais para trocar de página com as miniaturas; setas ou clique selecionam; botão "Jogar no Bairro N" ou E/Enter joga.
 import { renderMiniThumbnails } from './careerMap.js';
 import { renderExtraThumbs } from './extraThumbs.js';
+import { L, loc, tx, onLang, localizeDom } from './i18n.js';
+import { HOOD_EN, hoodTitle } from './hoodNames.js';
+// Troca de idioma com a tela aberta: redesenha os textos no lugar (mesma página, mesmo cartão selecionado, janela "i" aberta ou não).
 
-const XTITLES = ['Rigidez', 'Maledicência', 'Covardia', 'Sacrifício'];   // os 4 níveis extras (só título, sem subtítulo)
+const XTITLES = [loc('Rigidez', 'Rigidity'), loc('Maledicência', 'Slander'), loc('Covardia', 'Cowardice'), loc('Sacrifício', 'Sacrifice')];   // os 4 níveis extras (só título, sem subtítulo)
 
 const CSS = `
 .lsel { position: fixed; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -62,6 +65,8 @@ const CSS = `
 .lsel-card.soon .ph { width: 100%; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
   font-weight: 900; font-size: clamp(14px, min(1.5vw, 2.6vh), 24px); color: #8a6a44; letter-spacing: .04em; }
 body.lsel-on .title-play, body.lsel-on .title-driver { visibility: hidden; }   /* atrás, só o bairro desfocado */
+/* inglês: "NEIGHBORHOOD 24" é mais longo que "BAIRRO 24" — sem espaçamento extra para caber numa linha como no português */
+html:lang(en) .lsel-card .lbl { letter-spacing: 0; }
 .lsel-play { margin-top: clamp(4px, 1vh, 12px); padding: .45em 2.2em; border: 4px solid #fff3d6; border-radius: 999px; background: #ff7a1a; color: #fff;
   font: 900 clamp(18px, min(2.2vw, 4vh), 36px) "Trebuchet MS","Segoe UI",system-ui,sans-serif; cursor: pointer;
   box-shadow: 0 5px 0 #a8480b, 0 10px 22px rgba(0,0,0,.28); }
@@ -76,6 +81,8 @@ body.lsel-on .title-play, body.lsel-on .title-driver { visibility: hidden; }   /
   .lsel-grid { order: -1; flex-basis: 100%; grid-template-columns: repeat(2, min(42vw, 23vh)); justify-content: center; gap: 9px 12px; }
   .lsel-card img { aspect-ratio: 16 / 10; }
   .lsel-card .lbl { font-size: 14px; padding: 0 .7em .5em; }
+  html:lang(en) .lsel-card .lbl { font-size: 12.5px; padding: 0 .6em .5em; }
+  html:lang(en) .lsel-card .lbl small { font-size: .88em; }
   .lsel-card.soon .ph { aspect-ratio: 16 / 10; }
   .lsel-card.sel { transform: scale(1.03); }
   /* o "i" fica ao lado da seta (acima dela cobria um cartão) */
@@ -92,15 +99,18 @@ body.touch-on .lsel-info { width: 36px; height: 36px; font-size: 19px; }
   .lsel h2 { font-size: 22px; }
   .lsel-grid { grid-template-columns: repeat(4, min(20vw, 25vh)); }
   .lsel-card .lbl { font-size: 12px; }
+  html:lang(en) .lsel-card .lbl { font-size: 10.5px; padding: 0 .55em .5em; }
+  html:lang(en) .lsel-card .lbl small { font-size: .9em; }
   .lsel-card.xtra .xt { font-size: 12px; letter-spacing: 0; }   /* "Maledicência" cabe no cartão estreito */
   .lsel-hint { display: none; }
   .lsel-play { margin-top: 0; font-size: 17px; }
 }
 `;
-// nomes dos bairros (só nesta tela do Modo Livre)
-export const NAMES = ['Bairro Raízes', 'Bairro Horizontes', 'Bairro Constância', 'Bairro Veredas', 'Bairro Ofício', 'Bairro Mirante', 'Bairro Altitude', 'Bairro Ápice', 'Bairro Encostas', 'Veneza', 'Bairro Travessia', 'Bairro Trilhos', 'Bairro Morro', 'Bairro Fluxo', 'Bairro Colheita', 'Bairro Nevasca', 'Bairro Jardins', 'Bairro Modernista', 'Bairro Penumbra', 'Lua', 'Bairro Operário', 'Bairro Bosque', 'Bairro Cachoeira', 'Bairro Medieval'];   // 18: reservado
+// nomes dos bairros (só nesta tela do Modo Livre); loc(pt, en) — inglês pelo glossário (docs/I18N_GLOSSARIO.md)
+const PT_NAMES = ['Bairro Raízes', 'Bairro Horizontes', 'Bairro Constância', 'Bairro Veredas', 'Bairro Ofício', 'Bairro Mirante', 'Bairro Altitude', 'Bairro Ápice', 'Bairro Encostas', 'Veneza', 'Bairro Travessia', 'Bairro Trilhos', 'Bairro Morro', 'Bairro Fluxo', 'Bairro Colheita', 'Bairro Nevasca', 'Bairro Jardins', 'Bairro Modernista', 'Bairro Penumbra', 'Lua', 'Bairro Operário', 'Bairro Bosque', 'Bairro Cachoeira', 'Bairro Medieval'];   // 18: reservado
+export const NAMES = PT_NAMES.map((n, i) => loc(n, HOOD_EN[i]));
 // título do cartão (o Nível 10, Veneza, é especial: "NÍVEL 10" em vez de "BAIRRO 10")
-const TITLE = i => (i === 9 ? 'NÍVEL ' : 'BAIRRO ') + (i + 1);
+const TITLE = hoodTitle;
 const COLS = 4, PER = 8;                    // 8 por página (4×2; 2×4 no celular em pé); as páginas seguem sozinhas conforme entram bairros
 
 export function createLevelSelect(onPick, onExtraPick) {
@@ -109,16 +119,13 @@ export function createLevelSelect(onPick, onExtraPick) {
   document.head.appendChild(style);
   const el = document.createElement('div');
   el.className = 'lsel';
-  el.innerHTML = '<h2>Escolha o bairro</h2><div class="lsel-row"><button type="button" class="lsel-arrow prev" aria-label="Página anterior">&#8592;</button>' +
-    '<div class="lsel-grid"></div><div class="lsel-nextwrap"><button type="button" class="lsel-info" aria-label="Sobre os próximos bairros">i</button>' +
-    '<button type="button" class="lsel-arrow next" aria-label="Próxima página">&#8594;</button></div></div><button type="button" class="lsel-play"></button>' +
-    '<div class="lsel-hint"><b>←</b><b>↑</b><b>↓</b><b>→</b> Escolher &nbsp;·&nbsp; <b>E</b> Jogar</div>' +
-    '<div class="lsel-modal" role="dialog" aria-modal="true" aria-labelledby="lsel-modal-title"><div class="lsel-modal-box"><h3 id="lsel-modal-title">Além das entregas</h3>' +
-    '<p>Se você concluiu os 24 bairros, pode ficar tranquilo: a jornada principal está completa.</p>' +
-    '<p>Os próximos quatro níveis pertencem exclusivamente à história secundária. São extras opcionais para quem, ao longo do caminho, decidiu olhar além das entregas e acompanhar os pequenos detalhes.</p>' +
-    '<p>Você não precisa completá-los para considerar sua jornada de entregador concluída. Mas, para quem quiser descobrir um pouco mais, a história ainda continua.</p>' +
-    '<button type="button" class="lsel-modal-ok">Entendi</button></div></div>';
+  el.innerHTML = '<h2 data-en="Pick a neighborhood">Escolha o bairro</h2><div class="lsel-row"><button type="button" class="lsel-arrow prev" aria-label="Página anterior" data-en-aria-label="Previous page">&#8592;</button>' +
+    '<div class="lsel-grid"></div><div class="lsel-nextwrap"><button type="button" class="lsel-info" aria-label="Sobre os próximos bairros" data-en-aria-label="About the next neighborhoods">i</button>' +
+    '<button type="button" class="lsel-arrow next" aria-label="Próxima página" data-en-aria-label="Next page">&#8594;</button></div></div><button type="button" class="lsel-play"></button>' +
+    '<div class="lsel-hint" data-en="<b>←</b><b>↑</b><b>↓</b><b>→</b> Choose &nbsp;·&nbsp; <b>E</b> Play"><b>←</b><b>↑</b><b>↓</b><b>→</b> Escolher &nbsp;·&nbsp; <b>E</b> Jogar</div>' +
+    '<div class="lsel-modal" role="dialog" aria-modal="true" aria-labelledby="lsel-modal-title"><div class="lsel-modal-box"></div></div>';
   document.body.appendChild(el);
+  localizeDom(el);
   const grid = el.querySelector('.lsel-grid'), playBtn = el.querySelector('.lsel-play');
   playBtn.tabIndex = -1;
   playBtn.addEventListener('mousedown', e => e.preventDefault());
@@ -128,22 +135,35 @@ export function createLevelSelect(onPick, onExtraPick) {
   prevBtn.addEventListener('click', () => goPage(page - 1));
   nextBtn.addEventListener('click', () => { if (!nextBtn.disabled) goPage(page + 1); });
   // última página: a seta → fica cinza e desativada; o "i" acima dela abre a janela "Além das entregas" (fecha com Entendi, E/Enter ou Esc; continua na mesma página)
-  const nextWrap = el.querySelector('.lsel-nextwrap'), infoBtn = el.querySelector('.lsel-info'), modal = el.querySelector('.lsel-modal'), okBtn = el.querySelector('.lsel-modal-ok');
-  for (const b of [infoBtn, okBtn]) { b.tabIndex = -1; b.addEventListener('mousedown', e => e.preventDefault()); }
+  const nextWrap = el.querySelector('.lsel-nextwrap'), infoBtn = el.querySelector('.lsel-info'), modal = el.querySelector('.lsel-modal');
+  for (const b of [infoBtn]) { b.tabIndex = -1; b.addEventListener('mousedown', e => e.preventDefault()); }
   const openInfo = () => modal.classList.add('on'), closeInfo = () => modal.classList.remove('on');
   infoBtn.addEventListener('click', openInfo);
-  okBtn.addEventListener('click', closeInfo);
   addEventListener('keydown', e => {                       // Esc fecha só a janela (sem abrir o menu de opções)
     if (e.code === 'Escape' && modal.classList.contains('on')) { e.stopImmediatePropagation(); closeInfo(); }
   }, true);
   let cards = null, sel = 0, page = 0, COUNT = 0, extra = false, onExtra = false, xOpen = 1, xImgs = null, xAlso = [];
-  const INFO0 = modal.querySelector('.lsel-modal-box').innerHTML;
-  const INFO_EXTRA = '<h3 id="lsel-modal-title">Além das entregas</h3><p>Se você completou as cinco missões de cada um dos 24 bairros, sua jornada de entregador está completa.</p>' +
+  // janela "Além das entregas" (antes e depois do temporal)
+  const INFO0 = () => L('<h3 id="lsel-modal-title">Além das entregas</h3>' +
+    '<p>Se você concluiu os 24 bairros, pode ficar tranquilo: a jornada principal está completa.</p>' +
+    '<p>Os próximos quatro níveis pertencem exclusivamente à história secundária. São extras opcionais para quem, ao longo do caminho, decidiu olhar além das entregas e acompanhar os pequenos detalhes.</p>' +
+    '<p>Você não precisa completá-los para considerar sua jornada de entregador concluída. Mas, para quem quiser descobrir um pouco mais, a história ainda continua.</p>' +
+    '<button type="button" class="lsel-modal-ok">Entendi</button>',
+  '<h3 id="lsel-modal-title">Beyond the Deliveries</h3>' +
+    '<p>If you’ve finished all 24 neighborhoods, rest easy: the main journey is complete.</p>' +
+    '<p>The next four levels belong only to the side story. They’re optional extras for those who, along the way, chose to look beyond the deliveries and follow the little details.</p>' +
+    '<p>You don’t need to complete them to call your courier journey finished. But for anyone who wants to find out a little more, the story isn’t over yet.</p>' +
+    '<button type="button" class="lsel-modal-ok">Got it</button>');
+  const INFO_EXTRA = () => L('<h3 id="lsel-modal-title">Além das entregas</h3><p>Se você completou as cinco missões de cada um dos 24 bairros, sua jornada de entregador está completa.</p>' +
     '<p>Os quatro níveis seguintes pertencem exclusivamente à história secundária e agora estão disponíveis para você.</p>' +
     '<p>Eles são extras opcionais e não são necessários para concluir o jogo principal. São a continuação do caminho que você escolheu acompanhar além das entregas.</p>' +
-    '<button type="button" class="lsel-modal-ok">Entendi</button>';
+    '<button type="button" class="lsel-modal-ok">Entendi</button>',
+  '<h3 id="lsel-modal-title">Beyond the Deliveries</h3><p>If you’ve completed all five missions in each of the 24 neighborhoods, your courier journey is complete.</p>' +
+    '<p>The next four levels belong only to the side story, and they’re open to you now.</p>' +
+    '<p>They’re optional extras, not needed to finish the main game. They continue the path you chose to follow beyond the deliveries.</p>' +
+    '<button type="button" class="lsel-modal-ok">Got it</button>');
   function setInfo() {
-    const box = modal.querySelector('.lsel-modal-box'); box.innerHTML = extra ? INFO_EXTRA : INFO0;
+    const box = modal.querySelector('.lsel-modal-box'); box.innerHTML = extra ? INFO_EXTRA() : INFO0();
     const ok = box.querySelector('.lsel-modal-ok'); ok.tabIndex = -1; ok.addEventListener('mousedown', e => e.preventDefault()); ok.addEventListener('click', closeInfo);
   }
   /** Página dos 4 níveis extras (posições 25–28): 4 cartões brancos e altos, o 1º abre a introdução do extra 1; os outros ainda sem conteúdo. */
@@ -153,7 +173,7 @@ export function createLevelSelect(onPick, onExtraPick) {
     onExtra = true; page = pages(); grid.textContent = ''; grid.classList.add('extra');
     if (!xImgs) { try { xImgs = renderExtraThumbs(); } catch (e) { console.error('[levelSelect] imagens dos extras:', e); xImgs = [null, null, null, null]; } }
     for (let k = 0; k < 4; k++) { const c = document.createElement('div'); c.className = 'lsel-card xtra'; c.dataset.level = String(24 + k); if (h > 0) c.style.height = h + 'px'; grid.appendChild(c);
-      c.innerHTML = `<div class="xi">${xImgs[k] ? `<img src="${xImgs[k]}" alt="">` : ''}</div><div class="xt">${XTITLES[k]}</div>`;
+      c.innerHTML = `<div class="xi">${xImgs[k] ? `<img src="${xImgs[k]}" alt="">` : ''}</div><div class="xt">${tx(XTITLES[k])}</div>`;
       if (k < xOpen || xAlso.includes(k)) { c.classList.add('x1'); c.addEventListener('click', () => onExtraPick && onExtraPick(k)); } }   // liberados: o 1º sempre; o 2º depois do 1º (ainda reservado)   // o 1º extra já tem a introdução
     prevBtn.classList.remove('off'); nextWrap.classList.add('gone'); playBtn.classList.add('gone');
   }
@@ -163,7 +183,7 @@ export function createLevelSelect(onPick, onExtraPick) {
 
   function paint() {
     if (Math.floor(sel / PER) !== page) showPage(Math.floor(sel / PER));
-    cards.forEach((c, i) => c && c.classList.toggle('sel', i === sel)); playBtn.textContent = sel === 9 ? 'Jogar em Veneza' : `Jogar no Bairro ${sel + 1}`;
+    cards.forEach((c, i) => c && c.classList.toggle('sel', i === sel)); playBtn.textContent = sel === 9 ? L('Jogar em Veneza', 'Play in Venice') : L(`Jogar no Bairro ${sel + 1}`, `Play Neighborhood ${sel + 1}`);
   }
   /** Mostra os 8 espaços da página p: bairros disponíveis e, no resto, cartões "Em breve" (não selecionáveis). */
   function showPage(p) {
@@ -174,7 +194,7 @@ export function createLevelSelect(onPick, onExtraPick) {
       if (i < COUNT && cards[i]) { grid.appendChild(cards[i]); continue; }
       const c = document.createElement('div');
       c.className = 'lsel-card soon';
-      c.innerHTML = '<div class="ph">Em breve</div><div class="lbl">&nbsp;<small>&nbsp;</small></div>';
+      c.innerHTML = `<div class="ph">${L('Em breve', 'Coming soon')}</div><div class="lbl">&nbsp;<small>&nbsp;</small></div>`;
       grid.appendChild(c);
     }
     prevBtn.classList.toggle('off', page === 0);
@@ -191,6 +211,16 @@ export function createLevelSelect(onPick, onExtraPick) {
     if (!cards[sel]) { const ok = cards.map((c, i) => (c && Math.floor(i / PER) === p ? i : -1)).filter(i => i >= 0); if (!ok.length) return; sel = ok.reduce((a, b) => (Math.abs(b - sel) < Math.abs(a - sel) ? b : a)); }
     showPage(p); paint();
   }
+  function label(c, i) { c.querySelector('.lbl').innerHTML = `${TITLE(i)}<small>${tx(NAMES[i]) || ''}</small>`; }
+  // troca de idioma: textos no lugar (os cartões, as miniaturas, a página e a seleção ficam)
+  setInfo();
+  onLang(() => {
+    localizeDom(el); setInfo();
+    if (cards) cards.forEach((c, i) => c && label(c, i));
+    grid.querySelectorAll('.lsel-card.soon .ph').forEach(p => { p.textContent = L('Em breve', 'Coming soon'); });
+    grid.querySelectorAll('.lsel-card.xtra').forEach(c => { const t = c.querySelector('.xt'); if (t) t.textContent = tx(XTITLES[+c.dataset.level - 24]); });
+    if (cards && !onExtra) paint();
+  });
   function build() {
     const urls = renderMiniThumbnails();
     COUNT = urls.length;
@@ -198,7 +228,7 @@ export function createLevelSelect(onPick, onExtraPick) {
       if (!u) return null;                                                 // espaço reservado: aparece como "Em breve"
       const c = document.createElement('div');
       c.className = 'lsel-card';
-      c.innerHTML = `<img src="${u}" alt=""><div class="lbl">${TITLE(i)}<small>${NAMES[i] || ''}</small></div>`;
+      c.innerHTML = `<img src="${u}" alt=""><div class="lbl"></div>`; label(c, i);
       c.addEventListener('click', () => { sel = i; paint(); });            // clique seleciona; o botão (ou E) joga
       c.addEventListener('dblclick', () => { sel = i; paint(); onPick(i); });
       return c;

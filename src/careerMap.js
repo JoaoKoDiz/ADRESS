@@ -3,13 +3,24 @@
 // A recua, D avança. Perto de um bairro aparece "E — Jogar". (Todas as fases levam à mesma partida, por enquanto.)
 import * as THREE from 'three';
 import { createVan } from './van.js';
-import { box, cone, sphere, cyl, torus, at, mat, textTexture, bakeStatic } from './models/kit.js';
+import { box, cone, sphere, cyl, torus, at, mat, textTexture, bakeStatic, relangTexture } from './models/kit.js';
 import { ROOF_COL, WALL_COL } from './data.js';
 import { LEVEL_NAMES, MISSIONS } from './missions.js';
 import { MINI_MODULES } from './minis/index.js';
 import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney, formatCoins } from './jobs.js';
 import { buildFigure, animatePerson } from './models/resident.js';
 import { createRide, BITEHOP, BITEHOP_CREAM } from './models/twoWheel.js';
+import { L, tx, isLoc, getLang, onLang, fmtInt } from './i18n.js';
+import { HOOD_EN, hoodTitle, hoodLabel } from './hoodNames.js';
+// Inglês: placas e quadros redesenhados na troca de idioma (relangTexture); balão e carteira refeitos na hora.
+const ROLE_EN = { bike: 'Neighborhood Courier', moto: 'BiteHop Rider', van: 'Ipê Post Carrier' };   // (se ROLE_NAME ainda não for bilíngue)
+const hoodName = l => { const n = LEVEL_NAMES[l]; if (!n) return ''; return isLoc(n) ? tx(n) : L(n, HOOD_EN[l] || n); };
+/** Escreve `text` centrado, reduzindo a fonte até caber em maxW (as placas em inglês são mais longas). */
+function fitFill(g, text, x, y, maxW, px, weight = 'bold') {
+  let s = px;
+  for (;;) { g.font = `${weight} ${s}px "Trebuchet MS", sans-serif`; if (g.measureText(text).width <= maxW || s <= 30) break; s -= 2; }
+  g.fillText(text, x, y);
+}
 
 const ROAD_W = 6;
 const SPEED = 14;                 // unidades por segundo ao longo da estrada
@@ -719,15 +730,39 @@ function tree(x, z, s) {
 function boardTexture(gray = false) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 200;
-  const g = c.getContext('2d');
-  g.fillStyle = gray ? '#7d7d7d' : '#8a5a36'; g.fillRect(0, 0, 512, 200);
-  g.fillStyle = gray ? '#d6d6d6' : '#fff3d6'; g.fillRect(14, 14, 484, 172);
-  g.fillStyle = gray ? '#6a6a6a' : '#3a2a1a'; g.font = 'bold 96px "Trebuchet MS", sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('MISSÕES', 256, 106);
+  const draw = cv => {
+    const g = cv.getContext('2d');
+    g.fillStyle = gray ? '#7d7d7d' : '#8a5a36'; g.fillRect(0, 0, 512, 200);
+    g.fillStyle = gray ? '#d6d6d6' : '#fff3d6'; g.fillRect(14, 14, 484, 172);
+    g.fillStyle = gray ? '#6a6a6a' : '#3a2a1a'; g.font = 'bold 96px "Trebuchet MS", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (getLang() === 'en') fitFill(g, 'MISSIONS', 256, 106, 450, 96);
+    else g.fillText('MISSÕES', 256, 106);
+  };
+  draw(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return relangTexture(t, draw);
+}
+/** Placa do bairro ("BAIRRO 3" / "NEIGHBORHOOD 3"): o inglês, mais longo, encolhe a fonte para caber na mesma placa. */
+function signTexture(i, gray = false) {
+  const W = 512, H = 160, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const draw = cv => {
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = gray ? '#8a8a8a' : '#e8661a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = gray ? '#e6e6e6' : '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (getLang() === 'en' && i !== 9) {                     // "NEIGHBORHOOD" em cima, o número grande embaixo (cabe na mesma placa)
+      fitFill(g, 'NEIGHBORHOOD', W / 2, 46, W - 40, 60);
+      g.font = 'bold 84px "Trebuchet MS", sans-serif'; g.fillText(String(i + 1), W / 2, 112);
+    } else if (getLang() === 'en') fitFill(g, hoodTitle(i), W / 2, H / 2 + 4, W - 36, 92);
+    else { g.font = 'bold 92px "Trebuchet MS", sans-serif'; g.fillText(`${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}`, W / 2, H / 2 + 4); }
+  };
+  draw(c);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return relangTexture(t, draw);
 }
 
 const PALETTES = [['red', 'blue', 'yellow', 'green'], ['purple', 'red', 'gray', 'yellow', 'blue', 'green', 'red', 'yellow'], ['blue', 'green', 'red', 'purple'],
@@ -799,15 +834,15 @@ export function createCareerMap(stageEl, audio) {
   const prompt = document.createElement('div');
   prompt.className = 'cmap-prompt';
   // balão sobre a van: nome do bairro (mesmo título das placas e da tela de missões) + o que dá para fazer ali
-  const TITLE = l => `${l === 9 ? 'Nível' : 'Bairro'} ${l + 1}`;
+  const TITLE = hoodLabel;
   // Bairros 1–12: E abre o painel de serviços (jobsPanel.js) e o desbloqueio vem dos serviços do anterior; 13+ como antes
   const promptHtml = (l, locked) => {
-    const nm = `<span class="nm">${TITLE(l).toUpperCase()}${LEVEL_NAMES[l] ? ' · ' + LEVEL_NAMES[l] : ''}</span>`;
-    if (!locked) return nm + `<span class="ks"><b>E</b> ${l <= JOB_LAST ? 'Serviços' : 'Jogar'} &nbsp; <b>M</b> Missões</span>`;
+    const nm = `<span class="nm">${TITLE(l).toUpperCase()}${LEVEL_NAMES[l] ? ' · ' + hoodName(l) : ''}</span>`;
+    if (!locked) return nm + `<span class="ks"><b>E</b> ${l <= JOB_LAST ? L('Serviços', 'Jobs') : L('Jogar', 'Play')} &nbsp; <b>M</b> ${L('Missões', 'Missions')}</span>`;
     let pv = l - 1; while (pv > 0 && !MINI_KINDS[pv]) pv--;
-    if (l <= JOB_LAST) return nm + `<span class="ks">🔒 Bloqueado — conclua os serviços do ${TITLE(pv)}</span>`;
+    if (l <= JOB_LAST) return nm + `<span class="ks">🔒 ${L(`Bloqueado — conclua os serviços do ${TITLE(pv)}`, `Locked — finish the jobs in ${TITLE(pv)}`)}</span>`;
     const none = !MISSIONS[pv] || MISSIONS[pv].every(m => !m.id);          // o anterior ainda não tem missões: não dá para liberar jogando
-    return nm + `<span class="ks">🔒 ${none ? `Bloqueado — o ${TITLE(pv)} ainda não tem missões` : `Bloqueado — conclua as 5 missões do ${TITLE(pv)}`}</span>`;
+    return nm + `<span class="ks">🔒 ${none ? L(`Bloqueado — o ${TITLE(pv)} ainda não tem missões`, `Locked — ${TITLE(pv)} has no missions yet`) : L(`Bloqueado — conclua as 5 missões do ${TITLE(pv)}`, `Locked — complete all 5 missions in ${TITLE(pv)}`)}</span>`;
   };
   let promptKey = '';
   stageEl.appendChild(prompt);
@@ -820,14 +855,14 @@ export function createCareerMap(stageEl, audio) {
   stageEl.appendChild(wallet);
   let walletKey = '';
   function paintWallet() {
-    const r = shownRole(), key = r + '|' + jobs.wallet;
+    const r = shownRole(), key = r + '|' + jobs.wallet + '|' + getLang();
     if (key === walletKey) return;
     walletKey = key;
     wallet.querySelector('.ic').textContent = ROLE_ICON[r];
-    wallet.querySelector('small').textContent = ROLE_NAME[r];
-    const wb = wallet.querySelector('b');
-    wb.innerHTML = `${formatCoins(jobs.wallet)} <small>${jobs.wallet === 1 ? 'moeda' : 'moedas'}</small>`;
-    wb.title = formatMoney(jobs.wallet);
+    wallet.querySelector('small').textContent = isLoc(ROLE_NAME[r]) ? tx(ROLE_NAME[r]) : L(ROLE_NAME[r], ROLE_EN[r]);
+    const wb = wallet.querySelector('b'), v = Math.round(+jobs.wallet || 0), num = getLang() === 'en' ? (v < 0 ? '−' : '') + fmtInt(Math.abs(v)) : formatCoins(v);
+    wb.innerHTML = `${num} <small>${v === 1 ? L('moeda', 'coin') : L('moedas', 'coins')}</small>`;
+    wb.title = getLang() === 'en' ? `${num} ${Math.abs(v) === 1 ? 'coin' : 'coins'}` : formatMoney(v);
   }
 
   const scene = new THREE.Scene();
@@ -874,9 +909,7 @@ export function createCareerMap(stageEl, audio) {
       scene.add(h);
     }
     // placa com o número da fase (sprite: sempre de frente para a câmera)
-    const signFont = 'bold 92px "Trebuchet MS", sans-serif';
-    const signTex = textTexture(`${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}`, { width: 512, height: 160, bg: '#e8661a', fg: '#ffffff', font: signFont });
-    const signTexGray = textTexture(`${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}`, { width: 512, height: 160, bg: '#8a8a8a', fg: '#e6e6e6', font: signFont });
+    const signTex = signTexture(i), signTexGray = signTexture(i, true);
     const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTex }));
     sign.scale.set(9, 2.8, 1);
     const MS = MINI_MODULES[kind] && MINI_MODULES[kind].build && MINI_MODULES[kind].signY;   // maquetes de arquivo próprio: altura da placa
@@ -920,6 +953,8 @@ export function createCareerMap(stageEl, audio) {
     van.object.scale.setScalar(r === 'van' ? 1 : 1.8);   // (de longe, a bicicleta e a moto em tamanho real sumiam na estrada)
   }
   onJobsChange(() => { walletKey = ''; paintWallet(); syncVehicle(); });
+  // troca de idioma no mapa: carteira e balão no idioma novo, na hora (as placas se redesenham sozinhas)
+  onLang(() => { walletKey = ''; if (wallet.classList.contains('on')) paintWallet(); if (promptKey) { const k = promptKey; promptKey = ''; const l = parseInt(k, 10), lk = k.endsWith('L'); prompt.innerHTML = promptHtml(l, lk); promptKey = k; } });
   let dist = stops[0].d - 10;             // começa um pouco antes do primeiro bairro
   let moving = 0, near = -1, nearLocked = -1, entered = false;
 

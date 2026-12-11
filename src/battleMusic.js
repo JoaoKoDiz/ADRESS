@@ -5,6 +5,8 @@
 // para a posição real do áudio — nunca volta para trás e, se a faixa travar carregando, espera por ela.
 // Sem áudio (arquivo ausente, bloqueado ou em teste), o relógio próprio segue sozinho; uma falha real aparece na tela.
 
+import { audioErrorNote, enErr } from './voidMusic.js';
+
 export const BATTLE_TRACK = 'assets/finale-batalha.mp3';
 export const BATTLE_TRACK_SECS = 581.856;                 // duração da faixa editada (marks.json: total)
 const BASE = 0.9;                                          // ganho da faixa (o volume da música das Configurações multiplica)
@@ -12,12 +14,9 @@ const BASE = 0.9;                                          // ganho da faixa (o 
 /** Falha de carregamento: no console e num aviso visível (nada substitui a faixa). */
 function report(why) {
   console.error('[batalha] música:', BATTLE_TRACK, why);
-  try {
-    let n = document.querySelector('.battlemusic-err');
-    if (!n) { n = document.createElement('div'); n.className = 'battlemusic-err'; n.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;background:#7a1010;color:#fff;font:600 13px/1.35 system-ui,sans-serif;padding:8px 12px;border-radius:8px;max-width:92vw;pointer-events:none'; document.body.appendChild(n); }
-    n.textContent = 'Erro na música da batalha (' + BATTLE_TRACK + '): ' + why + ' — a batalha segue pelo relógio próprio.';
-    clearTimeout(n._t); n._t = setTimeout(() => n.remove(), 12000);
-  } catch (e) { /* */ }
+  audioErrorNote('battlemusic-err', l => l === 'en'
+    ? 'Battle music error (' + BATTLE_TRACK + '): ' + enErr(why) + ' — the battle continues on its own clock.'
+    : 'Erro na música da batalha (' + BATTLE_TRACK + '): ' + why + ' — a batalha segue pelo relógio próprio.');
 }
 
 export function createBattleMusic({ getVolume = () => 1 } = {}) {

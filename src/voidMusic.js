@@ -3,6 +3,7 @@
 // e os dois fazem fades opostos de 6 s ao mesmo tempo; depois só o loop, emendado sem pausa (AudioBufferSourceNode.loop
 // com o trecho exato do WAV, sem o silêncio que o MP3 acrescenta). O fim (fadeOut) vale a qualquer momento e cancela
 // o que ainda estiver agendado. Tudo pela saída de música (volume das Configurações).
+import { getLang, onLang } from './i18n.js';
 const LOOP_FRAMES = 1104384;          // duração exata do WAV do loop (48 kHz)
 const LOOP_SECS = LOOP_FRAMES / 48000; // (em segundos: o buffer decodificado sai na taxa do AudioContext, que pode ser 44,1 kHz)
 const VOL = 0.55, XFADE = 6;
@@ -16,15 +17,28 @@ function bytesOf(url) {
   for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
   return bytes.buffer;
 }
+// Mensagens técnicas de áudio em inglês: os motivos continuam montados em português (console); na tela, com o jogo em
+// inglês, os trechos conhecidos viram inglês (nomes de arquivo e detalhes do navegador ficam como vieram).
+const EN_ERR = [['WebAudio indisponível neste navegador', 'WebAudio unavailable in this browser'], ['arquivo ausente', 'missing file'],
+  ['base64 inválido', 'invalid base64'], ['não carregou', 'failed to load'], ['não decodificou', 'failed to decode'], ['formato inválido', 'invalid format'],
+  ['sem resposta em 10 s', 'no response in 10 s'], ['o navegador bloqueou o som automático', 'the browser blocked autoplay'], [/\berro (\S+)/g, 'error $1'],
+  ['arquivo:', 'file:']];
+export const enErr = s => EN_ERR.reduce((t, [a, b]) => (a instanceof RegExp ? t.replace(a, b) : t.split(a).join(b)), String(s));
+/** Aviso vermelho de erro de áudio no topo da tela; `text(lang)` monta o texto e é chamado de novo na troca de idioma. */
+export function audioErrorNote(cls, text) {
+  try {
+    let el = document.querySelector('.' + cls);
+    if (!el) { el = document.createElement('div'); el.className = cls; el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;background:#7a1010;color:#fff;font:600 13px/1.35 system-ui,sans-serif;padding:8px 12px;border-radius:8px;max-width:92vw;pointer-events:none'; document.body.appendChild(el); }
+    const draw = () => { el.textContent = text(getLang()); };
+    draw();
+    if (el._off) el._off(); el._off = onLang(draw);
+    clearTimeout(el._t); el._t = setTimeout(() => { if (el._off) el._off(); el.remove(); }, 12000);
+  } catch (e) { /* */ }
+}
 /** Falha de carregamento: no console e num aviso visível (não substitui por outra música). */
 export function report(msg) {
   console.error('[voidMusic] ' + msg);
-  try {
-    let el = document.querySelector('.voidmusic-err');
-    if (!el) { el = document.createElement('div'); el.className = 'voidmusic-err'; el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;background:#7a1010;color:#fff;font:600 13px/1.35 system-ui,sans-serif;padding:8px 12px;border-radius:8px;max-width:92vw;pointer-events:none'; document.body.appendChild(el); }
-    el.textContent = 'Erro na música do nível extra: ' + msg;
-    clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 12000);
-  } catch (e) { /* */ }
+  audioErrorNote('voidmusic-err', l => l === 'en' ? 'Extra level music error: ' + enErr(msg) : 'Erro na música do nível extra: ' + msg);
 }
 
 export function createVoidMusic(audio, origUrl, loopUrl) {

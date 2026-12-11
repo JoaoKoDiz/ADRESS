@@ -80,6 +80,10 @@ import { createLevelSelect, NAMES as LEVEL_TITLES } from './levelSelect.js';
 import { createMatchTimer } from './matchTimer.js';
 import { createWalker } from './walker.js';
 import { createTalkBox, lineDuration } from './talkBox.js';
+import { L, loc, tx, isLoc } from './i18n.js';
+import { STOP_EN as STOP_SIGN_EN } from './i18n/en/names.js';
+/** loc que também vira texto sozinho (String(v), `${v}`, 'a' + v → idioma atual): para valores entregues a módulos que só concatenam. */
+const locS = (pt, en) => { const v = loc(pt, en); v.toString = function () { return String(tx(this)); }; return v; };
 import { whiten, whitenFade } from './whiteout.js';
 import { createChurchMusic } from './churchMusic.js';
 import talkTrackUrl from '../assets/church-talk.mp3';
@@ -805,10 +809,10 @@ let tseq = null, trolleyCool = 0;
 // História secundária: só com as 3 conversas salvas (casa do K, terraço do Bairro 6 e igreja) salvar o K leva à conversa
 const TROLLEY_TALK_KEY = 'adress.trolley.talk1';
 const storyReady = () => { try { return ['adress.l1.kParcel', 'adress.l6.roofTalk', 'adress.church.talk1'].every(k => localStorage.getItem(k) === '1'); } catch (e) { return false; } };
-const TROLLEY_LINES = [
-  ['Rapaz… Depois dessa, acho que preciso viajar para algum lugar mais tranquilo.'],
-  ['Veneza parece uma boa ideia. Um passeio pelos canais deve ajudar a espairecer.'],
-  ['Só espero que os barcos não resolvam vir atrás de mim também.'],
+const TROLLEY_LINES = [   // (cada fala: loc(português, inglês); o mesmo número de falas nos dois idiomas)
+  loc(['Rapaz… Depois dessa, acho que preciso viajar para algum lugar mais tranquilo.'], ['Boy… After that one, I think I need a trip somewhere a lot quieter.']),
+  loc(['Veneza parece uma boa ideia. Um passeio pelos canais deve ajudar a espairecer.'], ['Venice sounds like a good idea. A ride along the canals should help clear my head.']),
+  loc(['Só espero que os barcos não resolvam vir atrás de mim também.'], ["I just hope the boats don't decide to come after me too."]),
 ];
 function startTrolleySeq(tr) {
   tseq = { phase: 'honk', t: 0, tram: tr, x: van.x, z: van.z };
@@ -913,7 +917,7 @@ function useNeighborhood(kind) {
   game.arrange = null; game.ensure = null;
   setDroppedTags(kind === 'snow8' ? SNOW_DROP : null);
   setForceSide(kind === 'canyon10');   // Cachoeira: toda pista diz o lado
-  setPhraseOverride(kind === 'snow8' ? { clothesline: 'roupas congeladas no varal' } : null);   // Nevasca: o varal fica congelado   // Nevasca: sem cacto, piscina, fonte, flamingo, girassóis e frutas
+  setPhraseOverride(kind === 'snow8' ? { clothesline: locS('roupas congeladas no varal', 'a clothesline with frozen laundry') } : null);   // Nevasca: o varal fica congelado   // Nevasca: sem cacto, piscina, fonte, flamingo, girassóis e frutas
   setBoatMode(kind === 'venice8');
   walker.setArea(kind === 'venice8' ? (x, z) => VENICE.walkable(x, z) : null);   // Veneza: a pé só em terra e nas pontes   // antes de construir a cena do bairro
   configureGrid(kind);
@@ -1145,7 +1149,7 @@ const title = createTitle({
   onCareer: () => { if (state !== 'title') return;   /* (go() em title.js já marca starting; o estado bloqueia durante a decolagem do Livre) */ noVan() || !titleDriver ? title.fadeOut(enterMap) : titleDriver.drive(() => title.fadeOut(enterMap)); },   // (não durante a decolagem do Livre: os dois caminhos rodavam juntos)     // dá a partida e vai para o mapa da Carreira (sem a van no menu: só o fade)
   onShop: () => { if (state === 'title') openShop(); },       // Shop: layout inicial (cores grátis; itens em breve)
   onPlay: el => { syncNoVan(); if (noVan()) { if (titleDriver) titleDriver.stop(); } else { titleDriver = titleDriver || createTitleDriver(el, audio); titleDriver.start(); }
-    if (flagOn(MASS_KEY) && !flagOn(NOTICE_KEY)) { try { localStorage.setItem(NOTICE_KEY, '1'); } catch (e) { /* */ } title.notify('A história continua. Quatro novos lugares estão disponíveis no Modo Livre.'); } },   // uma vez, depois do temporal
+    if (flagOn(MASS_KEY) && !flagOn(NOTICE_KEY)) { try { localStorage.setItem(NOTICE_KEY, '1'); } catch (e) { /* */ } title.notify(loc('A história continua. Quatro novos lugares estão disponíveis no Modo Livre.', 'The story continues. Four new places are waiting in Free Play.')); } },   // uma vez, depois do temporal
   onBack: () => goBack(),                                      // Voltar do próprio painel (fica embaixo do logo)
   onSettings: () => { if (state === 'title') settings.open(); },   // Configurações (volume, tela cheia, controles)
 });
@@ -1211,10 +1215,13 @@ function jobFor(l) {
 // não foi vista): a câmera desce até o veículo, a recrutadora fala (BiteHop) ou aparece o aviso (Ipê), o veículo do mapa
 // troca e só então o evento fica visto (markSeen). Enquanto isso o mapa segura o veículo de antes (careerMap.holdRole).
 const BITEHOP_LINES = [
-  ['Oi! Você é quem entrega cartas de bicicleta por estes bairros, não é? Eu sou a Bia, do ', { b: 'BiteHop' }, '.'],
-  ['Os moradores só falam bem de você: chega rápido, é gentil e nunca desiste do endereço certo.'],
-  ['O BiteHop está crescendo e precisa de gente assim. Que tal entregar comida com a gente?'],
-  ['Separei uma moto para você, com bag térmica e tudo. É só subir!'],
+  loc(['Oi! Você é quem entrega cartas de bicicleta por estes bairros, não é? Eu sou a Bia, do ', { b: 'BiteHop' }, '.'],
+    ["Hi! You're the one delivering letters by bike around these neighborhoods, right? I'm Bia, from ", { b: 'BiteHop' }, '.']),
+  loc(['Os moradores só falam bem de você: chega rápido, é gentil e nunca desiste do endereço certo.'],
+    ["The residents can't stop praising you: you're quick, you're kind, and you never give up on the right address."]),
+  loc(['O BiteHop está crescendo e precisa de gente assim. Que tal entregar comida com a gente?'],
+    ['BiteHop is growing, and we need people like that. How about delivering food with us?']),
+  loc(['Separei uma moto para você, com bag térmica e tudo. É só subir!'], ['I saved a scooter for you, thermal bag and all. Just hop on!']),
 ];
 let mapEv = null;                        // { kind: 'bitehop' | 'ipe', phase: 'in' | 'talk' | 'swap' | 'note' | 'after', t }
 /** Evento do cargo concedido e ainda não visto (o BiteHop primeiro). */
@@ -1225,8 +1232,8 @@ function startMapEvent(kind) { mapEv = { kind, phase: 'in', t: 0 }; careerMap.ev
 function showRoleNote(E) {
   const bi = E.kind === 'bitehop';
   const box = document.querySelector('.gamenote'); if (box) box.classList.add('rolenote');   // (duas linhas: o cargo e o que mudou)
-  talkBox.note('NOVO TRABALHO', bi ? [{ b: 'Entregador do BiteHop' }, '\nMoto liberada e Bairro 4 aberto.']
-    : ['Você foi contratado pelo ', { b: 'Correio\u00a0Ipê' }, '!\nSua primeira van ADRESS espera no Bairro\u00a07.'], () => {
+  talkBox.note(loc('NOVO TRABALHO', 'NEW JOB'), bi ? loc([{ b: 'Entregador do BiteHop' }, '\nMoto liberada e Bairro 4 aberto.'], [{ b: 'BiteHop Courier' }, '\nScooter unlocked and Neighborhood 4 open.'])
+    : loc(['Você foi contratado pelo ', { b: 'Correio\u00a0Ipê' }, '!\nSua primeira van ADRESS espera no Bairro\u00a07.'], ["You've been hired by ", { b: 'Ipê\u00a0Post' }, '!\nYour first ADRESS van is waiting in Neighborhood\u00a07.']), () => {
     if (box) box.classList.remove('rolenote');
     jobs.markSeen(E.kind);
     if (!bi) { careerMap.eventSwap(); audio.success(); }   // Ipê: depois do aviso, a moto vira a van
@@ -1241,7 +1248,7 @@ function updateMapEvent(dt) {
     E.t = 0;
     if (E.kind === 'bitehop') {
       E.phase = 'talk';
-      talkBox.show(BITEHOP_LINES, () => { E.phase = 'swap'; E.t = 0; careerMap.eventSwap(); audio.success(); }, { hint: 'E / Espaço — Continuar' });
+      talkBox.show(BITEHOP_LINES, () => { E.phase = 'swap'; E.t = 0; careerMap.eventSwap(); audio.success(); }, { hint: HINT_CONT });
     } else { E.phase = 'note'; showRoleNote(E); }
   } else if (E.phase === 'talk') { talkBox.update(dt); if (input.action()) talkBox.press(); }
   else if (E.phase === 'swap' && E.t > 1.3) { E.phase = 'note'; E.t = 0; showRoleNote(E); }
@@ -1255,11 +1262,13 @@ function pickupOpts(job) {
   if (P.type === 'gas' && GAS_LIST.length) { const o = slotOrigin(GAS_LIST[0].slots[0]); return { pickupPoint: { x: o.x + GAS_CANOPY.cx, z: o.z + GAS_CANOPY.cz } }; }
   if (P.type === 'cafe' && VENICE && VENICE.cafes.length) {
     const cf = rnd(VENICE.cafes), north = cf.cz < MAP / 2;
-    return { pickupPoint: { x: cf.door.x, z: cf.door.z }, pickupWhere: `na porta do Caffè da praça ${north ? 'nordeste' : 'sudoeste'}` };
+    return { pickupPoint: { x: cf.door.x, z: cf.door.z }, pickupWhere: locS(`na porta do Caffè da praça ${north ? 'nordeste' : 'sudoeste'}`, `at the door of the Caffè on the ${north ? 'northeast' : 'southwest'} square`) };
   }
   if (P.type === 'stop' && RAIL && RAIL.stops.length) {
-    const st = rnd(RAIL.stops), nm = st.name.toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ Dos /g, ' dos ');
-    return { pickupPoint: { x: st.x, z: st.z }, pickupWhere: 'na ' + nm, pickupStop: st };
+    const st = rnd(RAIL.stops), title = t => String(t).toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+    const nm = title(tx(st.name, 'pt')).replace(/ Dos /g, ' dos ');
+    const en = title(isLoc(st.name) ? tx(st.name, 'en') : STOP_SIGN_EN[tx(st.name, 'pt')] || nm);   // (o nome da placa em inglês)
+    return { pickupPoint: { x: st.x, z: st.z }, pickupWhere: locS('na ' + nm, 'at the ' + en), pickupStop: st };
   }
   return {};
 }
@@ -1323,6 +1332,15 @@ const vehWord = () => (VENICE ? 'lancha' : VEH_WORD[van.vehicle] || 'van');
 const vehArt = () => (!VENICE && van.vehicle === 'sled' ? 'o' : 'a');
 const vDa = () => (vehArt() === 'o' ? 'do ' : 'da ') + vehWord(), vNa = () => (vehArt() === 'o' ? 'no ' : 'na ') + vehWord();
 const mountWord = () => (['bike', 'moto', 'sled', 'cart'].includes(van.vehicle) ? 'Subir' : 'Entrar');
+// Inglês: "the van", "get in / get out of" (van, caminhonete, carruagem) e "get on / get off" (bicicleta, moto, trenó, lancha)
+const VEH_EN = { bike: 'bike', moto: 'scooter', pickup: 'truck', sled: 'sled', cart: 'carriage' };
+const vehEN = () => (VENICE ? 'boat' : VEH_EN[van.vehicle] || 'van');
+const onVeh = () => !!VENICE || ['bike', 'moto', 'sled'].includes(van.vehicle);   // (carruagem: get in / get out of)
+const vDaL = () => L(vDa(), 'the ' + vehEN());                                   // "da van" / "the van"
+const mountL = () => L(`${mountWord()} ${vNa()}`, `${onVeh() ? 'Get on' : 'Get in'} the ${vehEN()}`);   // "Entrar na van" / "Get in the van"
+const mountLow = () => L(mountWord().toLowerCase(), onVeh() ? 'get on' : 'get in');
+const dismountL = () => L(`Descer ${vDa()}`, onVeh() ? `Get off the ${vehEN()}` : `Get out of the ${vehEN()}`);
+const HINT_CONT = loc('E / Espaço — Continuar', 'E / Space — Continue');
 // ---- retirada (lojas do BiteHop, portão da Dona Cotinha; posto, café e parada do Correio Ipê) ----
 let pickupNote = false;                  // comanda do lote na tela (estado 'fuel' parado até o jogador fechar)
 let pickupAnim = null, pickupBag = null; // a sacola indo das mãos de quem entrega para a bag/cesta
@@ -1364,10 +1382,13 @@ function showComanda() {
   dialog = null; world.hideResident();
   pickupNote = true; setState('fuel');
   const parts = [];
-  os.forEach((o, i) => parts.push((i ? '\n' : '') + (o.icon ? o.icon + ' ' : ''), { b: o.n }, ` para ${o.name}: ${o.clueText}.`));
-  parts.push(`\n\nEntregue na ordem que quiser. ${touchOn ? 'Toque no pedido (ou em “Trocar”) para trocar.' : 'Aperte Q ou clique no pedido para trocar.'}`);
+  // (trechos como funções do idioma: na troca de idioma a comanda aberta se redesenha com os textos do pedido no idioma novo)
+  const ord = (l, i, o) => (game.ordersIn ? game.ordersIn(l)[i] : null) || o;      // (o pedido i no idioma l)
+  os.forEach((o, i) => parts.push((i ? '\n' : '') + (o.icon ? o.icon + ' ' : ''), { b: l => ord(l, i, o).n }, l => { const q = ord(l, i, o); return l === 'en' ? ` for ${q.name}: ${q.clueText}.` : ` para ${q.name}: ${q.clueText}.`; }));
+  parts.push(loc(`\n\nEntregue na ordem que quiser. ${touchOn ? 'Toque no pedido (ou em “Trocar”) para trocar.' : 'Aperte Q ou clique no pedido para trocar.'}`,
+    `\n\nDeliver them in any order you like. ${touchOn ? 'Tap an order (or “Switch”) to switch.' : 'Press Q or click an order to switch.'}`));
   const box = document.querySelector('.gamenote'); if (box) box.classList.add('comanda');
-  talkBox.note(`COMANDA · ${(pk && pk.label ? pk.label : 'Pedidos').toUpperCase()}`, parts, () => {
+  talkBox.note(l => (l === 'en' ? `ORDER TICKET · ${String(pk && (pk.labelEn || pk.label) || 'Orders').toUpperCase()}` : `COMANDA · ${(pk && pk.label ? pk.label : 'Pedidos').toUpperCase()}`), parts, () => {
     if (box) box.classList.remove('comanda');
     pickupNote = false; actionLock = 0.4; setState(footDelivery ? 'walk' : 'drive'); footDelivery = false;
   });
@@ -1427,10 +1448,10 @@ function updateCargo(dt) {
 // cadeado no mapa da Carreira (no lugar do botão DICA): a senha certa desbloqueia todos os bairros
 // Checkpoints de teste da história secundária (no cadeado, depois da senha): grava no progresso salvo as etapas até a
 // escolhida e apaga as posteriores. Cada cena lê esse progresso ao começar (caixa, K no terraço, igreja e sinos, bonde, Veneza).
-const STORY_STEPS = ['Nada', 'Conversa na casa do personagem — completa', 'Conversa no terraço — completa', 'Primeira conversa na igreja — completa',
-  'Trolley Problem — completo', 'Conversa em Veneza — completa', 'Segunda conversa na igreja — completa', "Encontro no Grillby's — completo",
-  'Oficina — Entregar a última peça', 'Oficina no Bairro 24 — completa', 'Apresentação da igreja (Bairro 24) — vista', 'Missa e temporal — completos',
-  'Batalha após Sacrifício (teste)', 'Batalha — REFLETIR aprimorado (teste)'];
+const STORY_STEPS = [loc('Nada', 'Nothing'), loc('Conversa na casa do personagem — completa', "Talk at the character's house — done"), loc('Conversa no terraço — completa', 'Talk on the rooftop — done'), loc('Primeira conversa na igreja — completa', 'First talk at the church — done'),
+  loc('Trolley Problem — completo', 'Trolley Problem — done'), loc('Conversa em Veneza — completa', 'Talk in Venice — done'), loc('Segunda conversa na igreja — completa', 'Second talk at the church — done'), loc("Encontro no Grillby's — completo", "Meeting at Grillby's — done"),
+  loc('Oficina — Entregar a última peça', 'Workshop — Deliver the last piece'), loc('Oficina no Bairro 24 — completa', 'Workshop in Neighborhood 24 — done'), loc('Apresentação da igreja (Bairro 24) — vista', 'Church reveal (Neighborhood 24) — seen'), loc('Missa e temporal — completos', 'Mass and storm — done'),
+  loc('Batalha após Sacrifício (teste)', 'Battle after Sacrifice (test)'), loc('Batalha — REFLETIR aprimorado (teste)', 'Battle — Enhanced REFLECT (test)')];
 const BATTLE_CP = 12;    // teste da batalha: tudo até a missa + marca que libera o cartão Sacrifício para começar a batalha (não conclui os extras)
 const battleTest = () => flagOn(BATTLE_CP_KEY);
 const BATTLE_PLUS_CP = 13, BATTLE_PLUS_KEY = 'adress.dev.battlePlus';   // igual ao 13, mas o cartão Sacrifício começa direto no 1º REFLETIR aprimorado (passo 17)
@@ -1485,7 +1506,7 @@ const STORY_CP = {
 // Mexe só nas missões e na progressão (desbloqueios) da Carreira; a liberação de teste (todos os bairros) fica à parte.
 const refreshCareerMap = () => { if (careerMap) { if (!mapEv) holdMapRole(); careerMap.setLocked(l => !career.isUnlocked(l)); } };   // (painel do cadeado: o veículo do mapa segue o progresso novo)
 const DEV_MISSIONS = {
-  levels: () => MISSIONS.map((m, i) => ({ i, label: `${i + 1}. ${LEVEL_TITLES[i] || 'Bairro ' + (i + 1)}`, has: career.hasMissions(i) })),
+  levels: () => MISSIONS.map((m, i) => ({ i, label: loc(`${i + 1}. ${tx(LEVEL_TITLES[i], 'pt') || 'Bairro ' + (i + 1)}`, `${i + 1}. ${tx(LEVEL_TITLES[i], 'en') || 'Neighborhood ' + (i + 1)}`), has: career.hasMissions(i) })),
   completed: i => career.levelComplete(i),
   resetAll() { career.resetAll(); refreshCareerMap(); },
   apply(sel) { career.setCompleted(sel); refreshCareerMap(); },
@@ -1737,11 +1758,11 @@ function nowPlaying() {
 // Para abastecer de novo, a van precisa sair de perto das bombas e voltar.
 const FUEL_TIME = 1.8;
 const FUEL_LINES = [
-  'Frentista: “Completinho! Deu R$ 389,90. Pode pagar na loja de conveniência.”',
-  'Frentista: “R$ 412,00. Eu também acho caro, se serve de consolo.”',
-  'Frentista: “Tanque cheio! A gasolina subiu de novo hoje, viu?”',
-  'Frentista: “Pronto! O cafezinho da loja é por conta da casa.”',
-  'Frentista: “Abastecida! Quer o chaveiro de brinde? É um pneuzinho.”',
+  loc('Frentista: “Completinho! Deu R$ 389,90. Pode pagar na loja de conveniência.”', 'Attendant: “All filled up! That’s $389.90. You can pay inside at the store.”'),
+  loc('Frentista: “R$ 412,00. Eu também acho caro, se serve de consolo.”', 'Attendant: “$412.00. I think it’s pricey too, if that’s any comfort.”'),
+  loc('Frentista: “Tanque cheio! A gasolina subiu de novo hoje, viu?”', 'Attendant: “Full tank! Gas went up again today, can you believe it?”'),
+  loc('Frentista: “Pronto! O cafezinho da loja é por conta da casa.”', 'Attendant: “All done! The coffee inside is on the house.”'),
+  loc('Frentista: “Abastecida! Quer o chaveiro de brinde? É um pneuzinho.”', 'Attendant: “Fueled up! Want a free keychain? It’s a teeny tire.”'),
 ];
 let nearPump = false, fuelArmed = true, fuelMsgT = 0, fuelMsg = '', fuelLast = -1;
 /** Fala do frentista: nunca a mesma duas vezes seguidas; fica na barra o tempo de ler com calma (também no celular). */
@@ -1749,7 +1770,7 @@ function fuelLine() {
   let i = Math.floor(Math.random() * (FUEL_LINES.length - 1));
   if (fuelLast >= 0 && i >= fuelLast) i++;
   fuelLast = i; fuelMsg = FUEL_LINES[i];
-  fuelMsgT = Math.max(4.5, 1.2 + fuelMsg.length / 15);   // (~5–6,5 s; antes 3 s)
+  fuelMsgT = Math.max(4.5, 1.2 + String(tx(fuelMsg)).length / 15);   // (~5–6,5 s; antes 3 s)
 }
 function atPump() {
   const inZone = GAS_LIST.some(g => {
@@ -1858,7 +1879,7 @@ function wreck(dt) {
         if (game.route && game.route.slice(game.step).includes(h)) {   // destruiu uma casa que ainda estava na rota: nova rota com as que sobraram (senão a partida travava)
           const avail = game.pool.filter(x => !boom.isDestroyed(x) && !jamBlocked(x));
           if (avail.length >= ROUTE_LEN) { game.newDelivery(avail); hint.clear(); hintUsed = false; hintKey = null; hintCount = 0; }
-          else if (!allDestroyed()) { restartMsg = 'Poucas casas de pé! A partida vai reiniciar…'; setState('fadeOut'); }   // (sem destinos possíveis: recomeça, como na entrega certa)
+          else if (!allDestroyed()) { restartMsg = loc('Poucas casas de pé! A partida vai reiniciar…', 'Hardly any houses left standing! The round will restart…'); setState('fadeOut'); }   // (sem destinos possíveis: recomeça, como na entrega certa)
         }
       }
     } else if (!smashCool.has(i) && !b.serra) {     // sebe, árvore, construção dos arredores, bloqueio… (a serra da Cachoeira é morro: nada voa)
@@ -1923,14 +1944,17 @@ function nearK() {
   return Math.hypot(dx, dz) < 2.9 && dx * fx + dz * fz > -0.2;
 }
 const talkBox = createTalkBox(stage);
-const K_LAST = ['Pelo visto, vou ter que me mudar para ', { b: 'o topo de um prédio alto' }, '. Quem sabe assim vocês finalmente me enxergam.'];
+const GUIDE_LABEL = loc('ORIENTAÇÃO DO JOGO', 'GAME TIP');
+const K_LAST = loc(['Pelo visto, vou ter que me mudar para ', { b: 'o topo de um prédio alto' }, '. Quem sabe assim vocês finalmente me enxergam.'],
+  ["Looks like I'll have to move to ", { b: 'the top of a tall building' }, '. Maybe then you people will finally see me.']);
 const K_LINES = [
-  ['Ah! Finalmente uma encomenda que é minha mesmo!'],
-  ['Já recebi tanta coisa que não pedi que comecei a conferir se o nome na porta ainda era o meu.'],
-  ['Mas me diga: foi tão difícil assim encontrar esta casa?'],
+  loc(['Ah! Finalmente uma encomenda que é minha mesmo!'], ["Oh! Finally, a package that's actually mine!"]),
+  loc(['Já recebi tanta coisa que não pedi que comecei a conferir se o nome na porta ainda era o meu.'], ["I've gotten so much stuff I never ordered that I started checking if the name on the door was still mine."]),
+  loc(['Mas me diga: foi tão difícil assim encontrar esta casa?'], ['But tell me: was this house really that hard to find?']),
   K_LAST,
 ];
 // olhares do K nesta conversa (somados à pose "jornal de lado", que já olha para quem chegou): kTalk em models/reader.js
+const K_REPEAT = [K_LAST];                             // (conversa repetida: só a última fala)
 const K_GEST = [
   { at: 'box', rate: 2.6, then: { from: 0.45, at: 'p' } },                                   // "Ah! Finalmente…": a caixa ao lado da cadeira; depois, quem trouxe
   { at: 'p', w: 0.3, yaw: 0.3, shake: 0.05, then: { from: 0.6, w: 1, yaw: 0, shake: 0 } },     // tanta coisa que não pedi: olha para longe, balança a cabeça
@@ -1952,7 +1976,7 @@ function startTalk() {
     carrying = false; parcelGiven = true;
     parcel.position.set(_rp.x + f.x * 0.55 - rt.x * 0.95, 0, _rp.z + f.z * 0.55 - rt.z * 0.95); parcel.rotation.set(0, -r + 0.3, 0);
     talkLines = K_LINES;
-  } else talkLines = [K_LAST];
+  } else talkLines = K_REPEAT;
   sp.userData.setAside(true); kGestureReset(sp);
   talkPhase = 'aside';
   setState('talk');
@@ -1998,13 +2022,15 @@ function nearLounger() {
   return Math.hypot(walker.x - _rp.x, walker.z - _rp.z) < 2.6;
 }
 const ROOF_LINES = [
-  ['Você veio mesmo até aqui… Não faltou ', { b: 'determinação' }, ', hein?'],
-  ['Dessa vez, parece que a entrega foi a sua presença.'],
-  ['Ou talvez você tenha vindo por vontade própria, sem nenhuma encomenda como desculpa.'],
-  ['Seja como for, acho que nossas conversas já despertaram sua curiosidade.'],
-  ['Se quiser continuar, procure por mim num lugar onde o tempo parece andar mais devagar, além do bairro onde nos conhecemos.'],
-  ['Lá no primeiro bairro, as casas escondem o caminho. ', { b: 'Mas o sol ainda aponta a direção.' }],
-  ['Deixe o bairro para trás e ', { b: 'dirija na direção do sol.' }, ' Depois de algum tempo, verá o lugar no horizonte. ', { b: 'Estarei lá.' }],
+  loc(['Você veio mesmo até aqui… Não faltou ', { b: 'determinação' }, ', hein?'], ["You really came all the way up here… You sure don't lack ", { b: 'determination' }, ', huh?']),
+  loc(['Dessa vez, parece que a entrega foi a sua presença.'], ['This time, it looks like the delivery was you.']),
+  loc(['Ou talvez você tenha vindo por vontade própria, sem nenhuma encomenda como desculpa.'], ['Or maybe you came on your own, without a package as an excuse.']),
+  loc(['Seja como for, acho que nossas conversas já despertaram sua curiosidade.'], ['Either way, I think our little talks have made you curious.']),
+  loc(['Se quiser continuar, procure por mim num lugar onde o tempo parece andar mais devagar, além do bairro onde nos conhecemos.'],
+    ['If you want to keep going, look for me in a place where time seems to move more slowly, beyond the neighborhood where we met.']),
+  loc(['Lá no primeiro bairro, as casas escondem o caminho. ', { b: 'Mas o sol ainda aponta a direção.' }], ['Back in the first neighborhood, the houses hide the way. ', { b: 'But the sun still points the direction.' }]),
+  loc(['Deixe o bairro para trás e ', { b: 'dirija na direção do sol.' }, ' Depois de algum tempo, verá o lugar no horizonte. ', { b: 'Estarei lá.' }],
+    ['Leave the neighborhood behind and ', { b: 'drive toward the sun.' }, " After a while, you'll see the place on the horizon. ", { b: "I'll be there." }]),
 ];
 // olhares do K reclinado (ele estava olhando a vista, para o lado do sol)
 const ROOF_GEST = [
@@ -2029,7 +2055,7 @@ function startRoofTalk() {
   talkBox.show(ROOF_LINES, () => {                      // fim da conversa: some a caixa de fala; aparece o aviso da interface
     talkPhase = 'note';
     try { localStorage.setItem(ROOF_KEY, '1'); } catch (e) { /* */ }   // conversa do terraço concluída (libera a igreja)
-    talkBox.note('ORIENTAÇÃO DO JOGO', ['Use o ', { b: 'Modo Livre' }, ', a qualquer momento, caso tenha interesse.'], () => {
+    talkBox.note(GUIDE_LABEL, loc(['Use o ', { b: 'Modo Livre' }, ', a qualquer momento, caso tenha interesse.'], ['Visit ', { b: 'Free Play' }, " anytime, if you're interested."]), () => {
       talkPhase = 'fade';
       talkBox.fadeBlack(1, 3000, () => {                  // ~3 s até ficar tudo escuro…
         endRoofScene();
@@ -2538,7 +2564,7 @@ function updateChurchSeq(dt) {
   const T = q.t;
   wsStory.call(T);
   if (wsStory._ws) wsStory._ws.roof.visible = T >= 9 && !wsStory._ws.ruined;
-  if (q.line === 0 && T >= 3.0) { q.line = 1; talkBox.show([['Enfim, ', { p: 0.65 }, 'nos vemos lá.']], () => {}, { auto: true }); }   // despedida automática
+  if (q.line === 0 && T >= 3.0) { q.line = 1; talkBox.show([loc(['Enfim, ', { p: 0.65 }, 'nos vemos lá.'], ['Anyway, ', { p: 0.65 }, 'see you there.'])], () => {}, { auto: true }); }   // despedida automática
   if (q.line === 1) { talkBox.update(dt); if (T >= 8.9 && talkBox.open) talkBox.hide(); }
   walker.show(false);
   for (const b of medChurch.userData.newBells) b.visible = T >= 22;               // só na 2ª tomada da fachada
@@ -2569,30 +2595,33 @@ function churchSeqCam(cam) {
   else { const u = (T - 19) / 3; p = chW(0, lin(13, 10.5, u), -4.5, _cl); l = chW(0, lin(6.5, 5.2, u), -42, _cl2); }   // da entrada para o altar, descendo devagar
   cam.position.copy(p); cam.lookAt(l);
 }
+// (cenas automáticas, presas à música e à câmera: cada fala em inglês tem tamanho parecido com a portuguesa, ±15% de letras)
 const CHURCH2_LINES = [
-  ['Você veio. ', P, 'Que bom.'],
-  ['Eu não queria ir embora sem me despedir direito.'],
-  ['Eu queria poder ficar mais um pouco. ', P, 'Agora que você veio.'],
-  ['Passei tanto tempo querendo ter alguém que me procurasse ', P, 'sem precisar de nada.'],
-  ['E agora que tenho, ', P, 'sou eu quem precisa ir.'],
-  ['Surgiu uma oportunidade longe daqui. ', P, 'Algo que eu também esperei por muito tempo.'],
-  ['Eu tentei encontrar um jeito de ficar ', P, 'e ainda seguir esse caminho. Mas não consegui.'],
-  ['Não é por algo que você fez. ', P, 'Sua companhia me faz bem. É justamente por isso que está sendo difícil.'],
-  ['Não sei se o que me espera vai ser melhor. ', P, 'Só sei que, se eu não for, vou continuar me perguntando.'],
-  ['Queria ter recebido você num momento em que eu pudesse ficar.'],
-  ['Obrigado por ter vindo. ', P, 'Mesmo que hoje eu tenha menos tempo do que gostaria.'],
-  ['Ainda vamos nos encontrar. ', P, 'Espero que, da próxima vez, eu possa ouvir mais sobre você.'],
+  loc(['Você veio. ', P, 'Que bom.'], ['You came. ', P, "I'm glad."]),
+  loc(['Eu não queria ir embora sem me despedir direito.'], ["I didn't want to leave without a proper goodbye."]),
+  loc(['Eu queria poder ficar mais um pouco. ', P, 'Agora que você veio.'], ['I wish I could stay a little longer. ', P, "Now that you're here."]),
+  loc(['Passei tanto tempo querendo ter alguém que me procurasse ', P, 'sem precisar de nada.'], ['I spent so long wishing someone would come looking for me ', P, 'without needing anything.']),
+  loc(['E agora que tenho, ', P, 'sou eu quem precisa ir.'], ['And now that I do, ', P, "I'm the one who has to go."]),
+  loc(['Surgiu uma oportunidade longe daqui. ', P, 'Algo que eu também esperei por muito tempo.'], ['An opportunity came up, far from here. ', P, "Something I've waited a long time for, too."]),
+  loc(['Eu tentei encontrar um jeito de ficar ', P, 'e ainda seguir esse caminho. Mas não consegui.'], ['I tried to find a way to stay here ', P, "and still follow that path. But I couldn't."]),
+  loc(['Não é por algo que você fez. ', P, 'Sua companhia me faz bem. É justamente por isso que está sendo difícil.'], ["It's not because of anything you did. ", P, "Your company does me good. That's exactly why this is so hard."]),
+  loc(['Não sei se o que me espera vai ser melhor. ', P, 'Só sei que, se eu não for, vou continuar me perguntando.'], ["I don't know if what's waiting for me will be better. ", P, "I only know that if I don't go, I'll keep wondering."]),
+  loc(['Queria ter recebido você num momento em que eu pudesse ficar.'], ['I wish I could have welcomed you at a time when I could stay.']),
+  loc(['Obrigado por ter vindo. ', P, 'Mesmo que hoje eu tenha menos tempo do que gostaria.'], ['Thank you for coming. ', P, 'Even if today I have less time than I would like.']),
+  loc(['Ainda vamos nos encontrar. ', P, 'Espero que, da próxima vez, eu possa ouvir mais sobre você.'], ["We're going to meet again. ", P, 'I hope that next time, I get to hear more about you.']),
 ];
 const CHURCH_LINES = [
-  ['Você encontrou o caminho.'],
-  ['Dessa vez, ', P, 'não tenho nenhuma encomenda esperando. ', P, 'Pode descansar um pouco.'],
-  ['É curioso… ', P, 'Trabalhando com entregas, ', P, 'você passa o dia tentando chegar ao lugar certo.'],
-  ['Mas chegar ao lugar certo ', P, 'não significa muito se, ', P, 'pelo caminho, ', P, 'você deixa para trás aquilo em que acredita.'],
-  ['É fácil ser honesto quando a verdade não custa nada. ', P, 'O difícil é continuar sendo quando ela pode levar embora algo que você queria manter.'],
-  ['É nessas horas que suas escolhas mostram quem você é. ', P, 'Mesmo quando ninguém está olhando.'],
-  ['Você não precisa ficar aqui para provar nada. ', P, 'Há coisas esperando por você lá fora.'],
-  ['Vá. ', P, 'Só não deixe que a pressa escolha por você.'],
-  ['E, ', P, 'quando voltar, ', P, 'não precisa trazer nenhuma encomenda. ', P, 'Sua presença já basta.'],
+  loc(['Você encontrou o caminho.'], ['You found your way here.']),
+  loc(['Dessa vez, ', P, 'não tenho nenhuma encomenda esperando. ', P, 'Pode descansar um pouco.'], ['This time, ', P, "I don't have a package waiting for you. ", P, 'You can rest for a while.']),
+  loc(['É curioso… ', P, 'Trabalhando com entregas, ', P, 'você passa o dia tentando chegar ao lugar certo.'], ["It's funny… ", P, 'When you work in deliveries, ', P, 'you spend all day trying to reach the right place.']),
+  loc(['Mas chegar ao lugar certo ', P, 'não significa muito se, ', P, 'pelo caminho, ', P, 'você deixa para trás aquilo em que acredita.'],
+    ['But reaching the right place ', P, "doesn't mean much if, ", P, 'along the way, ', P, 'you leave behind the things you believe in.']),
+  loc(['É fácil ser honesto quando a verdade não custa nada. ', P, 'O difícil é continuar sendo quando ela pode levar embora algo que você queria manter.'],
+    ["It's easy to be honest when the truth costs nothing. ", P, 'The hard part is staying honest when it could take away something you wanted to keep.']),
+  loc(['É nessas horas que suas escolhas mostram quem você é. ', P, 'Mesmo quando ninguém está olhando.'], ['Those are the moments when your choices show who you are. ', P, 'Even when no one is watching.']),
+  loc(['Você não precisa ficar aqui para provar nada. ', P, 'Há coisas esperando por você lá fora.'], ["You don't have to stay here to prove anything. ", P, 'There are things waiting for you out there.']),
+  loc(['Vá. ', P, 'Só não deixe que a pressa escolha por você.'], ['Go. ', P, "Just don't let the rush do the choosing for you."]),
+  loc(['E, ', P, 'quando voltar, ', P, 'não precisa trazer nenhuma encomenda. ', P, 'Sua presença já basta.'], ['And ', P, 'when you come back, ', P, "you don't need to bring any package. ", P, 'Your presence is enough.']),
 ];
 // olhares do K no banco (a pose de antes olha para o altar; 'p' = o jogador no corredor; 'door' = a saída). Nas pausas [...]
 // (think) ele pensa: os olhos descem ou voltam para a frente. kTalk em models/reader.js.
@@ -2712,11 +2741,11 @@ function updateChurchCine(dt) {
   const c = cine; c.t += dt;
   if (c.count >= 0) {                                   // contagem regressiva real
     c.count = Math.max(0, c.count - dt);
-    talkBox.warn(['Você está fora do bairro há muito tempo. Volte em ', { b: String(Math.ceil(c.count)) }, ' segundos, ou a partida reiniciará.']);
+    { const n = String(Math.ceil(c.count)); talkBox.warn(loc(['Você está fora do bairro há muito tempo. Volte em ', { b: n }, ' segundos, ou a partida reiniciará.'], ["You've been outside the neighborhood for too long. Come back within ", { b: n }, ' seconds, or the round will restart.'])); }
     const M = MAP_W(), outside = van.x < 0 || van.x > M || van.z < 0 || van.z > M;
     if (c.count <= 0 && outside) {                      // não deu tempo: reinicia a partida pelo caminho de sempre
       restoreLook(); talkBox.warn(null); talkBox.hide(); cine = null; walker.show(false); fadeBlackOff();
-      restartMsg = 'Você ficou fora do bairro por tempo demais. A partida vai reiniciar…'; setState('fadeOut');
+      restartMsg = loc('Você ficou fora do bairro por tempo demais. A partida vai reiniciar…', 'You stayed outside the neighborhood for too long. The round will restart…'); setState('fadeOut');
       return;
     }
   }
@@ -2793,18 +2822,20 @@ const BELL_TILT0 = 1.6, BELL_TILT = 2.4, BELL_FALL0 = BELL_TILT0 + BELL_TILT + 1
 // Só com as 4 conversas salvas (caixa, terraço, igreja, bondinho). Fica num canto sossegado da praça sudoeste (quadra
 // laranja), virado para o canal, longe das casas de entrega e dos píeres. A pé, E: 11 falas automáticas, depois o aviso
 // do jogo. No fim grava VENICE_TALK_KEY (libera a 2ª visita à igreja) e os controles voltam na mesma partida.
-const VENICE_LINES = [
-  ['Olha só quem apareceu. ', P, 'Dessa vez, nenhum bondinho veio junto, espero.'],
-  ['Eu precisava mesmo desse sossego. ', P, 'Mas fico feliz que você tenha vindo.'],
-  ['Tenho pensado no que aconteceu. ', P, 'Você escolheu me ajudar.'],
-  ['Eu agradeço. ', P, 'Mas aquelas cinco pessoas também tinham para onde voltar. ', P, 'Não quero esquecer disso só porque fui eu quem ficou.'],
-  ['Às vezes, a gente cuida de quem conhece ', P, 'e acaba esquecendo que os outros também precisam de cuidado.'],
-  ['Não é preciso conhecer alguém para tratá-lo bem. ', P, 'Nem esperar que essa pessoa faça alguma coisa por você depois.'],
-  ['Pode ser uma ajuda pequena. ', P, 'Ouvir com atenção, ', P, 'oferecer companhia, ', P, 'perceber quando alguém precisa de uma mão.'],
-  ['Você não vai conseguir resolver tudo. ', P, 'Mas pode tornar o dia de alguém um pouco menos difícil.'],
-  ['Há uma coisa que eu queria conversar com você. ', P, 'Mas prefiro um lugar mais tranquilo.'],
-  ['Lembra de onde nos encontramos antes? ', P, 'Vou passar por lá antes de viajar.'],
-  ['Se quiser me encontrar mais uma vez, ', P, 'siga o sol. ', P, { b: 'Estarei lá' }, '.'],
+const VENICE_LINES = [   // (automáticas: inglês com tamanho parecido)
+  loc(['Olha só quem apareceu. ', P, 'Dessa vez, nenhum bondinho veio junto, espero.'], ['Look who showed up. ', P, 'No trolley tagging along this time, I hope.']),
+  loc(['Eu precisava mesmo desse sossego. ', P, 'Mas fico feliz que você tenha vindo.'], ['I really needed this peace and quiet. ', P, "But I'm happy that you came by."]),
+  loc(['Tenho pensado no que aconteceu. ', P, 'Você escolheu me ajudar.'], ["I've been thinking about what happened. ", P, 'You chose to help me.']),
+  loc(['Eu agradeço. ', P, 'Mas aquelas cinco pessoas também tinham para onde voltar. ', P, 'Não quero esquecer disso só porque fui eu quem ficou.'],
+    ["I'm grateful. ", P, 'But those five people had somewhere to go home to, too. ', P, "I don't want to forget that just because I'm the one who stayed."]),
+  loc(['Às vezes, a gente cuida de quem conhece ', P, 'e acaba esquecendo que os outros também precisam de cuidado.'], ['Sometimes we look after the people we know ', P, 'and end up forgetting that others need care too.']),
+  loc(['Não é preciso conhecer alguém para tratá-lo bem. ', P, 'Nem esperar que essa pessoa faça alguma coisa por você depois.'], ["You don't need to know someone to treat them well. ", P, 'Or to expect that person to do anything for you in return.']),
+  loc(['Pode ser uma ajuda pequena. ', P, 'Ouvir com atenção, ', P, 'oferecer companhia, ', P, 'perceber quando alguém precisa de uma mão.'],
+    ['It can be a small kind of help. ', P, 'Listening closely, ', P, 'keeping someone company, ', P, 'noticing when someone needs a hand.']),
+  loc(['Você não vai conseguir resolver tudo. ', P, 'Mas pode tornar o dia de alguém um pouco menos difícil.'], ["You won't be able to fix everything. ", P, "But you can make someone's day a little less hard."]),
+  loc(['Há uma coisa que eu queria conversar com você. ', P, 'Mas prefiro um lugar mais tranquilo.'], ["There's something I wanted to talk to you about. ", P, "But I'd rather do it somewhere quieter."]),
+  loc(['Lembra de onde nos encontramos antes? ', P, 'Vou passar por lá antes de viajar.'], ['Remember where we met before? ', P, "I'll stop by there before I leave town."]),
+  loc(['Se quiser me encontrar mais uma vez, ', P, 'siga o sol. ', P, { b: 'Estarei lá' }, '.'], ['If you want to see me one more time, ', P, 'follow the sun. ', P, { b: "I'll be there" }, '.']),
 ];
 // olhares do K no banco (w = 0: os olhos no canal, à frente dele; 'p' = quem está conversando com ele)
 const VENICE_GEST = [
@@ -2880,7 +2911,7 @@ function startVeniceTalk() {
   talkBox.show(VENICE_LINES, () => {
     try { localStorage.setItem(VENICE_TALK_KEY, '1'); } catch (e) { /* */ }   // libera a 2ª visita à igreja
     talkPhase = 'note';
-    talkBox.note('ORIENTAÇÃO DO JOGO', ['Use o ', { b: 'Modo Livre' }, ' no ', { b: 'Bairro 1' }, ', a qualquer momento, caso tenha interesse.'], () => {
+    talkBox.note(GUIDE_LABEL, loc(['Use o ', { b: 'Modo Livre' }, ' no ', { b: 'Bairro 1' }, ', a qualquer momento, caso tenha interesse.'], ['Visit ', { b: 'Free Play' }, ' in ', { b: 'Neighborhood 1' }, " anytime, if you're interested."]), () => {
       talkBox.hide(); talkPhase = ''; actionLock = 0.5; if (vk) kGestureReset(vk);   // (a câmera volta ao jogo: corte)
       setState('walk');                                 // controles de volta, na mesma partida
     });
@@ -3077,10 +3108,11 @@ function enterVanNow() {
 // o cronômetro começa e a partida segue com a encomenda. Saiu antes (Voltar): a cena volta na próxima partida.
 const IPE_YELLOW = '#F2C21B', IPE_BLUE = '#1F4E8C';
 const KEY_LINES = [
-  ['Bom dia! Você deve ser o carteiro novo. Eu sou o Seu Jair, supervisor do ', { b: 'Correio Ipê' }, '.'],
-  ['Bem-vindo à equipe! Por aqui, as encomendas já não cabem na bag de uma moto.'],
-  ['Por isso, esta é a sua primeira ', { b: 'van ADRESS' }, '. Já deixamos tudo do seu jeito.'],
-  ['Aqui está a chave. Boas entregas!'],
+  loc(['Bom dia! Você deve ser o carteiro novo. Eu sou o Seu Jair, supervisor do ', { b: 'Correio Ipê' }, '.'],
+    ["Good morning! You must be the new mail carrier. I'm Mr. Jair, supervisor at ", { b: 'Ipê Post' }, '.']),
+  loc(['Bem-vindo à equipe! Por aqui, as encomendas já não cabem na bag de uma moto.'], ["Welcome to the team! Around here, the packages don't fit in a scooter bag anymore."]),
+  loc(['Por isso, esta é a sua primeira ', { b: 'van ADRESS' }, '. Já deixamos tudo do seu jeito.'], ["That's why this is your very first ", { b: 'ADRESS van' }, ". We've already set it up just the way you like it."]),
+  loc(['Aqui está a chave. Boas entregas!'], ["Here's the key. Happy delivering!"]),
 ];
 let keyScene = null;      // { phase: 'talk' | 'give' | 'done', t, give (s desde o início da entrega), cam: { pos, look }, flown }
 let keyWheel = false;     // falas encerradas: a pé ao lado da van, falta "Assumir o volante" (cronômetro e DICA esperam)
@@ -3156,7 +3188,7 @@ function setupKeyScene() {
 function startKeyScene() {
   keyScene.phase = 'talk'; keyScene.t = 0;
   setState('keys');
-  talkBox.show(KEY_LINES, () => { keyScene.phase = 'done'; }, { hint: 'E / Espaço — Continuar', onAdvance: i => { if (i === KEY_LINES.length - 1) keyScene.give = 0; } });
+  talkBox.show(KEY_LINES, () => { keyScene.phase = 'done'; }, { hint: HINT_CONT, onAdvance: i => { if (i === KEY_LINES.length - 1) keyScene.give = 0; } });
 }
 const ease3 = u => (u = Math.max(0, Math.min(1, u))) * u * (3 - 2 * u);
 /** Um quadro do supervisor e da chave (cena, "Assumir o volante" e a saída dele depois). */
@@ -3327,11 +3359,11 @@ function update(dt, t) {
           setState('walk');
           break;
         }
-        if (heli.landed) { fuelMsg = 'Daqui não dá para descer: decole e pouse no chão ou num terraço do bairro.'; fuelMsgT = 3; }   // (terraço de um prédio dos arredores)
-        else if (heli.flying) { fuelMsg = 'Pouse o helicóptero antes de descer.'; fuelMsgT = 2.5; }
-        else if (Math.abs(van.speed) > 3.5) { fuelMsg = `Pare ${vehArt()} ${vehWord()} para descer.`; fuelMsgT = 2.5; }
+        if (heli.landed) { fuelMsg = loc('Daqui não dá para descer: decole e pouse no chão ou num terraço do bairro.', "You can't get out up here: take off and land on the ground or on a rooftop in the neighborhood."); fuelMsgT = 3; }   // (terraço de um prédio dos arredores)
+        else if (heli.flying) { fuelMsg = loc('Pouse o helicóptero antes de descer.', 'Land the helicopter before getting out.'); fuelMsgT = 2.5; }
+        else if (Math.abs(van.speed) > 3.5) { fuelMsg = loc(`Pare ${vehArt()} ${vehWord()} para descer.`, `Stop the ${vehEN()} to ${onVeh() ? 'get off' : 'get out'}.`); fuelMsgT = 2.5; }
         else {
-          if (!walker.placeBesideVan(van, walkSolids(), !!VENICE)) { fuelMsg = 'Encoste a lancha no cais para descer.'; fuelMsgT = 2.5; }   // Veneza: só desce em terra
+          if (!walker.placeBesideVan(van, walkSolids(), !!VENICE)) { fuelMsg = loc('Encoste a lancha no cais para descer.', 'Pull the boat up to a dock to get off.'); fuelMsgT = 2.5; }   // Veneza: só desce em terra
           else {
             if (gameMode === 'career') career.exitVan(van.x, van.z, van.heading, van.speed, shopFronts());   // Bairro 4: "Estacione de ré"
             van.stop(); nearHouse = -1; nearPump = false;
@@ -3349,7 +3381,7 @@ function update(dt, t) {
       if (heli.landed) van.stop();                // pousado no teto: parado até decolar (H)
       { const v0 = van.speed;
         if (!mooringStep(dt)) { van.update(dt, heli.landed ? { x: 0, z: 0 } : approachLock() ? approachAxis() : input.axis(), approachLock() ? 'car' : rig.mode === 'chase' ? 'car' : 'screen'); bumpFeedback(v0, dt); }   // (atracada, a lancha não bate)
-        if (gameMode === 'career' && van.touched.has(ENTRANCE_WALL) && wallMsgCool <= 0) { fuelMsg = 'Na Carreira, a saída do bairro só abre depois da entrega certa.'; fuelMsgT = 3.5; wallMsgCool = 8; }   // (a parede é invisível: sem o aviso, parecia defeito)
+        if (gameMode === 'career' && van.touched.has(ENTRANCE_WALL) && wallMsgCool <= 0) { fuelMsg = loc('Na Carreira, a saída do bairro só abre depois da entrega certa.', 'In Career, the way out only opens after the right delivery.'); fuelMsgT = 3.5; wallMsgCool = 8; }   // (a parede é invisível: sem o aviso, parecia defeito)
         wallMsgCool = Math.max(0, wallMsgCool - dt); }
       if (bumpLevel() && !heli.flying) countBumps();  // Bairros 2 e 3: batidas da van (não conta no ar, nem descendo do helicóptero)
       if (heli.on && rig.mode === 'chase') {      // no ar, A/D giram mesmo parado
@@ -3371,7 +3403,7 @@ function update(dt, t) {
       if (nearPick && actionLock <= 0 && input.action()) { startPointPickup(false); break; }
       if (gameMode === 'career' && game.job && game.job.foot && !game.lot && Math.abs(van.speed) <= DELIVERY_MAX_SPEED && footHint <= 0) {   // "Pela escadaria": a última entrega é a pé
         const p = doorPoint(game.slotOf[game.recipient]);
-        if (Math.hypot(van.x - p.x, van.z - p.z) < DELIVERY_RADIUS) { fuelMsg = 'Esta encomenda vai pela escadaria: desça (L) e leve a pé até a porta.'; fuelMsgT = 3.5; footHint = 8; }
+        if (Math.hypot(van.x - p.x, van.z - p.z) < DELIVERY_RADIUS) { fuelMsg = loc('Esta encomenda vai pela escadaria: desça (L) e leve a pé até a porta.', 'This package goes up the stairs: get out (L) and carry it to the door on foot.'); fuelMsgT = 3.5; footHint = 8; }
       }
       footHint = Math.max(0, footHint - dt);
       nearPump = nearHouse < 0 && !nearPick && !heli.flying && atPump();
@@ -3452,12 +3484,12 @@ function update(dt, t) {
     case 'boss':
       if (monster.update(dt, input) === 'done') {
         game.delivered = 0;
-        restartMsg = 'O Devorador de Bairros te pegou! A partida recomeça…';
+        restartMsg = loc('O Devorador de Bairros te pegou! A partida recomeça…', 'The Neighborhood Devourer got you! The round starts over…');
         setState('fadeOut');
       }
       break;
     case 'missile':
-      if (boom.missileDone) { restartMsg = 'Casa destruída! A partida vai reiniciar…'; setState('fadeOut'); }
+      if (boom.missileDone) { restartMsg = loc('Casa destruída! A partida vai reiniciar…', 'House destroyed! The round will restart…'); setState('fadeOut'); }
       break;
     case 'fadeOut':                                 // (controles parados: nada aqui lê o teclado)
       fade = Math.min(1, stateT / (endToMap ? CAREER_END_FADE : FADE_TIME));
@@ -3696,7 +3728,7 @@ function update(dt, t) {
   world.updateGas(van.x, van.z, wdt);
   fuelMsgT = Math.max(0, fuelMsgT - wdt);
   if ((state === 'drive' || state === 'missile') && allDestroyed()) {
-    if (MOONV) { restartMsg = 'Todos os módulos foram destruídos! A partida vai reiniciar…'; setState('fadeOut'); }   // Órbita: sem o chefe (ele vive fora do bairro plano)
+    if (MOONV) { restartMsg = loc('Todos os módulos foram destruídos! A partida vai reiniciar…', 'Every module has been destroyed! The round will restart…'); setState('fadeOut'); }   // Órbita: sem o chefe (ele vive fora do bairro plano)
     else startBoss();
   }
   hint.update(wdt);
@@ -3765,26 +3797,26 @@ function touchFrame() {
   const acts = [], A = (id, key, label, icon, hold, word) => acts.push({ id, key, label, icon, hold, word });
   let joystick = false, look = false;
   const blocked = menu.isOpen || missions.isOpen || jobsPanel.isOpen || talkBox.open || lock.isOpen || fade > 0.5 || (state === 'map' && !!mapEv);
-  const cam = () => rig.mode === 'chase' ? A('cam', 'KeyC', 'Ver o bairro inteiro', 'overview') : A('cam', 'KeyC', state === 'walk' ? 'Câmera atrás do personagem' : `Câmera atrás ${vDa()}`, 'chase');
-  const order = () => { if (game.lot && game.orderCard && game.pending > 1) A('pedido', 'KeyQ', 'Trocar pedido', 'swap', false, 'Trocar'); };   // Carreira (lotes): troca o pedido selecionado
-  const missile = () => { if (gameMode === 'free' && !MOONV) A('missil', 'KeyF', 'Míssil', 'missile'); };
+  const cam = () => rig.mode === 'chase' ? A('cam', 'KeyC', L('Ver o bairro inteiro', 'View the whole neighborhood'), 'overview') : A('cam', 'KeyC', state === 'walk' ? L('Câmera atrás do personagem', 'Camera behind the character') : L(`Câmera atrás ${vDa()}`, `Camera behind the ${vehEN()}`), 'chase');
+  const order = () => { if (game.lot && game.orderCard && game.pending > 1) A('pedido', 'KeyQ', L('Trocar pedido', 'Switch order'), 'swap', false, L('Trocar', 'Switch')); };   // Carreira (lotes): troca o pedido selecionado
+  const missile = () => { if (gameMode === 'free' && !MOONV) A('missil', 'KeyF', L('Míssil', 'Missile'), 'missile'); };
   if (!blocked) switch (state) {
     case 'drive':
       joystick = true; look = true;
       if (approachLock()) break;                                     // aproximação da igreja: só a direção
-      A('buzina', 'KeyB', 'Buzina', 'horn');
-      if (heli.landed) { A('decolar', 'KeyH', 'Decolar', 'takeoff'); missile(); if (roofUnderVan()) A('sair', 'KeyL', 'Descer no terraço', 'walk'); }
-      else if (heli.on) { A('altura', 'Space', 'Subir', 'up', true); A('altura', 'ShiftLeft', 'Descer', 'down', true); A('pousar', 'KeyH', 'Pousar', 'land'); missile(); }   // ▲ em cima, ▼ embaixo (um controle só)
-      else { A('sair', 'KeyL', `Descer ${vDa()}`, 'walk'); if (gameMode === 'free') { A('heli', 'KeyH', 'Helicóptero', 'heli'); missile(); } }
+      A('buzina', 'KeyB', L('Buzina', 'Horn'), 'horn');
+      if (heli.landed) { A('decolar', 'KeyH', L('Decolar', 'Take off'), 'takeoff'); missile(); if (roofUnderVan()) A('sair', 'KeyL', L('Descer no terraço', 'Step onto the roof'), 'walk'); }
+      else if (heli.on) { A('altura', 'Space', L('Subir', 'Up'), 'up', true); A('altura', 'ShiftLeft', L('Descer', 'Down'), 'down', true); A('pousar', 'KeyH', L('Pousar', 'Land'), 'land'); missile(); }   // ▲ em cima, ▼ embaixo (um controle só)
+      else { A('sair', 'KeyL', dismountL(), 'walk'); if (gameMode === 'free') { A('heli', 'KeyH', L('Helicóptero', 'Helicopter'), 'heli'); missile(); } }
       cam(); order();
       break;
     case 'walk': joystick = true; look = true; cam(); order(); break;
     case 'inside': joystick = true; break;                            // Grillby's (visão de cima, sem giro)
     case 'gstory': joystick = true; look = true; break;               // 1ª pessoa / resgate (a história decide o que vale)
     case 'extra': joystick = look = !extra.locked; break;
-    case 'battle': joystick = battle.joystick; if (battle.actionLabel) A('acao', 'Space', battle.actionLabel, actionIcon(battle.actionLabel), true, battle.actionLabel); if (battle.action2Label) A('puxar', 'KeyE', battle.action2Label, 'pull', true, battle.action2Label); break;   // círculo + ação (segurada); no Conduzir também Puxar (os dois juntos)
-    case 'boss': if (monster.phase === 'grace') { joystick = true; if (!monster.robotOn) A('robo', 'KeyT', 'Virar robô', 'robot', false, 'Robô'); } break;
-    case 'map': joystick = true; A('jogar', 'KeyE', careerMap && careerMap.near >= 0 && careerMap.near <= JOB_LAST ? 'Serviços' : 'Jogar', 'play'); A('missoes', 'KeyM', 'Missões', 'list'); break;
+    case 'battle': joystick = battle.joystick; if (battle.actionLabel) { const al = tx(battle.actionLabel); A('acao', 'Space', al, actionIcon(tx(battle.actionLabel, 'pt')), true, al); } if (battle.action2Label) { const al2 = tx(battle.action2Label); A('puxar', 'KeyE', al2, 'pull', true, al2); } break;   // círculo + ação (segurada); no Conduzir também Puxar (os dois juntos)
+    case 'boss': if (monster.phase === 'grace') { joystick = true; if (!monster.robotOn) A('robo', 'KeyT', L('Virar robô', 'Transform'), 'robot', false, L('Robô', 'Robot')); } break;
+    case 'map': joystick = true; A('jogar', 'KeyE', careerMap && careerMap.near >= 0 && careerMap.near <= JOB_LAST ? L('Serviços', 'Jobs') : L('Jogar', 'Play'), 'play'); A('missoes', 'KeyM', L('Missões', 'Missions'), 'list'); break;
     // dilema do bonde: sem botão — tocar no "Mudar o trajeto" da cena (touch.js)
   }
   const bar = document.querySelector('.ahud'), r = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
@@ -3799,13 +3831,13 @@ function updateHUD() {
   music.setLift(talkBox.open);
   back.set(state === 'levelSelect' || state === 'shop' || (state === 'extra' && extra.active && extra.phase !== 'out') || (state === 'battle' && battle.active) || (state === 'map' && !missions.isOpen && !mapEv) || (IN_GAME.includes(state) && !missions.isOpen));
   missionsBtn.set(gameMode === 'career' && IN_GAME.includes(state) && !missions.isOpen,
-    `MISSÕES ${career.completedCount(careerLevel)}/5`);
+    L(`MISSÕES ${career.completedCount(careerLevel)}/5`, `MISSIONS ${career.completedCount(careerLevel)}/5`));
   if (game.lot && gameMode === 'career') hud.setCounter(game.doneCount, game.total);   // Carreira (lotes): "1/3 entregues"
   else hud.setCounter(game.delivered);
   if (inMap()) {
     const nearJob = careerMap && careerMap.near >= 0 && careerMap.near <= JOB_LAST;   // Bairros 1–12: E abre os serviços
-    hud.setSub(mapEv ? '' : `A: voltar  ·  D: avançar  ·  E: ${nearJob ? 'serviços' : 'jogar'}  ·  M: missões`, 'muted');
-    hud.setMain(mapEv ? (mapEv.kind === 'bitehop' ? 'Uma proposta do BiteHop!' : 'Uma carta do Correio Ipê!') : 'Carreira — escolha um bairro na estrada', 'clue');
+    hud.setSub(mapEv ? '' : L(`A: voltar  ·  D: avançar  ·  E: ${nearJob ? 'serviços' : 'jogar'}  ·  M: missões`, `A: back  ·  D: forward  ·  E: ${nearJob ? 'jobs' : 'play'}  ·  M: missions`), 'muted');
+    hud.setMain(mapEv ? (mapEv.kind === 'bitehop' ? L('Uma proposta do BiteHop!', 'An offer from BiteHop!') : L('Uma carta do Correio Ipê!', 'A letter from Ipê Post!')) : L('Carreira — escolha um bairro na estrada', 'Career — pick a neighborhood along the road'), 'clue');
     hud.setOrder(null);
     hud.setPrompt(false);
     hintBtn.set('hidden');
@@ -3822,16 +3854,16 @@ function updateHUD() {
   }
   if (state === 'gstory') {                          // encontro com o K / resgate: só o aviso da ação
     hud.setSub('', 'muted'); hud.setMain('', 'clue'); hintBtn.set('hidden');
-    hud.setPrompt(!!storyPrompt, stage.clientWidth / 2, stage.clientHeight * 0.66, 'up', storyPrompt || '');
+    hud.setPrompt(!!storyPrompt, stage.clientWidth / 2, stage.clientHeight * 0.66, 'up', tx(storyPrompt) || '');
     hud.setFade(fade);
     return;
   }
   if (state === 'grill' || state === 'inside') {   // Grillby's: sem pista nem botões da partida
-    hud.setSub(insideOn ? "GRILLBY'S  ·  WASD / setas: andar  ·  E na porta: sair" : '', 'muted');
+    hud.setSub(insideOn ? L("GRILLBY'S  ·  WASD / setas: andar  ·  E na porta: sair", "GRILLBY'S  ·  WASD / arrows: walk  ·  E at the door: leave") : '', 'muted');
     hud.setMain(insideOn ? "Grillby's" : '', 'clue');
     hintBtn.set('hidden');
     const near = state === 'inside' && grillIn.nearDoor(walker.x, walker.z), nk = state === 'inside' && nearGrillK();
-    if (near || nk) { grillIn.camera.updateMatrixWorld(); promptPos.set(walker.x, 2.7, walker.z).project(grillIn.camera); hud.setPrompt(true, (promptPos.x + 1) / 2 * stage.clientWidth, (1 - promptPos.y) / 2 * stage.clientHeight, 'up', near ? 'Sair' : 'Conversar'); }
+    if (near || nk) { grillIn.camera.updateMatrixWorld(); promptPos.set(walker.x, 2.7, walker.z).project(grillIn.camera); hud.setPrompt(true, (promptPos.x + 1) / 2 * stage.clientWidth, (1 - promptPos.y) / 2 * stage.clientHeight, 'up', near ? L('Sair', 'Leave') : L('Conversar', 'Talk')); }
     else hud.setPrompt(false);
     hud.setFade(fade);
     return;
@@ -3839,51 +3871,54 @@ function updateHUD() {
   hintBtn.set(state === 'keys' || keyWheel || keyScene ? 'hidden' : hintUsed || hintKey === game.targetKey ? 'used' : game.target == null ? 'busy' : state === 'drive' || (state === 'walk' && !walker.scripted) ? 'ready' : 'busy');   // (retirada num ponto sem casa: a seta não tem onde cair)
   const walkNear = state === 'walk' && walker.nearVan(van) && !nearLounger() && !nearChurchK() && !nearVenK() && !missions.isOpen;
   // a pé no Bairro 1: pegar a caixa / entregar ao K / conversar (balão em cima do personagem)
-  const wsWalk = state === 'walk' && !missions.isOpen ? massStory.walkPrompt() || wsStory.walkPrompt() : '';
-  const walkAct = wsWalk ? wsWalk : state === 'walk' && medTalkTarget() && !missions.isOpen ? 'Conversar' : nearGrillDoor() && !missions.isOpen ? "Entrar no Grillby's" : state === 'walk' && nearGate >= 0 && !missions.isOpen ? 'Abrir porteira' : state === 'walk' && nearVenK() && !missions.isOpen ? 'Conversar' : state === 'walk' && nearPick && !missions.isOpen ? 'Buscar encomenda' : state === 'walk' && nearHouse >= 0 && !missions.isOpen ? 'Entregar' : state === 'walk' && !walkNear && !missions.isOpen ? (nearParcel() ? 'Pegar a caixa' : nearK() ? (carrying ? 'Entregar a caixa' : 'Conversar') : nearLounger() || nearChurchK() ? 'Conversar' : '') : '';
+  const wsWalk = state === 'walk' && !missions.isOpen ? tx(massStory.walkPrompt() || wsStory.walkPrompt()) : '';
+  const TALK_W = L('Conversar', 'Talk');
+  const walkAct = wsWalk ? wsWalk : state === 'walk' && medTalkTarget() && !missions.isOpen ? TALK_W : nearGrillDoor() && !missions.isOpen ? L("Entrar no Grillby's", "Enter Grillby's") : state === 'walk' && nearGate >= 0 && !missions.isOpen ? L('Abrir porteira', 'Open gate') : state === 'walk' && nearVenK() && !missions.isOpen ? TALK_W : state === 'walk' && nearPick && !missions.isOpen ? L('Buscar encomenda', 'Pick up parcel') : state === 'walk' && nearHouse >= 0 && !missions.isOpen ? L('Entregar', 'Deliver') : state === 'walk' && !walkNear && !missions.isOpen ? (nearParcel() ? L('Pegar a caixa', 'Pick up the box') : nearK() ? (carrying ? L('Entregar a caixa', 'Hand over the box') : TALK_W) : nearLounger() || nearChurchK() ? TALK_W : '') : '';
 
   let orderCard = null;                              // Carreira (lotes): o pedido selecionado no lugar da pista
   if (state === 'dialog') {
     const part = !!dialog.ok && !dialog.success;     // pedido certo no meio do lote
-    hud.setSub(dialog.success ? (jobRes ? `✔ Serviço concluído! +${formatMoney(jobRes.fee)}  ·  [E] continuar` : '✔ Entrega concluída!  ·  [E] continuar') : part ? `✔ Pedido entregue (${game.doneCount}/${game.total})  ·  [E] continuar` : '[E] ou Espaço: continuar',
+    hud.setSub(dialog.success ? (jobRes ? L(`✔ Serviço concluído! +${formatMoney(jobRes.fee)}  ·  [E] continuar`, `✔ Job done! +${formatMoney(jobRes.fee)}  ·  [E] continue`) : L('✔ Entrega concluída!  ·  [E] continuar', '✔ Delivered!  ·  [E] continue')) : part ? L(`✔ Pedido entregue (${game.doneCount}/${game.total})  ·  [E] continuar`, `✔ Order delivered (${game.doneCount}/${game.total})  ·  [E] continue`) : L('[E] ou Espaço: continuar', '[E] or Space: continue'),
       dialog.success || part ? 'success' : 'cont');
-    hud.setMain(dialog.narrator ? dialog.text : `${dialog.name}: “${dialog.text}”`, dialog.success || part ? 'success' : 'dialog');   // narrador: só o pensamento, entre parênteses
+    { const say = tx(dialog.say ?? dialog.text), who = tx(dialog.who ?? dialog.name);   // (game.visit: say/who bilíngues; text/name no idioma da época)
+    hud.setMain(dialog.narrator ? say : `${who}: “${say}”`, dialog.success || part ? 'success' : 'dialog'); }   // narrador: só o pensamento, entre parênteses
   } else {
     const mount = mountWord(), touchOn = document.body.classList.contains('touch-on');
-    const qKey = game.lot && game.orderCard && game.pending > 1 ? '  ·  Q: trocar pedido' : '';   // Carreira (lotes)
-    const extraKeys0 = '  ·  L: descer ' + vDa();
-    const extraKeys = extraKeys0 + (gameMode === 'free' ? (MOONV ? '  ·  H: helicóptero' : '  ·  H: helicóptero  ·  F: míssil') : '  ·  M: missões');
-    const fKey = gameMode === 'free' && !MOONV ? '  ·  F: míssil' : '';                          // (Lua: sem míssil)
+    const qKey = game.lot && game.orderCard && game.pending > 1 ? L('  ·  Q: trocar pedido', '  ·  Q: switch order') : '';   // Carreira (lotes)
+    const extraKeys0 = L('  ·  L: descer ' + vDa(), onVeh() ? '  ·  L: get off' : '  ·  L: get out');
+    const extraKeys = extraKeys0 + (gameMode === 'free' ? (MOONV ? L('  ·  H: helicóptero', '  ·  H: helicopter') : L('  ·  H: helicóptero  ·  F: míssil', '  ·  H: helicopter  ·  F: missile')) : L('  ·  M: missões', '  ·  M: missions'));
+    const fKey = gameMode === 'free' && !MOONV ? L('  ·  F: míssil', '  ·  F: missile') : '';                          // (Lua: sem míssil)
     // cenas, conversas e momentos sem controle de direção: nada de teclas de dirigir na barra (cada cena mostra a própria dica)
     const noKeys = ['talk', 'cine', 'trolley', 'trolleyBlack', 'laser', 'wstory', 'mstory', 'chseq', 'chat', 'boss', 'missile', 'fadeOut', 'keys'].includes(state) || (state === 'fuel' && pickupNote) || (state === 'fadeIn' && !!keyScene);
     hud.setSub(noKeys ? '' : state === 'walk'
-      ? (rig.mode === 'chase' ? `A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta` : `A PÉ  ·  WASD: andar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: câmera${qKey}`)
+      ? (rig.mode === 'chase' ? L(`A PÉ  ·  W/S: andar  ·  A/D: virar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: bairro${qKey}  ·  botão direito: olhar em volta`, `ON FOOT  ·  W/S: walk  ·  A/D: turn  ·  E (near the ${vehEN()}): ${keyWheel ? 'take the wheel' : mountLow()}  ·  C: overview${qKey}  ·  right mouse: look around`)
+        : L(`A PÉ  ·  WASD: andar  ·  E (perto ${vDa()}): ${keyWheel ? 'assumir o volante' : mount.toLowerCase()}  ·  C: câmera${qKey}`, `ON FOOT  ·  WASD: walk  ·  E (near the ${vehEN()}): ${keyWheel ? 'take the wheel' : mountLow()}  ·  C: camera${qKey}`))
       : heli.landed
-      ? 'POUSADO NO PRÉDIO  ·  H: decolar' + (roofUnderVan() ? '  ·  L: descer na laje' : '') + fKey
+      ? L('POUSADO NO PRÉDIO  ·  H: decolar', 'LANDED ON THE ROOF  ·  H: take off') + (roofUnderVan() ? L('  ·  L: descer na laje', '  ·  L: step onto the roof') : '') + fKey
       : heli.on
-      ? 'HELICÓPTERO  ·  W/S: frente e ré  ·  A/D: girar  ·  Espaço: subir  ·  Shift: descer  ·  H: pousar  ·  B: buzina' + fKey
+      ? L('HELICÓPTERO  ·  W/S: frente e ré  ·  A/D: girar  ·  Espaço: subir  ·  Shift: descer  ·  H: pousar  ·  B: buzina', 'HELICOPTER  ·  W/S: forward/back  ·  A/D: turn  ·  Space: up  ·  Shift: down  ·  H: land  ·  B: horn') + fKey
       : rig.mode === 'chase'
-      ? 'W / ↑: acelerar  ·  S / ↓: frear e ré  ·  A D / ← →: virar  ·  E: entregar' + qKey + '  ·  C: bairro  ·  T: dica  ·  B: buzina' + extraKeys
-      : 'WASD / Setas: dirigir  ·  E: entregar' + qKey + '  ·  C: câmera  ·  T: dica  ·  B: buzina' + extraKeys, 'muted');
-    if ((state === 'drive' || state === 'walk') && wsStory.objective()) hud.setMain(wsStory.objective(), 'clue');   // atividade da oficina no lugar da pista
-    else if ((state === 'drive' || state === 'walk') && hint.active && !hint.landed) hud.setMain('Olha a dica caindo do céu!', 'ring');
+      ? L('W / ↑: acelerar  ·  S / ↓: frear e ré  ·  A D / ← →: virar  ·  E: entregar', 'W / ↑: accelerate  ·  S / ↓: brake/reverse  ·  A D / ← →: steer  ·  E: deliver') + qKey + L('  ·  C: bairro  ·  T: dica  ·  B: buzina', '  ·  C: overview  ·  T: hint  ·  B: horn') + extraKeys
+      : L('WASD / Setas: dirigir  ·  E: entregar', 'WASD / Arrows: drive  ·  E: deliver') + qKey + L('  ·  C: câmera  ·  T: dica  ·  B: buzina', '  ·  C: camera  ·  T: hint  ·  B: horn') + extraKeys, 'muted');
+    if ((state === 'drive' || state === 'walk') && wsStory.objective()) hud.setMain(tx(wsStory.objective()), 'clue');   // atividade da oficina no lugar da pista
+    else if ((state === 'drive' || state === 'walk') && hint.active && !hint.landed) hud.setMain(L('Olha a dica caindo do céu!', 'Heads up, a hint is falling from the sky!'), 'ring');
     else if (state === 'ring') hud.setMain('Ding-dong… 🔔', 'ring');
-    else if (state === 'boss') hud.setMain(monster.phase === 'driveOut' ? 'Todas as casas foram destruídas… algo despertou!' : 'O DEVORADOR DE BAIRROS acordou!', 'dialog');
-    else if (state === 'missile') hud.setMain('Míssil disparado!', 'ring');
-    else if (state === 'fuel') hud.setMain(pickupNote ? '🛍️ Pedidos na bag! Confira a comanda antes de sair.' : '⛽ Abastecendo… glub, glub, glub…', 'ring');
+    else if (state === 'boss') hud.setMain(monster.phase === 'driveOut' ? L('Todas as casas foram destruídas… algo despertou!', 'Every house is destroyed… something has awoken!') : L('O DEVORADOR DE BAIRROS acordou!', 'THE NEIGHBORHOOD DEVOURER is awake!'), 'dialog');
+    else if (state === 'missile') hud.setMain(L('Míssil disparado!', 'Missile away!'), 'ring');
+    else if (state === 'fuel') hud.setMain(pickupNote ? L('🛍️ Pedidos na bag! Confira a comanda antes de sair.', '🛍️ Orders bagged! Check the ticket before you head out.') : L('⛽ Abastecendo… glub, glub, glub…', '⛽ Refueling… glug, glug, glug…'), 'ring');
     else if (state === 'talk' || state === 'cine' || state === 'wstory' || state === 'chseq' || state === 'mstory' || state === 'trolley' || state === 'trolleyBlack' || state === 'laser' || state === 'keys' || (state === 'fadeIn' && keyScene)) hud.setMain('', 'clue');
-    else if (state === 'walk' && keyWheel) hud.setMain(walkNear && !walkAct ? (touchOn ? '🔑 A chave é sua! Toque em “Assumir o volante”.' : '🔑 A chave é sua! Aperte E para assumir o volante.') : '🔑 Sua van ADRESS espera por você. Volte até ela e assuma o volante.', 'clue');
-    else if (state === 'walk' && carrying) hud.setMain(walker.nearVan(van) ? `${mount} ${vNa()} devolve a caixa ao lugar dela.` : 'Carregando uma caixa… de quem será?', 'clue');
+    else if (state === 'walk' && keyWheel) hud.setMain(walkNear && !walkAct ? (touchOn ? L('🔑 A chave é sua! Toque em “Assumir o volante”.', '🔑 The keys are yours! Tap “Take the wheel”.') : L('🔑 A chave é sua! Aperte E para assumir o volante.', '🔑 The keys are yours! Press E to take the wheel.')) : L('🔑 Sua van ADRESS espera por você. Volte até ela e assuma o volante.', '🔑 Your ADRESS van is waiting for you. Head back and take the wheel.'), 'clue');
+    else if (state === 'walk' && carrying) hud.setMain(walker.nearVan(van) ? L(`${mount} ${vNa()} devolve a caixa ao lugar dela.`, `${onVeh() ? 'Getting on' : 'Getting in'} the ${vehEN()} puts the box back where it was.`) : L('Carregando uma caixa… de quem será?', 'Carrying a box… whose could it be?'), 'clue');
     // a pé: "perto da van" só quando E de fato entra nela (perto de uma porta, porteira ou alguém para conversar, o E faz aquilo);
     // Veneza e os bairros sem grade aceitam entrega a pé, então a pista continua na barra
     else if (state === 'walk') {
       const clue = VENICE || SPOTS || (gameMode === 'career' && game.job);   // (Carreira com serviço: a pista/o pedido continua na barra a pé)
-      hud.setMain(walkNear && !walkAct ? (touchOn ? `Perto ${vDa()} — toque em “${mount} ${vNa()}”.` : `Perto ${vDa()} — aperte E para ${mount.toLowerCase()}.`) : clue ? game.mainText() : `Passeando a pé… (neste bairro, as entregas são feitas ${vDa()})`, 'clue');
+      hud.setMain(walkNear && !walkAct ? (touchOn ? L(`Perto ${vDa()} — toque em “${mount} ${vNa()}”.`, `Near the ${vehEN()} — tap “${mountL()}”.`) : L(`Perto ${vDa()} — aperte E para ${mount.toLowerCase()}.`, `Near the ${vehEN()} — press E to ${mountLow()}.`)) : clue ? tx(game.mainText()) : L(`Passeando a pé… (neste bairro, as entregas são feitas ${vDa()})`, `Out for a stroll… (in this neighborhood, deliveries are made from the ${vehEN()})`), 'clue');
       if (!(walkNear && !walkAct) && clue) orderCard = game.orderCard;
     }
-    else if (state === 'drive' && fuelMsgT > 0) hud.setMain(fuelMsg, 'dialog');
-    else if (state === 'fadeOut') hud.setMain(restartMsg || (endToMap ? (jobRes ? `Serviço concluído! +${formatMoney(jobRes.fee)}` : 'Partida concluída!') : 'Entrega concluída! Preparando a próxima…'), restartMsg ? 'dialog' : 'success');   // (na Carreira volta ao mapa; com serviço, o frete pago)
-    else { hud.setMain(game.mainText(), 'clue'); orderCard = game.orderCard; }
+    else if (state === 'drive' && fuelMsgT > 0) hud.setMain(tx(fuelMsg), 'dialog');
+    else if (state === 'fadeOut') hud.setMain(tx(restartMsg) || (endToMap ? (jobRes ? L(`Serviço concluído! +${formatMoney(jobRes.fee)}`, `Job done! +${formatMoney(jobRes.fee)}`) : L('Partida concluída!', 'Round complete!')) : L('Entrega concluída! Preparando a próxima…', 'Delivered! Getting the next one ready…')), restartMsg ? 'dialog' : 'success');   // (na Carreira volta ao mapa; com serviço, o frete pago)
+    else { hud.setMain(tx(game.mainText()), 'clue'); orderCard = game.orderCard; }
   }
   hud.setOrder(orderCard);
 
@@ -3894,9 +3929,9 @@ function updateHUD() {
     hud.setFade(fade);
     return;
   }
-  const wsDrive = state === 'drive' ? wsStory.drivePrompt() : '';
-  const pk = pickupPending(), pickLabel = pk && game.lot ? 'Retirar pedidos' : 'Buscar encomenda';   // Carreira: a retirada antes das entregas
-  const promptLabel = wsDrive ? wsDrive : walkNear ? (keyWheel ? 'Assumir o volante' : `${mountWord()} ${vNa()}`) : state === 'drive' && nearGate >= 0 ? 'Abrir porteira' : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : 'Entregar') : 'Abastecer';
+  const wsDrive = state === 'drive' ? tx(wsStory.drivePrompt()) : '';
+  const pk = pickupPending(), pickLabel = pk && game.lot ? L('Retirar pedidos', 'Pick up orders') : L('Buscar encomenda', 'Pick up parcel');   // Carreira: a retirada antes das entregas
+  const promptLabel = wsDrive ? wsDrive : walkNear ? (keyWheel ? L('Assumir o volante', 'Take the wheel') : mountL()) : state === 'drive' && nearGate >= 0 ? L('Abrir porteira', 'Open gate') : state === 'drive' && nearPick ? pickLabel : nearHouse >= 0 ? (pk && nearHouse === pk.h ? pickLabel : L('Entregar', 'Deliver')) : L('Abastecer', 'Refuel');
   if ((state === 'drive' && (nearHouse >= 0 || nearPump || nearGate >= 0 || nearPick || wsDrive)) || walkNear) {
     // Balão AO LADO da van, sobre a rua: acima dela ele cobriria o quintal da frente da casa (onde estão as pistas).
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -4038,6 +4073,8 @@ window.ADRESS = {
   get levelSelect() { return levelSelect; }, matchTimer, get bumps() { return bumps; }, HOUSES, shopFronts,
   shop,
   startGame: m => startFree(m), newRound: () => startNewRound(),
+  /** (testes) conversa da caixa com o K no Bairro 1 (carry: com a caixa = as 4 falas; sem = só a última). */
+  startKTalk(carry = true) { walker.show(true); carrying = !!carry; startTalk(); },
   get shadowTier() { return shadowTier; },
   get pacing() { return { every, refresh }; },
   /** Pula o fade inicial e deixa o jogo no modo de direção. */

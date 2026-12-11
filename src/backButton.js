@@ -1,4 +1,5 @@
 // Botão "Voltar" fixo no canto superior esquerdo (painel Jogar, mapa da Carreira e durante a partida).
+import { L, onLang } from './i18n.js';
 const CSS = `
 .back-btn { position: fixed; left: 12px; top: 10px; z-index: 30; display: none;
   padding: .45em 1em; border: 3px solid #fff; border-radius: 999px; background: #3a2a1a; color: #fff3d6;
@@ -18,7 +19,8 @@ export function createBackButton(onBack) {
   btn.type = 'button';
   btn.className = 'back-btn';
   btn.tabIndex = -1;
-  btn.textContent = '← Voltar';
+  const paint = () => { btn.textContent = L('← Voltar', '← Back'); };
+  paint(); onLang(paint);
   btn.addEventListener('mousedown', e => e.preventDefault());   // não rouba o foco do teclado
   btn.addEventListener('click', () => { btn.blur(); onBack(); });
   document.body.appendChild(btn);

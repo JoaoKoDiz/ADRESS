@@ -3,6 +3,7 @@
 // sobe) e 4 escadarias (só a pé). Uma rua principal sinuosa sobe o morro com ramificações que terminam em pequenos
 // estacionamentos ao pé das escadarias. Casas de entrega: na beira das ruas (a van entrega) e nos becos das
 // escadarias (só a pé). Casas de enchimento (sem entrega) completam a densidade. Tudo aqui é geometria pura.
+import { loc } from './i18n.js';                                        // (só para o texto da placa do mototáxi)
 
 export const FAV = { B1: 70, B2: 140, H1: 4, H2: 8, RW: 8, HALF: 3.2 };   // HALF: meia largura da casa (6.4 × 6.4)
 /** Mesa de dominó da pracinha (em relação ao centro da pracinha): meia largura do tampo, altura, raio dos banquinhos. */
@@ -266,7 +267,7 @@ function planOutside(MAP, HEDGE, EX) {
   const P0 = plazaX[0], P1 = plazaX[1], RX0 = EX - 3.8 - 0.3, RX1 = EX + 3.8 + 0.3;
   props.push({ type: 'pave', x0: P0, x1: RX0, z0: Z0, z1: -0.6 }, { type: 'pave', x0: RX1, x1: P1, z0: Z0, z1: -0.6 });
   for (let k = 0; k < 4; k++) { const x = RX0 - 1.4, z = -4.5 - k * 1.5; props.push({ type: 'moto', x, z, ry: -Math.PI / 2 + (k % 2 ? 0.12 : -0.1), c: ['#c8402f', '#1f3a68', '#2b2b2b', '#e8e2d4'][k] }); solids.push({ x0: x - 1.0, x1: x + 1.0, z0: z - 0.35, z1: z + 0.35 }); }
-  props.push({ type: 'signpost', x: RX0 - 0.6, z: -2.2, text: 'MOTOTÁXI' });
+  props.push({ type: 'signpost', x: RX0 - 0.6, z: -2.2, text: loc('MOTOTÁXI', 'MOTO TAXI') });   // (textTexture redesenha na troca de idioma)
   props.push({ type: 'kiosk', x: 89.5, z: -11.5 }); solids.push({ x0: 88.1, x1: 90.9, z0: -12.7, z1: -10.3 });
   for (const [x, z, ry] of [[93.5, -15.2, 0], [113.5, -6.5, Math.PI / 2], [113.5, -11, Math.PI / 2]]) props.push({ type: 'bench', x, z, ry });
   props.push({ type: 'shelter', x: 112.5, z: Z0 - 1.5, ry: Math.PI }); solids.push({ x0: 110.4, x1: 114.6, z0: Z0 - 2.4, z1: Z0 - 0.7 });

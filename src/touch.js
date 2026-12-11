@@ -12,6 +12,9 @@
 // Posições salvas em 'adress.touchLayout.v1': { p: { id: [x, y] }, l: { … }, seen: [...] } — x, y em proporção da tela,
 // separadas para tela em pé (p) e deitada (l); sempre presas à área visível (áreas seguras, barra do topo, DICA/MENU/♪).
 
+import { L, loc, tx, onLang } from './i18n.js';
+// Idioma: nomes dos controles, abas e textos do editor são loc(pt, en) (resolvidos com tx() ao desenhar); os rótulos dos
+// botões do jogo chegam prontos do main.js a cada quadro. Textos em CSS (::before) mudam pelo html:lang(en).
 const LKEY = 'adress.touchLayout.v1';
 const BTN = 48, GAP = 12, EDGE = 12, JOY_R = 56;       // botão redondo (px), espaço entre botões, margem da borda, raio do joystick
 
@@ -61,30 +64,30 @@ const iconUrl = (name, color) => `url("data:image/svg+xml,${encodeURIComponent(I
 // slot: [coluna (0 = encostada à direita, 1 = à esquerda dela), linha (0 = logo acima da DICA), linhas ocupadas]
 const CTRL = {
   joy:     { name: 'Joystick' },
-  cam:     { name: 'Câmera', icon: 'overview', slot: [0, 0] },
-  sair:    { name: 'Descer a pé', icon: 'walk', slot: [0, 1] },
-  heli:    { name: 'Helicóptero', icon: 'heli', slot: [0, 2] },
-  decolar: { name: 'Decolar', icon: 'takeoff', slot: [0, 2] },
-  missil:  { name: 'Míssil', icon: 'missile', slot: [0, 3] },
-  altura:  { name: 'Subir / descer', rock: true, slot: [0, 1, 2] },
-  pousar:  { name: 'Pousar', icon: 'land', slot: [1, 1.5] },
-  jogar:   { name: 'Jogar', icon: 'play', slot: [0, 0] },
-  missoes: { name: 'Missões', icon: 'list', slot: [0, 1] },
-  acao:    { name: 'Ação', icon: 'shield', word: 'Bloquear', slot: [0, 0] },
-  puxar:   { name: 'Puxar', icon: 'pull', word: 'Puxar', slot: [0, 1] },
-  robo:    { name: 'Robô', icon: 'robot', word: 'Robô', slot: [0, 0] },
-  pedido:  { name: 'Trocar pedido', icon: 'swap', word: 'Trocar', slot: [1, 0] },
-  buzina:  { name: 'Buzina', icon: 'horn', slot: [1, 2.5] },
+  cam:     { name: loc('Câmera', 'Camera'), icon: 'overview', slot: [0, 0] },
+  sair:    { name: loc('Descer a pé', 'Get out'), icon: 'walk', slot: [0, 1] },
+  heli:    { name: loc('Helicóptero', 'Helicopter'), icon: 'heli', slot: [0, 2] },
+  decolar: { name: loc('Decolar', 'Take off'), icon: 'takeoff', slot: [0, 2] },
+  missil:  { name: loc('Míssil', 'Missile'), icon: 'missile', slot: [0, 3] },
+  altura:  { name: loc('Subir / descer', 'Up / Down'), rock: true, slot: [0, 1, 2] },
+  pousar:  { name: loc('Pousar', 'Land'), icon: 'land', slot: [1, 1.5] },
+  jogar:   { name: loc('Jogar', 'Play'), icon: 'play', slot: [0, 0] },
+  missoes: { name: loc('Missões', 'Missions'), icon: 'list', slot: [0, 1] },
+  acao:    { name: loc('Ação', 'Action'), icon: 'shield', word: loc('Bloquear', 'Block'), slot: [0, 0] },
+  puxar:   { name: loc('Puxar', 'Pull'), icon: 'pull', word: loc('Puxar', 'Pull'), slot: [0, 1] },
+  robo:    { name: loc('Robô', 'Robot'), icon: 'robot', word: loc('Robô', 'Robot'), slot: [0, 0] },
+  pedido:  { name: loc('Trocar pedido', 'Switch order'), icon: 'swap', word: loc('Trocar', 'Switch'), slot: [1, 0] },
+  buzina:  { name: loc('Buzina', 'Horn'), icon: 'horn', slot: [1, 2.5] },
 };
 // Modos mostrados no editor (só para a prévia: as posições são por controle). hidden = só depois de aparecer no jogo.
 const CONTEXTS = [
-  { id: 'van', name: 'Van', ids: ['cam', 'sair', 'heli', 'missil', 'pedido', 'buzina'], note: 'Vale também para a lancha, a bicicleta e a moto. Helicóptero e Míssil só no Modo Livre; Trocar pedido só nos lotes da Carreira.' },
-  { id: 'pe', name: 'A pé', ids: ['cam'] },
-  { id: 'heli', name: 'Helicóptero', ids: ['cam', 'altura', 'pousar', 'missil', 'buzina'] },
-  { id: 'pousado', name: 'Pousado', ids: ['cam', 'sair', 'decolar', 'missil', 'buzina'], note: 'Pousado no terraço de um prédio.' },
-  { id: 'mapa', name: 'Mapa', ids: ['jogar', 'missoes'], note: 'Mapa da Carreira.' },
-  { id: 'batalha', name: 'Batalha', ids: ['acao', 'puxar'], hidden: true },
-  { id: 'robo', name: 'Robô', ids: ['robo'], hidden: true },
+  { id: 'van', name: 'Van', ids: ['cam', 'sair', 'heli', 'missil', 'pedido', 'buzina'], note: loc('Vale também para a lancha, a bicicleta e a moto. Helicóptero e Míssil só no Modo Livre; Trocar pedido só nos lotes da Carreira.', 'Also applies to the boat, the bike and the scooter. Helicopter and Missile only in Free Play; Switch order only on Career order batches.') },
+  { id: 'pe', name: loc('A pé', 'On foot'), ids: ['cam'] },
+  { id: 'heli', name: loc('Helicóptero', 'Helicopter'), ids: ['cam', 'altura', 'pousar', 'missil', 'buzina'] },
+  { id: 'pousado', name: loc('Pousado', 'Landed'), ids: ['cam', 'sair', 'decolar', 'missil', 'buzina'], note: loc('Pousado no terraço de um prédio.', 'Landed on a rooftop.') },
+  { id: 'mapa', name: loc('Mapa', 'Map'), ids: ['jogar', 'missoes'], note: loc('Mapa da Carreira.', 'Career map.') },
+  { id: 'batalha', name: loc('Batalha', 'Battle'), ids: ['acao', 'puxar'], hidden: true },
+  { id: 'robo', name: loc('Robô', 'Robot'), ids: ['robo'], hidden: true },
 ];
 const SEEN_BY = { acao: 'batalha', puxar: 'batalha', robo: 'robo' };
 
@@ -167,21 +170,21 @@ function placeOf(id, g, w, h, res, saved) {
 
 // ---------- desenho de um controle (o mesmo no jogo e no editor) ----------
 function buttonHTML(a, icon, word) {
-  return (ICONS[icon] || '') + (word ? `<span>${word}</span>` : '');
+  return (ICONS[icon] || '') + (word ? `<span>${tx(word)}</span>` : '');
 }
 function makeControl(id, acts) {                        // acts: [{ key, label, icon, hold, word }] (no editor: exemplos)
   const d = CTRL[id];
   if (d.rock) {
     const el = document.createElement('div'); el.className = 'tc-rock'; el.dataset.id = id;
     const [up, dn] = acts;
-    el.innerHTML = `<div class="tc-btn tc-half up" role="button" data-key="${up.key}" data-hold="1" aria-label="${up.label}" title="${up.label}">${ICONS.up}</div>` +
-      `<div class="tc-btn tc-half dn" role="button" data-key="${dn.key}" data-hold="1" aria-label="${dn.label}" title="${dn.label}">${ICONS.down}</div>`;
+    el.innerHTML = `<div class="tc-btn tc-half up" role="button" data-key="${up.key}" data-hold="1" aria-label="${tx(up.label)}" title="${tx(up.label)}">${ICONS.up}</div>` +
+      `<div class="tc-btn tc-half dn" role="button" data-key="${dn.key}" data-hold="1" aria-label="${tx(dn.label)}" title="${tx(dn.label)}">${ICONS.down}</div>`;
     return el;
   }
   const a = acts[0], word = a.word || d.word;
   const el = document.createElement('div'); el.className = 'tc-btn' + (word ? ' pill' : ''); el.dataset.id = id;
   el.dataset.key = a.key; el.dataset.hold = a.hold ? '1' : '0'; el.setAttribute('role', 'button');
-  el.setAttribute('aria-label', a.label); el.title = a.label;
+  el.setAttribute('aria-label', tx(a.label)); el.title = tx(a.label);
   el.innerHTML = buttonHTML(a, a.icon || d.icon, word);
   return el;
 }
@@ -225,6 +228,8 @@ body.touch-on .talkbox, body.touch-on .gamenote { pointer-events: auto; touch-ac
 body.touch-on .talkbox-next, body.touch-on .gamenote-ok { font-size: 0 !important; }
 body.touch-on .talkbox-next::before { content: 'Toque ▸'; font-size: 14px; }
 body.touch-on .gamenote-ok::before { content: 'Toque ▸ OK'; font-size: 14px; }
+html:lang(en) body.touch-on .talkbox-next::before { content: 'Tap ▸'; }
+html:lang(en) body.touch-on .gamenote-ok::before { content: 'Tap ▸ OK'; }
 body.touch-on .ahud-main.tc-tap { pointer-events: auto; cursor: pointer; }
 body.touch-on, body.touch-on .ahud { -webkit-touch-callout: none; }
 body.touch-on { overscroll-behavior: none; }
@@ -234,6 +239,7 @@ body.touch-on .cmap-prompt .ks b { display: inline-block; width: 1.3em; height: 
 body.touch-on .cmap-prompt .ks b ~ b { background-image: ${iconUrl('list', '#fff')}; }
 body.touch-on .missions-close { font-size: 0 !important; padding: calc(clamp(13px, 1.1vw, 16px) * .45) clamp(13px, 1.1vw, 16px); }
 body.touch-on .missions-close::before { content: '✕ Fechar'; font: 800 clamp(13px, 1.1vw, 16px) "Trebuchet MS","Segoe UI",system-ui,sans-serif; }
+html:lang(en) body.touch-on .missions-close::before { content: '✕ Close'; }
 body.touch-on .trolley-ui .k:not(.off) { pointer-events: auto; cursor: pointer; touch-action: none; }
 @media (max-width: 560px) { body.touch-on .trolley-ui .k { bottom: calc(9vh + 52px); } }   /* (celular em pé: acima dos créditos da música) */
 body.touch-on .trolley-ui .k b { color: transparent; overflow: hidden; width: 1.4em; height: 1.4em; min-width: 0; padding: 0; line-height: 1.4em; vertical-align: -.3em; border-radius: 50%; background: #ff7a1a ${iconUrl('tap', '#fff')} center / 74% no-repeat; }
@@ -296,7 +302,9 @@ export function createTouch({ input, canvas }) {
   const knob = base.firstChild; zone.appendChild(base); document.body.appendChild(zone);
   const acts = document.createElement('div'); acts.className = 'tc-acts'; document.body.appendChild(acts);
   // fala do morador na barra de cima: no toque não há a dica "[E] continuar" — um aviso logo abaixo da barra mostra que é só tocar
-  const cue = document.createElement('div'); cue.className = 'tc-cue'; cue.textContent = 'Toque para continuar ▸'; document.body.appendChild(cue);
+  const cue = document.createElement('div'); cue.className = 'tc-cue'; document.body.appendChild(cue);
+  const paintCue = () => { cue.textContent = L('Toque para continuar ▸', 'Tap to continue ▸'); };
+  paintCue(); onLang(paintCue);
   let cueTop = -1;
 
   let touchOn = false, joyOn = false, lookOn = false, dialogTap = false;
@@ -459,7 +467,7 @@ export function createTouch({ input, canvas }) {
       const main = document.querySelector('.ahud-main'); if (main) main.classList.toggle('tc-tap', dialog);
       if (joystick !== joyOn) { joyOn = joystick; zone.classList.toggle('on', joystick); if (!joystick) endJoy(); else if (!joy) endJoy(); }
       if (lk !== lookOn) { lookOn = lk; if (!lk) endLook(); }
-      const key = actions.map(a => a.id + ':' + a.key + a.label + a.icon + (a.word || '') + (a.hold ? 'h' : '')).join('|');
+      const key = actions.map(a => a.id + ':' + a.key + tx(a.label) + a.icon + (tx(a.word) || '') + (a.hold ? 'h' : '')).join('|');
       if (key !== actKey) {
         actKey = key;
         releaseHolds(new Set(actions.filter(a => a.hold).map(a => a.key)));
@@ -493,9 +501,10 @@ export function openTouchEditor({ onClose } = {}) {
   if (ed) ed.remove();
   const root = document.createElement('div'); root.className = 'tl-ed on'; ed = root;
   const tabsHtml = () => CONTEXTS.filter(c => !c.hidden || store.seen.includes(c.id))
-    .map(c => `<button type="button" class="tl-tab" data-ctx="${c.id}">${c.name}</button>`).join('');
+    .map(c => `<button type="button" class="tl-tab" data-ctx="${c.id}">${tx(c.name)}</button>`).join('');
+  const btnsHtml = () => `<button type="button" class="tl-b ghost" data-a="def">${L('Restaurar padrão', 'Reset to default')}</button><button type="button" class="tl-b" data-a="cancel">${L('Cancelar', 'Cancel')}</button><button type="button" class="tl-b pri" data-a="save">${L('Salvar', 'Save')}</button>`;
   root.innerHTML = `<div class="tl-bar"><div class="tl-tabs" role="tablist">${tabsHtml()}</div>
-    <div class="tl-btns"><button type="button" class="tl-b ghost" data-a="def">Restaurar padrão</button><button type="button" class="tl-b" data-a="cancel">Cancelar</button><button type="button" class="tl-b pri" data-a="save">Salvar</button></div></div>
+    <div class="tl-btns">${btnsHtml()}</div></div>
     <div class="tl-note"></div><div class="tl-toast"></div>`;
   document.body.appendChild(root);
   const bar = root.querySelector('.tl-bar'), note = root.querySelector('.tl-note'), toast = root.querySelector('.tl-toast');
@@ -524,8 +533,8 @@ export function openTouchEditor({ onClose } = {}) {
   function geo() { return geometry(topOfGame()); }
   const ctxDef = () => CONTEXTS.find(c => c.id === ctx);
   const sample = id => {                                // exemplos para a prévia
-    if (id === 'altura') return [{ key: 'Space', label: 'Subir' }, { key: 'ShiftLeft', label: 'Descer' }];
-    if (id === 'acao') return [{ key: 'Space', label: 'Ação', icon: 'shield', word: 'Bloquear' }];
+    if (id === 'altura') return [{ key: 'Space', label: loc('Subir', 'Up') }, { key: 'ShiftLeft', label: loc('Descer', 'Down') }];
+    if (id === 'acao') return [{ key: 'Space', label: loc('Ação', 'Action'), icon: 'shield', word: loc('Bloquear', 'Block') }];
     return [{ key: '', label: CTRL[id].name }];
   };
   function render() {
@@ -536,15 +545,16 @@ export function openTouchEditor({ onClose } = {}) {
     root.querySelectorAll('.tl-tab').forEach(b => b.classList.toggle('on', b.dataset.ctx === ctx));
     const d = ctxDef();
     note.style.top = (Math.max(g.top - 8, bar.offsetHeight) + 10) + 'px';
-    note.innerHTML = `<b>Arraste os controles.</b> ${o === 'p' ? 'Tela em pé' : 'Tela deitada'}: gire o aparelho para ajustar a outra.` +
-      `<small>${d.note ? d.note + ' ' : ''}O mesmo controle fica no mesmo lugar em todos os modos.</small>`;
+    note.innerHTML = L(`<b>Arraste os controles.</b> ${o === 'p' ? 'Tela em pé' : 'Tela deitada'}: gire o aparelho para ajustar a outra.`,
+      `<b>Drag the controls.</b> ${o === 'p' ? 'Portrait' : 'Landscape'}: rotate your device to set up the other layout.`) +
+      `<small>${d.note ? tx(d.note) + ' ' : ''}${L('O mesmo controle fica no mesmo lugar em todos os modos.', 'Each control stays in the same spot in every mode.')}</small>`;
     for (const id of ['joy', ...d.ids]) {
       const wrap = document.createElement('div'); wrap.className = 'tl-item'; wrap.dataset.id = id;
       let el;
       if (id === 'joy') { el = document.createElement('div'); el.className = 'tc-base'; el.innerHTML = '<div class="tc-knob"></div>'; }
       else el = makeControl(id, sample(id));
       el.removeAttribute('title'); wrap.appendChild(el); root.appendChild(wrap);
-      const tag = document.createElement('div'); tag.className = 'tl-tag'; tag.textContent = CTRL[id].name; root.appendChild(tag);
+      const tag = document.createElement('div'); tag.className = 'tl-tag'; tag.textContent = tx(CTRL[id].name); root.appendChild(tag);
       const it = { id, wrap, el, tag, w: id === 'joy' ? JOY_R * 2 : el.offsetWidth || BTN, h: id === 'joy' ? JOY_R * 2 : el.offsetHeight || BTN };
       [it.x, it.y] = placeOf(id, g, it.w, it.h, res, draft[o]);
       items.push(it); put(it);
@@ -588,11 +598,12 @@ export function openTouchEditor({ onClose } = {}) {
     for (const c of CONTEXTS) {
       if (c.id === ctx || !c.ids.includes(id) || (c.hidden && !store.seen.includes(c.id))) continue;
       const me = at(id);
-      for (const k of c.ids) if (k !== id && overlap(me, at(k))) { out.push(`${CTRL[k].name} (${c.name})`); break; }
+      for (const k of c.ids) if (k !== id && overlap(me, at(k))) { out.push(loc(`${tx(CTRL[k].name, 'pt')} (${tx(c.name, 'pt')})`, `${tx(CTRL[k].name, 'en')} (${tx(c.name, 'en')})`)); break; }
     }
     return out;
   }
-  function say(msg) { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 2600); }
+  let toastMsg = '';
+  function say(msg) { toastMsg = msg; toast.textContent = tx(msg); toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 2600); }
 
   root.addEventListener('pointerdown', e => {
     const w = e.target.closest('.tl-item'); if (!w) return;
@@ -618,7 +629,7 @@ export function openTouchEditor({ onClose } = {}) {
     draft[g.o] = { ...draft[g.o], [it.id]: [+(it.x / g.W).toFixed(4), +(it.y / g.H).toFixed(4)] };
     dirty = true; put(it); clashes(); tags(); zoneEl.style.display = 'none'; root.classList.remove('dragging');
     const other = clashElsewhere(it.id);
-    if (other.length) say('Atenção: encosta em ' + other.join(', ') + '.');
+    if (other.length) say(loc('Atenção: encosta em ' + other.map(x => tx(x, 'pt')).join(', ') + '.', 'Heads up: it touches ' + other.map(x => tx(x, 'en')).join(', ') + '.'));
   }
   root.addEventListener('pointerup', drop); root.addEventListener('pointercancel', drop);
   function showZone(it) {                               // onde o joystick aparece quando o dedo encosta
@@ -631,14 +642,21 @@ export function openTouchEditor({ onClose } = {}) {
     const a = e.target.closest('[data-a]'); if (!a) return;
     if (a.dataset.a === 'save') { store.p = draft.p; store.l = draft.l; persist(); close(); }
     else if (a.dataset.a === 'cancel') close();
-    else if (a.dataset.a === 'def') { draft.p = {}; draft.l = {}; dirty = true; render(); say('Posições padrão (em pé e deitada). Toque em Salvar para manter.'); }
+    else if (a.dataset.a === 'def') { draft.p = {}; draft.l = {}; dirty = true; render(); say(loc('Posições padrão (em pé e deitada). Toque em Salvar para manter.', 'Default positions (portrait and landscape). Tap Save to keep them.')); }
   });
   root.addEventListener('contextmenu', e => e.preventDefault());
   const onResize = () => { if (!drag) render(); };
   addEventListener('resize', onResize);
+  // troca de idioma com o editor aberto: abas, botões, nomes e avisos no lugar (mesma aba, posições do rascunho intactas)
+  const offLang = onLang(() => {
+    root.querySelector('.tl-tabs').innerHTML = tabsHtml(); root.querySelector('.tl-btns').innerHTML = btnsHtml();
+    if (toastMsg) toast.textContent = tx(toastMsg);
+    if (!drag) render();
+  });
   let closed = false;
   function close() {
     if (closed) return; closed = true;
+    offLang();
     removeEventListener('resize', onResize); clearTimeout(toastT); root.remove(); if (ed === root) ed = null;
     if (onClose) onClose();
   }
@@ -648,13 +666,13 @@ export function openTouchEditor({ onClose } = {}) {
 
 /** Lista dos controles de toque para "Ver controles" (com os mesmos símbolos dos botões). */
 export const TOUCH_HELP = [
-  ['joystick', 'Joystick', 'Dirigir, andar e mover a van no mapa da Carreira. Aparece onde o dedo encostar, no canto da tela.'],
-  ['drag', 'Arrastar na tela', 'Girar e inclinar a câmera.'],
-  ['tap', 'Tocar no balão', 'Faz o que ele indica: entregar, entrar na van, conversar, abastecer… Tocar na fala continua o diálogo.'],
-  ['walk', 'Descer', 'Descer da van ou da lancha e andar a pé (com ela parada).'],
-  ['overview', 'Câmera', 'Alterna entre a câmera atrás da van e o bairro inteiro.'],
-  ['heli', 'Helicóptero', 'Decolar (só no Modo Livre). No ar, ▲ sobe e ▼ desce; o helicóptero com a seta para baixo pousa.'],
-  ['missile', 'Míssil', 'Só no Modo Livre.'],
-  ['horn', 'Buzina', 'Toca a buzina do veículo (no teclado, B).'],
-  ['list', 'Missões', 'Lista de missões do bairro (Carreira).'],
+  ['joystick', 'Joystick', loc('Dirigir, andar e mover a van no mapa da Carreira. Aparece onde o dedo encostar, no canto da tela.', 'Drive, walk, and move the van along the Career map. It pops up wherever your finger lands, in the corner of the screen.')],
+  ['drag', loc('Arrastar na tela', 'Drag the screen'), loc('Girar e inclinar a câmera.', 'Orbit and tilt the camera.')],
+  ['tap', loc('Tocar no balão', 'Tap the bubble'), loc('Faz o que ele indica: entregar, entrar na van, conversar, abastecer… Tocar na fala continua o diálogo.', 'Does what it says: deliver, get in, talk, refuel… Tap a line to keep the dialogue going.')],
+  ['walk', loc('Descer', 'Get out'), loc('Descer da van ou da lancha e andar a pé (com ela parada).', 'Hop out of the van or boat and walk around (once it has stopped).')],
+  ['overview', loc('Câmera', 'Camera'), loc('Alterna entre a câmera atrás da van e o bairro inteiro.', 'Switches between the camera behind the van and the whole neighborhood.')],
+  ['heli', loc('Helicóptero', 'Helicopter'), loc('Decolar (só no Modo Livre). No ar, ▲ sobe e ▼ desce; o helicóptero com a seta para baixo pousa.', 'Take off (Free Play only). In the air, ▲ climbs and ▼ descends; the helicopter with the down arrow lands.')],
+  ['missile', loc('Míssil', 'Missile'), loc('Só no Modo Livre.', 'Free Play only.')],
+  ['horn', loc('Buzina', 'Horn'), loc('Toca a buzina do veículo (no teclado, B).', 'Honks the horn (B on a keyboard).')],
+  ['list', loc('Missões', 'Missions'), loc('Lista de missões do bairro (Carreira).', 'The neighborhood’s mission list (Career).')],
 ];

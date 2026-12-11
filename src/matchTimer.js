@@ -1,6 +1,7 @@
 // Cronômetro discreto da partida (Livre e Carreira): canto superior esquerdo da área de jogo, logo abaixo da barra
 // (o canto direito é do botão MISSÕES). mm:ss; depois de 1 h, h:mm:ss. Sem animação, sem som. No Bairro 2, ao lado, "Batidas: n".
 // Conta o tempo do jogo (dt do laço): para sozinho com a aba escondida; main.js pausa com o MENU ou as missões abertas.
+import { L, onLang } from './i18n.js';
 const CSS = `
 .match-hud { position: absolute; left: clamp(10px, 1.4vw, 20px); top: clamp(10px, 1.6vh, 18px); z-index: 3; display: flex; gap: 6px;
   pointer-events: none; user-select: none; }
@@ -23,12 +24,13 @@ export function createMatchTimer(stageEl) {
   box.className = 'match-hud';
   const el = document.createElement('div');
   el.className = 'match-timer';
-  el.setAttribute('aria-label', 'Tempo de partida');
+  el.setAttribute('aria-label', L('Tempo de partida', 'Match time'));
   const bumpEl = document.createElement('div');                       // Bairro 2: "Batidas: n" ao lado, no mesmo estilo
   bumpEl.className = 'match-bumps';
   box.append(el, bumpEl);
   stageEl.appendChild(box);
   let t = 0, armed = false, running = false, started = false, text = '', on = false, bumps = null, bumpText = '', bumpOn = false;
+  onLang(() => { el.setAttribute('aria-label', L('Tempo de partida', 'Match time')); bumpText = ''; if (bumpOn) { bumpText = L('Batidas: ', 'Bumps: ') + bumps; bumpEl.textContent = bumpText; } });   // (troca de idioma: na hora)
   return {
     /** Nova partida: volta a 00:00 e espera o primeiro quadro de jogo para começar. */
     reset() { t = 0; armed = true; running = false; started = false; },
@@ -44,7 +46,7 @@ export function createMatchTimer(stageEl) {
       if (on) { const s = formatTime(t); if (s !== text) { text = s; el.textContent = s; } }
       const bv = on && bumps != null;
       if (bv !== bumpOn) { bumpOn = bv; bumpEl.classList.toggle('on', bv); }
-      if (bv) { const s = `Batidas: ${bumps}`; if (s !== bumpText) { bumpText = s; bumpEl.textContent = s; } }
+      if (bv) { const s = L('Batidas: ', 'Bumps: ') + bumps; if (s !== bumpText) { bumpText = s; bumpEl.textContent = s; } }
     },
     /** Contador de batidas ao lado do cronômetro (null = sem contador neste bairro). */
     setBumps(n) { bumps = n; },

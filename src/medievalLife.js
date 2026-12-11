@@ -13,6 +13,7 @@ import { HOUSES } from './data.js';
 import { createTractors } from './tractors.js';
 import { buildMedPerson, animatePerson, buildCart, buildItem } from './models/medievalPeople.js';
 import { createMedievalAudio } from './medievalAudio.js';
+import { loc } from './i18n.js';
 
 const FAR = 90, ANIM = 55, SHADOW = 40, TALK_R = 2.2, R_NPC = 0.35;
 const WIND = { x: 0.92, z: 0.38 };
@@ -68,6 +69,55 @@ const LINES = {
     'Essa mancha é de amora. A amora ganhou de novo.', 'Lavo aqui porque a fonte tem a melhor conversa do burgo.', 'Cuidado com o lençol! Acabou de ficar branco.'],
   child2: ['Mamãe disse que hoje tem pão doce!', 'Eu ajudo a escolher as maçãs.', 'Olha a fonte! Ela nunca para de jorrar.',
     'Eu sei contar até cem. Quer ver? Um, dois…'],
+};
+
+// inglês: as mesmas chaves, na mesma ordem e com o mesmo número de falas (o índice sorteado vale para os dois idiomas).
+// Voz do burgo: inglês simples, levemente antigo (como as falas das entregas do Medieval), sem rebuscar.
+const LINES_EN = {
+  food: ['Bread, apples, and cheese from the hills! All fresh today.', 'Should the wind ever stop, I\'ll set the fruit straight again.', 'These apples came from the mill orchard. Sweet as honey.',
+    'The cheese is gone before noon. Always.', 'A child ran off with an apple unpaid. I let it be: \'twas the ugliest one.'],
+  cloth: ['This blue was dyed with flowers of the field.', 'Mind how you pass: I\'ve only just folded it all.', 'Good cloth outlasts many a winter.',
+    'Yesterday\'s rain soaked two bolts. They\'re drying within.', 'Everyone asks after the red. No one buys the red.'],
+  tools: ['A good iron pot will serve you all your life.', 'Need a nail? I\'ve every size there is.', 'The smith sent me some new knives today.',
+    'Sold three hammers today and not a single pot. A strange week.'],
+  buyer: ['I promised to have this basket home before the midday meal.', 'I\'ve yet to buy the cheese. Nearly forgot!', 'The bread here is the finest in town.',
+    'My list has five things on it, and I recall but three.', 'If I come home without the eggs, I needn\'t come home at all.'],
+  sweeper: ['Pray it holds off raining till I\'ve brought the washing in.', 'What leaves the wind brings, the broom takes away.', 'I like the front of my house well swept.',
+    'I sweep at morning, I sweep at evening. The street never helps.', 'This broom was my grandmother\'s. It still sweeps better than the new ones.'],
+  water: ['The fountain\'s water is the freshest in town.', 'A full bucket is heavy, but it does the arms good.', 'Soup tonight. That takes plenty of water!',
+    'My third trip already. The big pot drinks deep.'],
+  chat: ['Have you heard? The miller\'s daughter weds in the spring.', 'We\'re only catching up on the news.', 'They say there\'s to be a feast at the castle come month\'s end.',
+    'The price of salt went up again. No one knows why.', 'She swears she saw a cat on the tower. I say \'twas a crow.'],
+  elder: ['From here I watch the whole town go by.', 'In my day, the fountain made even more noise.', 'Sit a while. The bench is wide.',
+    'I count the carts that pass. Eleven so far today.', 'My knees know the rain is coming before the sky does.'],
+  porter: ['One more crate for the tavern. Then I rest.', 'These crates grow heavier after noon.', 'Flour for the bakery, ale for the tavern. Such is the day.',
+    'If I drop this one, the tavernkeeper will have me washing tankards.'],
+  gardener: ['These flowers love the sun, but today there\'s naught but cloud.', 'A little water every day, and they\'re content.', 'The window boxes are the pride of the street.',
+    'The birds eat the seeds before they ever sprout.'],
+  guard: ['All quiet at the gate. Just as I like it.', 'Mind the carts on the climb.', 'Good day! Deliveries are always welcome in town.',
+    'Your horse came through the gate with its head held high. A fine animal.', 'My spear is cleaner than my boots.'],
+  guard2: ['The castle is peaceful today.', 'From up here you can see every roof in town.', 'None enter without word. Not even the hens.',
+    'The guard changes only at sundown. A long while yet.'],
+  baker: ['The flour came early today. Thank heavens.', 'The oven\'s been hot since before the rooster crowed.', 'Smell that! The next batch is nearly out.',
+    'Burnt bread I give to the birds. They never complain.'],
+  smith: ['I\'ve been at this hinge since yesterday.', 'Mind the sparks!', 'Hot iron waits for no one. Pardon me!',
+    'A new shoe for the cart horse. He won\'t hold still to try it on.'],
+  weaver: ['Folding cloth is an art as well.', 'This red will become someone\'s banner.', 'Today\'s wind is making a mess of my cloths.',
+    'One loose thread, and the whole cloth complains.'],
+  keeper: ['Vegetable soup today. Come by later!', 'Clean tankard, happy patron.', 'At night the tavern fills with stories.',
+    'Someone left a hat here yesterday. No one has come for it.'],
+  child: ['Tag! You\'re it!', 'We\'re playing tag around the fountain!', 'When I grow up, I\'ll be a castle guard!',
+    'May I pet your horse? What\'s its name?'],
+  walker: ['I\'m off to visit my sister. She lives close by.', 'What a grey day! But the town is lively.', 'Seen the castle up close? It\'s worth the climb.',
+    'I forgot where I was going. I\'ll keep walking till I remember.'],
+  browser: ['Just looking. Everything here is so lovely!', 'I came to see if any new cloth had arrived.', 'I love the sound of the fountain.',
+    'If I buy one more basket, it won\'t fit in the house.'],
+  local: ['Just off to the neighbor\'s to return a pot.', 'Good day! The street is busy today.', 'Left my shawl at my aunt\'s house. Again!',
+    'Taking this bread to my neighbor. She owes me a favor, and I owe her two.'],
+  washer: ['Cold water washes best. My mother said so; my hands disagree.', 'If it rains before this dries, I\'ll wash it all again tomorrow.',
+    'This stain is blackberry. The blackberry won again.', 'I wash here because the fountain has the best gossip in town.', 'Mind the sheet! It\'s only just come clean.'],
+  child2: ['Mama said there\'s sweet bread today!', 'I help pick the apples.', 'Look at the fountain! It never stops.',
+    'I can count to a hundred. Want to see? One, two…'],
 };
 
 // ---- caminhos a pé: grafo das calçadas sem as arestas que atravessam sólidos ou passam nos pontos de entrega ----
@@ -738,11 +788,12 @@ export function createMedievalLife(audio) {
     const speaking = n.talkT < 3.2;
     st.act = speaking ? 'talk' : 'listen'; st.talk = speaking ? 1 : 0; st.at += dt;
   }
-  const linesOf = n => {
-    if (n.def.lines) return LINES[n.def.lines];
-    if (n.role === 'merchant') return LINES[n.stall && n.stall.kind] || LINES.food;
-    return LINES[n.role] || LINES.walker;
+  const lineKey = n => {                                              // qual lista de falas (a mesma chave nos dois idiomas)
+    if (n.def.lines) return n.def.lines;
+    if (n.role === 'merchant') return LINES[n.stall && n.stall.kind] ? n.stall.kind : 'food';
+    return LINES[n.role] ? n.role : 'walker';
   };
+  const linesOf = n => LINES[lineKey(n)];
 
   // ---------- serviço na barraca ----------
   function serveUpdate(n, dt) {
@@ -1226,9 +1277,9 @@ export function createMedievalLife(audio) {
     talk(n, px, pz) {
       if (!n) return [];
       n.talking = true; n.talkT = 0; n.talkRy = angTo(n.x, n.z, px, pz); n.v = 0;
-      const L = linesOf(n);
+      const L = linesOf(n), E = LINES_EN[lineKey(n)] || [];
       if (!n.heard) { n.heard = true; n.lineI = Math.floor(Math.random() * L.length); } else n.lineI = (n.lineI + 1) % L.length;   // 1ª conversa: qualquer fala; depois, a seguinte
-      return [[L[n.lineI]]];
+      return [[loc(L[n.lineI], E[n.lineI] || L[n.lineI])]];                   // (a caixa de diálogo escolhe o idioma na hora e redesenha na troca)
     },
     endTalk(n) { if (n) { n.talking = false; n.st.act = null; n.st.talk = 0; } },
     /** [{x, z, r}] dos moradores e carroças visíveis. */

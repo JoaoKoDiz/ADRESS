@@ -1,6 +1,9 @@
 // HUD em DOM: faixa de texto ACIMA do palco 3D (nunca sobrepõe a cena), balão "E — Entregar"
 // posicionado dentro do palco e véu de fade cobrindo a janela inteira.
 // Todos os setters são chamados a cada quadro pelo main.js: só mexem no DOM quando o valor muda.
+// Idioma: os textos da barra chegam prontos do main.js (a cada quadro); aqui só os rótulos próprios (contador, "para …" do
+// pedido, teclas desenhadas) usam L() e são refeitos na troca de idioma (onLang), sem animação.
+import { L, onLang } from './i18n.js';
 
 const FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
 const LINE_H = 1.22;   // altura de linha do texto principal (em "em")
@@ -275,7 +278,8 @@ const TAP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 6.4a4
 // Modo toque: frases da barra que citam teclas viram o gesto equivalente (o texto original continua igual no computador).
 const TOUCH_TEXT = [
   [/aperte E para entrar/g, 'toque no balão para entrar'],
-  [/\s*\((?:[A-Z]|Esc|Espaço|Shift)\)/g, ''],
+  [/press E to enter/g, 'tap the bubble to enter'],
+  [/\s*\((?:[A-Z]|Esc|Espaço|Space|Shift)\)/g, ''],
 ];
 const touchOn = () => document.body.classList.contains('touch-on');
 const forTouch = t => (touchOn() ? TOUCH_TEXT.reduce((a, [re, to]) => a.replace(re, to), t) : t);
@@ -327,7 +331,7 @@ export function createHUD(hudEl, stageEl) {
   hudEl.innerHTML = `
     <div class="ahud-logo">${VAN_SVG}<span>ADRESS</span></div>
     <div class="ahud-sub" data-tone="muted"></div>
-    <div class="ahud-count">${BOX_SVG}<span>Entregas: <b>0</b></span></div>
+    <div class="ahud-count">${BOX_SVG}<span>${L('Entregas: ', 'Deliveries: ')}<b>0</b></span></div>
     <div class="ahud-main"><div class="ahud-main-txt" data-tone="clue" aria-live="polite" aria-atomic="true"></div>
       <div class="ahud-order" role="button" tabindex="-1" aria-live="polite"><span class="ao-icon"><span></span></span>
         <span class="ao-body"><span class="ao-head"><span class="ao-item"></span> <span class="ao-for"></span></span><span class="ao-sep">: </span><span class="ao-clue"></span></span>
@@ -349,11 +353,11 @@ export function createHUD(hudEl, stageEl) {
   const prompt = document.createElement('div');
   prompt.className = 'ahud-prompt';
   prompt.setAttribute('aria-hidden', 'true');
-  prompt.innerHTML = `<div class="ahud-bubble"><span class="ahud-key">E</span><span class="ahud-tap">${TAP_SVG}</span><span><span class="ahud-dash">— </span><span class="ahud-lbl">Entregar</span></span></div>`;
+  prompt.innerHTML = `<div class="ahud-bubble"><span class="ahud-key">E</span><span class="ahud-tap">${TAP_SVG}</span><span><span class="ahud-dash">— </span><span class="ahud-lbl">${L('Entregar', 'Deliver')}</span></span></div>`;
   stageEl.appendChild(prompt);
   const bubble = prompt.firstElementChild;
   const promptTxt = bubble.querySelector('.ahud-lbl');
-  let promptLabel = 'Entregar';
+  let promptLabel = promptTxt.textContent;
 
   // Aquece a fonte de emoji (a 1ª "Ding-dong… 🔔" custava ~20 ms procurando a fonte no meio do jogo).
   const warm = document.createElement('span');
@@ -435,9 +439,9 @@ export function createHUD(hudEl, stageEl) {
   }
 
   // ---------- dicas: "W / ↑: acelerar  ·  E: entregar  ·  A PÉ" → grupos de teclas desenhadas + ação ----------
-  const KEY_TOKEN = /^(?:[A-Z]|[↑↓←→]|Espaço|Shift|Esc|Enter|Tab|WASD|Setas|setas)$/;
+  const KEY_TOKEN = /^(?:[A-Z]|[↑↓←→]|Espaço|Space|Shift|Esc|Enter|Tab|WASD|Setas|setas|Arrows|arrows)$/;
   const MOUSE_R = '<svg viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="1" width="10" height="14" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.2V7h4.8V6A5 5 0 0 0 6 1.2z" fill="currentColor"/></svg>';
-  const kbd = (k, alt) => { const e = document.createElement('kbd'); if (alt) e.className = 'alt'; if (k === 'mouseR') { e.innerHTML = MOUSE_R; e.title = 'botão direito do mouse'; } else e.textContent = k; return e; };
+  const kbd = (k, alt) => { const e = document.createElement('kbd'); if (alt) e.className = 'alt'; if (k === 'mouseR') { e.innerHTML = MOUSE_R; e.title = L('botão direito do mouse', 'right mouse button'); } else e.textContent = k; return e; };
   /** "pousar (em cima de um prédio…)" → ação + detalhe discreto entre parênteses. */
   function actionNodes(txt, qual) {
     const out = [];
@@ -458,12 +462,13 @@ export function createHUD(hudEl, stageEl) {
     let keyPart = c[1].replace(/[[\]]/g, ''), qual = '';
     const pq = /\(([^)]*)\)/.exec(keyPart); if (pq) { qual = pq[1]; keyPart = keyPart.replace(pq[0], ' '); }
     const keys = [], extra = [];
-    if (/botão direito/i.test(keyPart)) { keys.push('mouseR'); keyPart = keyPart.replace(/botão direito/i, ' '); }
-    for (const t of keyPart.split(/\s*\/\s*|\s+/)) { if (!t || t === 'ou') continue; if (KEY_TOKEN.test(t)) keys.push(t); else extra.push(t); }
+    const MR = /botão direito|right[- ]?(?:mouse(?: button)?|click)/i;
+    if (MR.test(keyPart)) { keys.push('mouseR'); keyPart = keyPart.replace(MR, ' '); }
+    for (const t of keyPart.split(/\s*\/\s*|\s+/)) { if (!t || t === 'ou' || t === 'or') continue; if (KEY_TOKEN.test(t)) keys.push(t); else extra.push(t); }
     if (!keys.length) { g.appendChild(document.createTextNode(seg)); return g; }
     if (extra.length) qual = (extra.join(' ') + (qual ? ' ' + qual : '')).trim();
     const letters = keys.some(k => /^[A-Z]$|^WASD$/.test(k));            // letras + setas: as setas são a alternativa (somem se faltar espaço)
-    for (const k of keys) g.appendChild(kbd(k, letters && /^[↑↓←→]$|^[Ss]etas$/.test(k)));
+    for (const k of keys) g.appendChild(kbd(k, letters && /^[↑↓←→]$|^[Ss]etas$|^[Aa]rrows$/.test(k)));
     for (const n of actionNodes(c[2], qual)) g.appendChild(n);
     return g;
   }
@@ -479,6 +484,32 @@ export function createHUD(hudEl, stageEl) {
       mainEl.replaceChildren(who, document.createTextNode(' ' + m[2]));
     } else mainEl.textContent = text;
   }
+
+  function paintCountLbl() {
+    countLbl.replaceChildren(...(counterTotal ? [countEl, document.createTextNode(L(' entregues', ' delivered'))] : [document.createTextNode(L('Entregas: ', 'Deliveries: ')), countEl]));
+  }
+  function paintCard(c) {
+    cardIcon.textContent = c.icon || '🛍️';
+    cardItem.textContent = c.item;
+    cardFor.textContent = c.name ? L('para ', 'for ') + c.name : '';
+    cardClue.textContent = c.clue;
+    cardSwap.hidden = c.pending < 2;
+    cardSwapN.textContent = String(c.pending);
+    const tip = c.pending > 1 ? L(` — ${c.pending} pedidos na bag; clique ou aperte Q para trocar`, ` — ${c.pending} orders in the bag; click or press Q to switch`) : '';
+    card.title = `${c.item}${c.name ? L(' para ', ' for ') + c.name : ''}: ${c.clue}${tip}`;
+    card.setAttribute('aria-label', card.title);
+  }
+  // troca de idioma: rótulos próprios no lugar, sem animação (a pista e as dicas chegam do main.js no quadro seguinte)
+  let langAt = -1e9;
+  const langQuiet = () => performance.now() - langAt < 600;
+  onLang(() => {
+    langAt = performance.now();
+    paintCountLbl();
+    countPill.title = counterTotal ? L(`${counter} de ${counterTotal} pedidos entregues`, `${counter} of ${counterTotal} orders delivered`) : '';
+    if (order) { paintCard(order); if (orderOn) fitOrder(); }
+    if (subText) { subEl.replaceChildren(...subText.split(/\s+·\s+/).filter(Boolean).map(renderSeg)); fitSub(); }
+    if (mainText) renderMain(mainText);
+  });
 
   // refaz o encaixe quando a largura da barra muda (janela, celular girado, modo toque que troca o formato da barra)
   let lastW = -1, lastTouch = null;
@@ -504,10 +535,10 @@ export function createHUD(hudEl, stageEl) {
       if (t !== counterTotal) {
         counterTotal = t;
         countEl = document.createElement('b');
-        countLbl.replaceChildren(...(t ? [countEl, document.createTextNode(' entregues')] : [document.createTextNode('Entregas: '), countEl]));
+        paintCountLbl();
       }
       countEl.textContent = t ? `${n}/${t}` : String(n);
-      countPill.title = t ? `${n} de ${t} pedidos entregues` : '';
+      countPill.title = t ? L(`${n} de ${t} pedidos entregues`, `${n} of ${t} orders delivered`) : '';
       if (up) play(countPill, 420, p => {
         countPill.style.transform = p >= 1 ? '' : `scale(${(1 + 0.14 * Math.sin(Math.PI * p)).toFixed(4)})`;
       });
@@ -526,17 +557,8 @@ export function createHUD(hudEl, stageEl) {
       if (key === orderKey) return;
       const swap = !!(c && order && order.i !== c.i);
       order = c; orderKey = key;
-      if (c) {
-        cardIcon.textContent = c.icon || '🛍️';
-        cardItem.textContent = c.item;
-        cardFor.textContent = c.name ? 'para ' + c.name : '';
-        cardClue.textContent = c.clue;
-        cardSwap.hidden = c.pending < 2;
-        cardSwapN.textContent = String(c.pending);
-        const tip = c.pending > 1 ? ` — ${c.pending} pedidos na bag; clique ou aperte Q para trocar` : '';
-        card.title = `${c.item}${c.name ? ' para ' + c.name : ''}: ${c.clue}${tip}`;
-        card.setAttribute('aria-label', card.title);
-      }
+      if (c) paintCard(c);
+      if (c && !swap && orderOn && langQuiet()) { fitOrder(); return; }   // (troca de idioma: o mesmo pedido, sem animar de novo)
       syncOrder(c ? (swap ? 'swap' : 'show') : null);
     },
     /** cb(order) ao clicar/tocar no cartão do pedido (o main troca o pedido selecionado). */
@@ -565,6 +587,7 @@ export function createHUD(hudEl, stageEl) {
       renderMain(text);
       if (orderOn) return;                                         // (o cartão do pedido está no lugar: o texto fica guardado)
       fitMain();
+      if (text && langQuiet()) { finish(mainEl); return; }        // (troca de idioma: a mesma pista/fala no outro idioma, sem animar de novo)
       if (text) play(mainEl, 260, p => {
         if (p >= 1) { mainEl.style.opacity = ''; mainEl.style.transform = ''; return; }
         const e = easeOutBack(p);

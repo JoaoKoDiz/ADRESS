@@ -8,12 +8,14 @@ import * as THREE from 'three';
 import { buildNPC } from './grillbyInside.js';
 import { CHAR_MATS } from './models/driver.js';
 import { kTalk, kGesture, kGestureReset } from './models/reader.js';
+import { L, loc } from './i18n.js';
+import { GRILL1, GRILL2, GRILL3 } from './i18n/en/story.js';
 
 export const GRILL_TALK_KEY = 'adress.grill.talk1';
 const EYE = 1.6, FAR = { x: 1e6, z: 1e6 };
 
 /** "[...]" vira pausa; **x** vira negrito. */
-const L = s => {
+const P_ = s => {
   const out = [];
   for (const part of s.split(/(\[\.\.\.\]|\*\*[^*]+\*\*)/)) {
     if (!part) continue;
@@ -23,7 +25,7 @@ const L = s => {
   }
   return out;
 };
-const LINES1 = [
+const LINES1 = loc([
   'Você me encontrou de novo.',
   'Engraçado... [...] Parece que faz uns dois anos desde a última vez que nos vimos.',
   'Não faz tanto tempo assim. [...] Mas parece.',
@@ -35,8 +37,8 @@ const LINES1 = [
   'Em como um caminho pode continuar sendo o mesmo... [...] e, de repente, exigir uma coragem que antes não exigia.',
   '[...] Espere.',
   'Acho que há alguém lá fora.',
-].map(L);
-const LINES2 = [
+].map(P_), GRILL1.map(P_));
+const LINES2 = loc([
   'Ele está tentando chegar até aqui.',
   'Deve estar usando a luz do poste para se orientar. [...] Mas mal consegue ficar de pé.',
   'Da janela, parece perto.',
@@ -45,8 +47,8 @@ const LINES2 = [
   'Mas ele também precisa de alguém que caminhe com ele.',
   'Se decidir ir, [...] procure a luz.',
   'E, quando chegar até ele, [...] deixe que se apoie em você.',
-].map(L);
-const LINES3 = [
+].map(P_), GRILL2.map(P_));
+const LINES3 = loc([
   'Ele está se aquecendo.',
   'Quando vocês entraram, [...] ele olhou para a lareira como se finalmente pudesse respirar.',
   'Obrigado por ter ido buscá-lo.',
@@ -71,8 +73,10 @@ const LINES3 = [
   'Há uma pequena oficina logo ao lado. [...] Quero tentar fazer alguma coisa por lá.',
   'Se quiser conversar de novo, [...] procure por mim.',
   '**Estarei lá.**',
-].map(L);
+].map(P_), GRILL3.map(P_));
 export const _LINES = { LINES1, LINES2, LINES3 };
+// textos das indicações "E — …" (recalculados a cada quadro: a troca de idioma vale na hora)
+const ACT_TXT = { exit: () => L('Sair', 'Leave'), coat: () => L('Pedir casaco emprestado', 'Borrow a coat'), sit: () => L('Sentar', 'Sit down') };
 // Olhares do K à mesa (kTalk em models/reader.js): 'p' = o jogador sentado à frente; 'window' = a janela (a rua, o poste);
 // 'fire' = a lareira; 'guest' = o vizinho perto do fogo; 'room' = o salão. think = durante as pausas [...] (pensando).
 const G1 = [
@@ -224,7 +228,7 @@ export function createGrillStory(ctx) {
   });
   addEventListener('mouseup', e => { if (e.button === 2) drag = null; });
   addEventListener('contextmenu', e => { if (S) e.preventDefault(); });
-  const HINT = { hint: 'E / Espaço — Continuar' };
+  const HINT = { hint: loc('E / Espaço — Continuar', 'E / Space — Continue') };
   const view = (c, x, y, z, yaw, pitch) => lookFrom(c, x, y, z, yaw + S.ly, Math.max(-1.25, Math.min(1.1, pitch + S.lp)));
   const storm = createStorm(audio);
   // cronômetro do resgate (vermelho, separado do cronômetro da partida)
@@ -387,7 +391,7 @@ export function createGrillStory(ctx) {
       }
       case 'seated': {                                               // controle de volta: pode levantar quando quiser
         const v = seatView(); view(c, v.x, v.y, v.z, v.yaw, v.pitch);
-        ctx.prompt('Levantar');
+        ctx.prompt(L('Levantar', 'Stand up'));
         if (S.t > 0.3 && input.action()) {
           const p = ST().kPoint; walker.pose(p.x, p.z - 1.2, Math.PI); S.phase = 'walkIn'; S.t = 0; S.ly = 0; S.lp = 0; ctx.prompt(null);
         }
@@ -399,12 +403,12 @@ export function createGrillStory(ctx) {
         const st = ST(), near = p => Math.hypot(walker.x - p.x, walker.z - p.z) < 1.9;
         // qualquer cliente pode emprestar um casaco (menos o atendente e o K); depois de um, nada de pedir outro
         const lender = !S.coat && st.patrons.find(n => { n.root.getWorldPosition(_v); return Math.hypot(walker.x - _v.x, walker.z - _v.z) < 2.3; });
-        const act = ctx.grillIn.nearDoor(walker.x, walker.z) ? 'Sair' : lender ? 'Pedir casaco emprestado' : near(st.kPoint) ? 'Sentar' : null;
-        ctx.prompt(act);
+        const act = ctx.grillIn.nearDoor(walker.x, walker.z) ? 'exit' : lender ? 'coat' : near(st.kPoint) ? 'sit' : null;
+        ctx.prompt(act && ACT_TXT[act]());
         if (!act || S.t < 0.3 || !input.action()) break;
         S.t = 0;
-        if (act === 'Pedir casaco emprestado') { S.coat = true; talkBox.warn(['Emprestaram um casaco para você.']); setTimeout(() => talkBox.warn(null), 2200); }
-        else if (act === 'Sentar') { S.phase = 'seated'; ctx.prompt(null); }
+        if (act === 'coat') { S.coat = true; talkBox.warn([loc('Emprestaram um casaco para você.', 'Someone lent you a coat.')]); setTimeout(() => talkBox.warn(null), 2200); }
+        else if (act === 'sit') { S.phase = 'seated'; ctx.prompt(null); }
         else if (!S.coat) {                                          // sair sem o casaco: o encontro fica para outra vez
           S.phase = 'leaving'; ctx.prompt(null);
           talkBox.fadeBlack(1, 700, () => { reset(); ctx.exitNormal(); talkBox.fadeBlack(0, 700); });
@@ -444,7 +448,7 @@ export function createGrillStory(ctx) {
           n.armR.rotation.set(-2.2, 0, 0.5); n.armL.rotation.set(-1.25, 0, -0.85); n.head.rotation.set(0.25, 0.2 * Math.sin(e.t * 0.6), 0);
           n.root.rotation.y = Math.atan2(walker.x - n.root.position.x, walker.z - n.root.position.z) * 0.0 + n.root.rotation.y;
           const d = Math.hypot(walker.x - n.root.position.x, walker.z - n.root.position.z);
-          ctx.prompt(d < 2.4 ? 'Ajudar' : null);
+          ctx.prompt(d < 2.4 ? L('Ajudar', 'Help') : null);
           if (d < 2.4 && input.action()) { S.escort = true; n.wear(true); ctx.prompt(null); }
         } else {                                                     // apoiado no jogador, do lado ESQUERDO (dá para ver olhando para a esquerda)
           const lf = { x: f.z, z: -f.x };
@@ -500,7 +504,7 @@ export function createGrillStory(ctx) {
           } else { g.seated = true; G.root.visible = false; st.guest.root.visible = true; }
         }
         const nk = Math.hypot(walker.x - st.kPoint.x, walker.z - st.kPoint.z) < 1.9;
-        ctx.prompt(nk ? 'Conversar' : null);                          // sem saída, sem outros pedidos: só o K
+        ctx.prompt(nk ? L('Conversar', 'Talk') : null);                          // sem saída, sem outros pedidos: só o K
         if (nk && S.t > 0.4 && input.action()) {
           S.phase = 'sit3'; ctx.prompt(null);
           talkBox.fadeBlack(1, 350, () => {
@@ -514,7 +518,7 @@ export function createGrillStory(ctx) {
       case 'pre3':
         if (S.t > 0.7) { S.phase = 'talk3'; talkBox.show(LINES3, () => {
           S.phase = 'note';
-          talkBox.note('AVISO DO JOGO', ['Use o ', { b: 'Modo Livre no Bairro 24' }, ', a qualquer momento, caso tenha interesse.'], () => { S.phase = 'end'; toTitle(true); });
+          talkBox.note(loc('AVISO DO JOGO', 'GAME NOTICE'), loc(['Use o ', { b: 'Modo Livre no Bairro 24' }, ', a qualquer momento, caso tenha interesse.'], ['Visit ', { b: 'Free Mode in Neighborhood 24' }, " anytime, if you're interested."]), () => { S.phase = 'end'; toTitle(true); });
         }, HINT); }
         break;
       case 'note': if (input.action()) talkBox.pressNote(); break;

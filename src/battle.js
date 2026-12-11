@@ -20,6 +20,7 @@ import { buildBody, restArms } from './models/driver.js';
 import { smoothCharacter } from './models/kit.js';
 import { createPlayerPose } from './battlePose.js';
 import { createReflectPlus } from './reflectPlus.js';
+import { L as Lg, loc, tx, onLang } from './i18n.js';   // (L já é o registro interno da batalha)
 
 export const BATTLE_CP_KEY = 'adress.dev.battle';   // teste pelo cadeado: libera o cartão Sacrifício para começar a batalha
 
@@ -178,14 +179,18 @@ const SEGMENTS = [
     [5.8, 'L2', 'K', 7.2], [5.8, 'R2', 'P', 7.2], [5.8, 'fig', 'K', 7.2], [7.6, 'R3', 'P', 7.4], [8.0, 'R3', 'P', 7.4], [9.4, 'fig', 'K', 7.4], [9.4, 'L3', 'P', 7.4],
     [11.0, 'fig', 'P', 7.5], [11.4, 'fig', 'P', 7.5], [11.8, 'fig', 'P', 7.5], [12.3, 'L1', 'K', 7.5]] },                     // 18: o mais intenso (o K já protege o jogador às vezes)
 ];
+// rótulos do mecanismo: [teclado e mouse, toque], cada um loc(pt, en) — resolvidos a cada quadro (a troca de idioma vale na hora)
 const LABEL = {
-  block: ['BLOQUEAR · clique esquerdo', 'BLOQUEAR · botão Ação'],
-  reflect: ['REFLETIR · segure o clique e mova (WASD)', 'REFLETIR · segure o botão Ação e mova'],
-  plus: ['REFLETIR · segure o clique e desenhe na grade · W/S sobe e desce · A/D lados', 'REFLETIR · segure o botão Ação e desenhe na grade'],
-  guide: ['CONDUZIR · segure o clique esquerdo para atrair · sob o objeto, segure o direito e puxe', 'CONDUZIR · segure Atrair · sob o objeto, segure Puxar e arraste'],
-  held: ['CONDUZIR · a figura segura o objeto: atraia os projéteis contra ele até rasgá-lo', 'CONDUZIR · segure Atrair e leve os projéteis contra o objeto'],
+  block: [loc('BLOQUEAR · clique esquerdo', 'BLOCK · left click'), loc('BLOQUEAR · botão Ação', 'BLOCK · Action button')],
+  reflect: [loc('REFLETIR · segure o clique e mova (WASD)', 'REFLECT · hold click and move (WASD)'), loc('REFLETIR · segure o botão Ação e mova', 'REFLECT · hold Action and move')],
+  plus: [loc('REFLETIR · segure o clique e desenhe na grade · W/S sobe e desce · A/D lados', 'REFLECT · hold click and draw on the grid · W/S up and down · A/D sideways'), loc('REFLETIR · segure o botão Ação e desenhe na grade', 'REFLECT · hold Action and draw on the grid')],
+  guide: [loc('CONDUZIR · segure o clique esquerdo para atrair · sob o objeto, segure o direito e puxe', 'GUIDE · hold left click to attract · under the object, hold right click and pull'), loc('CONDUZIR · segure Atrair · sob o objeto, segure Puxar e arraste', 'GUIDE · hold Attract · under the object, hold Pull and drag')],
+  held: [loc('CONDUZIR · a figura segura o objeto: atraia os projéteis contra ele até rasgá-lo', 'GUIDE · the figure is holding the object: attract the projectiles into it until it tears'), loc('CONDUZIR · segure Atrair e leve os projéteis contra o objeto', 'GUIDE · hold Attract and lead the projectiles into the object')],
 };
-const ACTION = { block: 'Bloquear', reflect: 'Refletir', guide: 'Atrair' };
+// botões de toque: texto no idioma atual + ícone por id (não depende do texto)
+const ACTION = { block: loc('Bloquear', 'Block'), reflect: loc('Refletir', 'Reflect'), guide: loc('Atrair', 'Attract') };
+const ACTION_ICON = { block: 'shield', reflect: 'reflect', guide: 'magnet' };
+const COLOR_NAME = { azul: loc('azul', 'blue'), verde: loc('verde', 'green'), laranja: loc('laranja', 'orange'), roxo: loc('roxo', 'purple') };
 
 // ---------- geometria 2D ----------
 function segDist2(px, pz, ax, az, bx, bz) {
@@ -524,8 +529,10 @@ export function createBattle(ctx) {
   const msgSq = document.createElement('div'); msgSq.style.cssText = 'width:16px;height:16px;display:none';
   const msgTx = document.createElement('div'); msg.append(msgSq, msgTx);
   document.body.appendChild(msg);
-  const showMsg = (text, color) => { msgTx.textContent = text; msgSq.style.display = color ? 'block' : 'none'; if (color) msgSq.style.background = color; msg.style.display = 'flex'; };
-  const hideMsg = () => { msg.style.display = 'none'; };
+  let msgSrc = null;                                                 // texto da mensagem (loc): redesenhado na troca de idioma
+  const showMsg = (text, color) => { msgSrc = text; msgTx.textContent = tx(text); msgSq.style.display = color ? 'block' : 'none'; if (color) msgSq.style.background = color; msg.style.display = 'flex'; };
+  onLang(() => { if (msgSrc != null) msgTx.textContent = tx(msgSrc); });
+  const hideMsg = () => { msg.style.display = 'none'; msgSrc = null; };
 
   // ---- som (efeitos curtos, procedurais) ----
   let noiseBuf = null;
@@ -836,11 +843,11 @@ export function createBattle(ctx) {
     if (s.k === 'F') {
       L(`frag:${s.color}:${s.pass} ${mt.toFixed(2)}`);
       if (fragHandler) { phase = 'fragWait'; fragHandler(Object.assign({ index: s.index, color: s.color, pass: s.pass }, info), done); }
-      else showMsg(`fragmento ${s.color} · ${s.pass}ª passagem — conteúdo pendente`, COLOR_HEX[s.color]);
+      else showMsg(loc(`fragmento ${s.color} · ${s.pass}ª passagem — conteúdo pendente`, `${tx(COLOR_NAME[s.color], 'en') || s.color} fragment · pass ${s.pass} — content pending`), COLOR_HEX[s.color]);
     } else {
       L(`end ${mt.toFixed(2)}`);
       if (finaleHandler) { phase = 'endWait'; finaleHandler(info, done); }
-      else showMsg('encerramento — pendente', '#ffffff');
+      else showMsg(loc('encerramento — pendente', 'ending — pending'), '#ffffff');
     }
     pauseDone = done;
   }
@@ -1425,7 +1432,7 @@ export function createBattle(ctx) {
   let labelOn = false, labelText = '';
   function updateLabel() {
     const on = !!seg && (phase === 'play' || phase === 'clear' || (phase === 'intro' && pt > 0.4));
-    const txt = seg ? LABEL[seg.plus ? 'plus' : seg.guide && seg.guide.held ? 'held' : seg.mech][document.body.classList.contains('touch-on') ? 1 : 0] : '';
+    const txt = seg ? tx(LABEL[seg.plus ? 'plus' : seg.guide && seg.guide.held ? 'held' : seg.mech][document.body.classList.contains('touch-on') ? 1 : 0]) : '';
     if (txt !== labelText) { label.textContent = txt; labelText = txt; }
     if (on !== labelOn) { labelOn = on; label.style.display = 'block'; label.style.opacity = on ? '1' : '0'; }
   }
@@ -1460,7 +1467,7 @@ export function createBattle(ctx) {
       case 'fail': {
         const left = TL[step].b - mt;
         if (pt > T.freeze) fade = Math.min(1, fade + dt / T.out);
-        if (pt > T.freeze + T.out && msg.style.display !== 'flex' && left >= RETRY_MIN + T.failMsg) showMsg('Recomeçando o trecho…');
+        if (pt > T.freeze + T.out && msg.style.display !== 'flex' && left >= RETRY_MIN + T.failMsg) showMsg(loc('Recomeçando o trecho…', 'Restarting the section…'));
         if (pt >= T.freeze + T.out + T.failMsg || (pt >= T.freeze + T.out && left < RETRY_MIN + T.failMsg)) {
           hideMsg();
           if (left >= RETRY_MIN) { retries++; const i = step; setupSegment(STEPS[i].seg); phase = 'intro'; pt = 0; fade = 1; L(`retry:${i}`); }
@@ -1510,8 +1517,10 @@ export function createBattle(ctx) {
     update,
     get active() { return active; }, get fade() { return fade; },
     get joystick() { return active && !!seg && (phase === 'play' || phase === 'clear' || (phase === 'intro' && fade <= 0) || (phase === 'wait' && camK < 0.02)); },
-    get actionLabel() { return active && seg && phase === 'play' ? ACTION[seg.mech] : null; },
-    get action2Label() { return active && seg && phase === 'play' && seg.mech === 'guide' && seg.guide && !seg.guide.yanked && (seg.guide.state === 'idle' || seg.guide.state === 'grab' || seg.guide.state === 'release') ? 'Puxar' : null; },   // (aprimorado: depois do 1º tranco o botão sai — puxar não adianta)
+    get actionLabel() { return active && seg && phase === 'play' ? tx(ACTION[seg.mech]) : null; },
+    /** Ícone do botão de ação (id fixo, igual nos dois idiomas): 'shield' | 'reflect' | 'magnet'. */
+    get actionIcon() { return active && seg && phase === 'play' ? ACTION_ICON[seg.mech] || 'shield' : null; },
+    get action2Label() { return active && seg && phase === 'play' && seg.mech === 'guide' && seg.guide && !seg.guide.yanked && (seg.guide.state === 'idle' || seg.guide.state === 'grab' || seg.guide.state === 'release') ? Lg('Puxar', 'Pull') : null; },   // (aprimorado: depois do 1º tranco o botão sai — puxar não adianta)
     prerender,
     setFragmentHandler(fn) { fragHandler = fn || null; },
     setFinaleHandler(fn) { finaleHandler = fn || null; },

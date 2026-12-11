@@ -12,7 +12,10 @@
 //   23–25 s  bandeirinha "Ops."; a câmera volta para a van e os controles voltam.
 import * as THREE from 'three';
 import { glowTexture, add, disposeFx } from './laser.js';
-import { textTexture } from './models/kit.js';
+import { textTexture, relangTexture } from './models/kit.js';
+import { L, loc } from './i18n.js';
+// textos desenhados (inglês: curtos, em maiúsculas, no máximo do tamanho do português; nunca a palavra da marca)
+const T_NOADDR = loc('ENDEREÇO INEXISTENTE', 'NO SUCH NUMBER'), T_RETURNED = loc('DEVOLVIDO', 'RETURNED');
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -121,7 +124,7 @@ function buildScene(aspect, snapTex) {
   const ball = new THREE.Group(); ball.position.y = 1.6; ball.visible = false; mach.add(ball);
   ball.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), mat(TAPE, { roughness: 0.4 })));
   for (let k = 0; k < 7; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.05, 6, 32), mat('#c9b47a')); r.rotation.set(k * 0.9, k * 0.5, 0); ball.add(r); }
-  const label = textPlane('DEVOLVER AO REMETENTE', 3.6, 0.9, { bg: '#ffffff', fg: RED, font: '900 120px "Trebuchet MS", sans-serif' }); label.position.set(0, 0.2, 1.7); label.visible = false; ball.add(label);
+  const label = textPlane(loc('DEVOLVER AO REMETENTE', 'RETURN TO SENDER'), 3.6, 0.9, { bg: '#ffffff', fg: RED, font: '900 120px "Trebuchet MS", sans-serif' }); label.position.set(0, 0.2, 1.7); label.visible = false; ball.add(label);
   const arm = new THREE.Group(); arm.position.y = 1.6; arm.visible = false; mach.add(arm);
   { const a = new THREE.Mesh(new THREE.BoxGeometry(6, 0.6, 0.6), mat('#9da1a7')); a.position.x = 3; arm.add(a); const roll = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.3, 8, 16), mat(TAPE)); roll.position.x = 6; arm.add(roll); }
   // esteira até o canhão e o canhão (engrenagens, molas, tubos e caixas)
@@ -186,9 +189,9 @@ export function createReality(audio, stageEl, renderer) {
       const parcel = new THREE.Group(); parcel.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 1), mat(CARD))); parcel.add(new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.92, 0.2), mat(TAPE)));
       const frontLocal = new THREE.Vector3(0, 0, 0); { const hw2 = hw - 1.5; const loc = G.worldToLocal(base.clone().addScaledVector(hor, hw2)); frontLocal.copy(loc).setY(0); }
       parcel.position.copy(frontLocal); parcel.visible = false; G.add(parcel);
-      const stamp = buildStamp('ENDEREÇO INEXISTENTE', Math.max(w, d) * 1.05); stamp.visible = false; G.add(stamp);
-      const stamp2 = buildStamp('DEVOLVIDO', Math.max(w, d) * 1.05); stamp2.visible = false; G.add(stamp2);
-      const ink = textPlane('ENDEREÇO INEXISTENTE', Math.max(w, d) * 1.1, Math.max(w, d) * 0.22); ink.position.y = 11; ink.visible = false; G.add(ink);
+      const stamp = buildStamp(T_NOADDR, Math.max(w, d) * 1.05); stamp.visible = false; G.add(stamp);
+      const stamp2 = buildStamp(T_RETURNED, Math.max(w, d) * 1.05); stamp2.visible = false; G.add(stamp2);
+      const ink = textPlane(T_NOADDR, Math.max(w, d) * 1.1, Math.max(w, d) * 0.22); ink.position.y = 11; ink.visible = false; G.add(ink);
       run = { ...opts, G, t: 0, base, up, hor, P0, look0: P0.clone().add(V(0, 0, -20).applyQuaternion(cam.quaternion)), Pc, w, d, hw, clone, parcel, frontLocal, stamp, stamp2, ink, fx: [], sfx: {}, shake: 0, snap: null };
       crackPts = []; let x = 50 + (Math.random() - 0.5) * 10; for (let y = -2; y <= 102; y += 4 + Math.random() * 4) { x += (Math.random() - 0.5) * 9; crackPts.push([x.toFixed(1), y.toFixed(1)]); }
       call('begin'); call('rHop');
@@ -404,7 +407,8 @@ export function createReality(audio, stageEl, renderer) {
     /** cratera em forma de caixa (fica até o fim da partida): fundo pintado em perspectiva, fita, etiqueta e a bandeirinha */
     _crater() {
       const r = run, w = r.w - 0.3, d = r.d - 0.3;
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * d / w); const g = cv.getContext('2d'), W = cv.width, H = cv.height, i = 0.22;
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * d / w);
+      const paint = cv => { const g = cv.getContext('2d'), W = cv.width, H = cv.height, i = 0.22;   // (de novo na troca de idioma: a etiqueta)
       g.fillStyle = '#1a120c'; g.fillRect(0, 0, W, H);
       const quad = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
       const ix0 = W * i, ix1 = W * (1 - i), iy0 = H * i, iy1 = H * (1 - i);
@@ -412,9 +416,10 @@ export function createReality(audio, stageEl, renderer) {
       quad([[0, 0], [0, H], [ix0, iy1], [ix0, iy0]], '#5a3d24'); quad([[W, 0], [W, H], [ix1, iy1], [ix1, iy0]], '#5a3d24');
       g.fillStyle = '#2a1c12'; g.fillRect(ix0, iy0, ix1 - ix0, iy1 - iy0);
       g.fillStyle = '#f6f1e4'; const lw = (ix1 - ix0) * 0.42, lh = lw * 0.5; g.fillRect(W / 2 - lw / 2, H / 2 - lh / 2, lw, lh);
-      g.fillStyle = RED; g.font = `900 ${Math.round(lh * 0.28)}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DEVOLVIDO', W / 2, H / 2 - lh * 0.12);
-      g.fillStyle = '#3a2a1a'; g.font = `700 ${Math.round(lh * 0.14)}px "Trebuchet MS", sans-serif`; g.fillText('AO REMETENTE', W / 2, H / 2 + lh * 0.22);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      g.fillStyle = RED; g.font = `900 ${Math.round(lh * 0.28)}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L('DEVOLVIDO', 'RETURNED'), W / 2, H / 2 - lh * 0.12);
+      g.fillStyle = '#3a2a1a'; g.font = `700 ${Math.round(lh * 0.14)}px "Trebuchet MS", sans-serif`; g.fillText(L('AO REMETENTE', 'TO SENDER'), W / 2, H / 2 + lh * 0.22); };
+      paint(cv);
+      const tex = relangTexture(new THREE.CanvasTexture(cv), paint); tex.colorSpace = THREE.SRGBColorSpace;
       const grp = new THREE.Group(); grp.position.copy(r.local);
       const top = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex })); top.rotation.x = -Math.PI / 2; top.position.y = (r.moon ? 0.12 : 0.36); grp.add(top);
       for (const [x, z, ww, dd, ry] of [[-w * 0.18, 0, w * 0.07, d * 1.02, 0.15], [w * 0.22, 0, w * 0.07, d * 1.02, -0.1], [0, d * 0.25, w * 1.02, d * 0.06, 0.05]]) {
@@ -422,7 +427,7 @@ export function createReality(audio, stageEl, renderer) {
       }
       const flag = new THREE.Group(); flag.position.set(w * 0.08, top.position.y, -d * 0.05);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), mat('#e8e8e8')); pole.position.y = 1.2; flag.add(pole);
-      const cloth = textPlane('Ops.', 1.3, 0.75, { bg: '#ffffff', fg: '#3a2a1a', font: '900 300px "Trebuchet MS", sans-serif' }); cloth.position.set(0.68, 2.0, 0); flag.add(cloth);
+      const cloth = textPlane(loc('Ops.', 'Oops.'), 1.3, 0.75, { bg: '#ffffff', fg: '#3a2a1a', font: '900 300px "Trebuchet MS", sans-serif' }); cloth.position.set(0.68, 2.0, 0); flag.add(cloth);
       flag.scale.setScalar(0.01); grp.add(flag); r.flag = flag;
       r.parent.add(grp); r.crater = grp; r.onCrater && r.onCrater(grp);
     },

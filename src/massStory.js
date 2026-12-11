@@ -12,12 +12,14 @@ import { buildStandingReader, walkK } from './models/reader.js';
 import { buildMedPerson, animatePerson } from './models/medievalPeople.js';
 import { buildBody } from './models/driver.js';
 import { BELL_SPOT } from './models/bell.js';
+import { L, loc } from './i18n.js';
+import { MASS } from './i18n/en/story.js';
 
 export const MASS_KEY = 'adress.med.mass';            // a sequência da missa/temporal terminou (libera os 4 níveis extras)
 export const BELL3_KEY = 'adress.med.bell3';          // o sino laranja já caiu (montagem)
 export const NOTICE_KEY = 'adress.extra.notice';      // aviso "A história continua…" já mostrado
 
-const L = s => {
+const P_ = s => {
   const out = [];
   for (const part of s.split(/(\[\.\.\.\]|\[…\]|\*\*[^*]+\*\*)/)) {
     if (!part) continue;
@@ -27,7 +29,7 @@ const L = s => {
   }
   return out;
 };
-const LINES = [
+const LINES = loc([
   'Eu continuo pensando naquela oficina.',
   'Mesmo aqui, [...] já estou imaginando o que ainda posso fazer lá.',
   'Quero colocar uma bancada maior perto da janela. [...] A luz chega bem naquele canto.',
@@ -45,11 +47,11 @@ const LINES = [
   'Você me ajudou a chegar até essa parte.',
   'Eu ainda quero fazer muito mais.',
   '[...] Acho que posso construir uma vida inteira ali.',
-].map(L);
+].map(P_), MASS.map(P_));
 // gesto do K em cada fala: [olhar para o jogador 0..1, inclinar o tronco para a frente 0..1, cabeça baixa/alta −1..1]
 const GEST = [[0.2, 0, -0.3], [0.8, 0.2, 0.1], [0.4, 0.5, 0.4], [0.6, 0.4, 0.3], [1, 0.3, 0.5], [0.5, 0.1, -0.1], [1, 0.6, 0.3],
   [0.7, 0.4, 0.2], [0.5, 0.2, 0.6], [0.3, 0.5, 0.7], [0.9, 0.3, 0.1], [0.2, 0, -0.2], [0.6, 0.2, 0.3], [0.8, 0.1, 0.2], [1, 0.2, 0], [1, 0.5, 0.4], [0.4, 0.3, 0.6]];
-const HINT = { hint: 'E / Espaço — Continuar' };
+const HINT = { hint: loc('E / Espaço — Continuar', 'E / Space — Continue') };
 const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
 const K_SEAT = { x: 2.3, z: -23 }, P_SEAT = { x: 3.5, z: -23 };         // banco do K (6º, à direita de quem entra)
 const PEW_Z = r => -16 - r * 1.4;
@@ -199,7 +201,7 @@ export function createMassStory(ctx) {
 
   // ---------- conversa ----------
   const nearK = () => { if (!available() || S || !pewK().visible) return false; const k = W(K_SEAT.x, 0, K_SEAT.z); return Math.hypot(walker.x - k.x, walker.z - k.z) < 3.2; };
-  function walkPrompt() { return nearK() ? 'Conversar' : ''; }
+  function walkPrompt() { return nearK() ? L('Conversar', 'Talk') : ''; }
   function walkAction() { if (!nearK()) return false; startTalk(); return true; }
 
   let seated = null;                                   // o jogador sentado (corpo do personagem com as cores do Shop)

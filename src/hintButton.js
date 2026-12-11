@@ -1,4 +1,5 @@
 // Botão da dica (canto inferior direito da área do jogo). Não rouba o foco do teclado.
+import { L, onLang } from './i18n.js';
 const CSS = `
 .hint-btn { position: absolute; right: clamp(10px, 1.4vw, 20px); bottom: clamp(10px, 1.6vh, 20px); z-index: 3;
   display: flex; align-items: center; gap: .5em; padding: .6em 1.2em .6em 1em; letter-spacing: .08em; border: 3px solid #fff; border-radius: 999px;
@@ -31,6 +32,12 @@ export function createHintButton(stageEl, onClick) {
   stageEl.appendChild(btn);
 
   let current = '';
+  function paint() {
+    if (!btn.firstChild) btn.innerHTML = ARROW_SVG + '<span class="hint-lbl"></span><kbd>T</kbd>';   // a seta lembra a dica que cai do céu
+    btn.querySelector('.hint-lbl').textContent = L('DICA', 'HINT');
+    btn.title = current === 'used' ? L('A dica volta na próxima entrega', 'Hint\'s back on the next delivery') : L('Mostra a casa indicada agora (uma vez por rodada)', 'Shows you the house right now (once per delivery)');
+  }
+  onLang(() => { if (btn.firstChild) paint(); });
   return {
     /** 'ready' (disponível), 'busy' (disponível, mas não agora), 'used' (já usada nesta rodada), 'hidden' (mapa da Carreira). */
     set(state) {
@@ -38,8 +45,7 @@ export function createHintButton(stageEl, onClick) {
       current = state;
       btn.dataset.state = state;
       btn.disabled = state !== 'ready';
-      if (!btn.firstChild) btn.innerHTML = ARROW_SVG + '<span>DICA</span><kbd>T</kbd>';   // a seta lembra a dica que cai do céu
-      btn.title = state === 'used' ? 'A dica volta na próxima entrega' : 'Mostra a casa indicada agora (uma vez por rodada)';
+      paint();
     },
   };
 }
