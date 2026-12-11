@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mesh, at, dynamic, bakeStatic } from './kit.js';
 import { M, PAINT_S, V, clamp, sstep, rod, tube, ball, rbox, cbox, cylZ, buildSeated, poseSeated, stretch, parcel, crate, sack, adressLogo, decal, mKraftDk } from './localVehicles.js';
-import { VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, plateTexture } from './paint.js';
+import { VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, PLATE_TEXT } from './paint.js';
 import { cargoSlot, cargoShown, shade } from './rideCargo.js';
 
 export const CART = { AX: -1.3, WR: 0.62, WZ: 1.0, HX: 1.74, HS: 1.12, BENCH: 1.42, FOOT: 1.17, SEAT: -0.3 };   // HS: escala do cavalo (o personagem tem a cabeça grande)
@@ -164,16 +164,55 @@ function cartWheelCourt() {
 }
 /** Área de carga: o piso da caixa, entre a tábua de trás e o encosto da boleia, dentro das laterais. */
 const CART_AREA = { x0: -2.26, x1: -0.66, zw: 0.76, y: 0.98 + 0.035, s: 0.72, sMin: 0.5 };
-/** Tabuleta de madeira pendurada na traseira (correntes no chassi), com o texto pintado virado para trás. */
+/**
+ * Tabuleta de madeira (letras pintadas em creme) presa atrás do encosto da boleia, do lado vazio (o personagem vai sentado do
+ * lado esquerdo), virada para trás. Fica acima da carga e abaixo da linha em que o cavalo aparece por cima do painel: entra na
+ * câmera do jogo já com a carruagem parada no início (o braço da câmera encurtado no portão deixa a traseira fora do quadro) e
+ * continua legível andando, sem tapar a carga, o ADRESS da traseira, o personagem nem o cavalo.
+ */
+const SIGN = { W: 0.88, H: 0.34, x: -0.635, z: 0.56, y: 1.70 };   // (de z 0,12 a 1,0: não passa do plano das rodas; atrás fica a área da carga, x ≤ −0,66)
+const SIGN_FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
+function signTexture(id) {
+  const text = PLATE_TEXT[id] || String(id || ''), W = 640, H = Math.round(W * SIGN.H / SIGN.W);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+  const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, '#8f5f33'); lg.addColorStop(0.5, '#7f5229'); lg.addColorStop(1, '#6a421c');
+  g.fillStyle = lg; rr(0, 0, W, H, 20); g.fill();
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 34; i++) {                                                                // veios
+    const y = 6 + r() * (H - 12); g.strokeStyle = `rgba(52,30,12,${0.12 + r() * 0.18})`; g.lineWidth = 1 + r() * 2.5;
+    g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= W; x += 32) g.lineTo(x, y + Math.sin(x * 0.02 + i) * (2 + r() * 3)); g.stroke();
+  }
+  g.lineWidth = 12; g.strokeStyle = '#4f3014'; rr(6, 6, W - 12, H - 12, 15); g.stroke();
+  for (const [x, y] of [[26, 26], [W - 26, 26], [26, H - 26], [W - 26, H - 26]]) { g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(x - 2, y - 2, 3.5, 0, 7); g.fill(); }   // pregos
+  // letras no maior corpo que cabe na altura (acento incluído); só as letras são condensadas na largura (até 0,47), o espaço
+  // entre as palavras fica normal; se ainda não couber, o corpo diminui
+  const top = 26, bot = H - 26, boxH = bot - top, boxW = W - 92, words = text.split(' '), GAP = 0.2, KMIN = 0.47;
+  const fit = px => { g.font = SIGN_FONT(px); const ws = words.map(t => g.measureText(t).width), sum = ws.reduce((a, b) => a + b, 0); return { ws, sum, k: (boxW - GAP * px * (words.length - 1)) / sum }; };
+  g.font = SIGN_FONT(300); let m = g.measureText(text);
+  let px = Math.floor(300 * boxH / ((m.actualBoundingBoxAscent || 222) + (m.actualBoundingBoxDescent || 0))), f = fit(px);
+  if (f.k < KMIN) { px = Math.floor(boxW / (f.sum / px * KMIN + GAP * (words.length - 1))); f = fit(px); }
+  g.font = SIGN_FONT(px); m = g.measureText(text);
+  const a = m.actualBoundingBoxAscent || px * 0.74, d = m.actualBoundingBoxDescent || 0, k = Math.min(1, f.k);
+  const y0 = top + (boxH - (a + d)) / 2 + a, total = f.ws.reduce((x, w) => x + w * k, 0) + GAP * px * (words.length - 1);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  for (const [dx, dy, col] of [[3, 3, 'rgba(30,18,8,.5)'], [0, 0, '#f6e7c4']]) {                // sombra da tinta, depois a tinta
+    let x = (W - total) / 2; g.fillStyle = col;
+    words.forEach((t, i) => { g.save(); g.translate(x + dx, y0 + dy); g.scale(k, 1); g.fillText(t, 0, 0); g.restore(); x += f.ws[i] * k + GAP * px; });
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function buildTabuleta(id) {
   const g = new THREE.Group(); g.name = 'cart-plate';
-  const W = 1.2, H = W * 0.344, x = -2.43, y = 0.6;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: plateTexture(id, 'wood'), roughness: 0.8 }));
-  face.position.set(x - 0.026, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
-  g.add(rbox(0.045, H, W, 0.012, mWoodDk, x, y, 0));
-  for (const sd of [-1, 1]) {                                                                                              // correntes (elos alternados)
-    for (let k = 0; k < 4; k++) { const yy = y + H / 2 + 0.035 + k * 0.06; g.add(at(mesh(new THREE.TorusGeometry(0.022, 0.006, 5, 10), mIron), x, yy, sd * 0.46, 0, k % 2 ? Math.PI / 2 : 0, 0)); }
-    g.add(cbox(0.06, 0.05, 0.06, mIron, x + 0.04, 0.89, sd * 0.46));
+  const { W, H, x, z, y } = SIGN;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: signTexture(id), roughness: 0.8 }));
+  face.position.set(x - 0.0215, y, z); face.rotation.y = -Math.PI / 2; g.add(face);
+  g.add(rbox(0.04, H, W, 0.012, mWoodDk, x, y, z));
+  // duas cantoneiras de ferro aparafusadas no encosto seguram a tabuleta (a parte de fora passa da ponta do encosto)
+  for (const zz of [z - W / 2 + 0.12, Math.min(0.68, z + W / 2 - 0.12)]) {
+    g.add(cbox(0.06, 0.025, 0.04, mIron, x + 0.035, y - 0.06, zz));
+    g.add(cbox(0.012, 0.11, 0.04, mIron, x + 0.06, y - 0.03, zz, 0, 0, 0.12));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 8), mIron), x - 0.0205, y - 0.06, zz, 0, 0, Math.PI / 2));   // parafuso (frente)
   }
   bakeStatic(g);
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });

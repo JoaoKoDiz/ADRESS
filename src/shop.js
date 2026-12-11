@@ -341,6 +341,8 @@ const validVeh = v => (VEH_IDS.includes(v) ? v : 'bike');
 const firstItemSlot = v => slotsFor(v).find(s => !SLOTS[s].color) || slotsFor(v)[0];
 /** Em que visual fica a escolha: helicóptero e van lunar guardam só a peça própria; o resto vem da van. */
 const keyOf = (v, s) => (v === 'heli' && s === 'skids' ? 'heli' : v === 'hover' && s === 'float' ? 'hover' : v === 'heli' || v === 'hover' ? 'van' : v);
+/** Miniaturas das estampas: a parte da lateral com mais desenho, de perto (1,8×), para as diferenças aparecerem também no celular. */
+const DECAL_THUMB_ZOOM = 1.8;
 /** Cores que pertencem à opção (roda Padrão: aro/centro; Faixa xadrez: as duas cores). */
 const extrasFor = (s, v) => (s === 'wheel' && v === 0 ? ['wheelTire', 'wheelHub'] : s === 'decal' && v === CHECK ? ['checkA', 'checkB'] : []);
 const RIDES = ['bike', 'moto', 'pickup', 'sled', 'cart'];
@@ -1265,7 +1267,7 @@ export function createShop(opts = {}) {
     }
     if (s === 'decal' && v !== 'boat') {
       const L = draft.van, checks = { a: L.checkA || DECAL_CHECK_DEFAULT.a, b: L.checkB || DECAL_CHECK_DEFAULT.b };
-      wantThumb(`decal|${o.value}|${colorsSig}|${o.value === CHECK ? checks.a + checks.b : ''}`, () => canvasUrl(decalSheet(o.value, 1, 420, { paint: base.paint || VAN_PAINT_DEFAULT, detail: base.detail || VAN_DETAIL_DEFAULT, checks })), img);
+      wantThumb(`decal${DECAL_THUMB_ZOOM}|${o.value}|${colorsSig}|${o.value === CHECK ? checks.a + checks.b : ''}`, () => canvasUrl(decalSheet(o.value, 1, 420, { paint: base.paint || VAN_PAINT_DEFAULT, detail: base.detail || VAN_DETAIL_DEFAULT, checks, zoom: DECAL_THUMB_ZOOM })), img);
       return;
     }
     if (s === 'cargo' && typeof o.value === 'number') {                     // carga sozinha (a mini van usa a pintura do veículo)

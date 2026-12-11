@@ -124,7 +124,7 @@ const PLATES = [
 const PLATE_DESCS = {
   van: 'Placa metálica no teto da van. Vale também na moto e na carruagem.',
   moto: 'Etiqueta grande na mochila. Vale também na van e na carruagem.',
-  cart: 'Tabuleta de madeira pendurada atrás. Vale também na van e na moto.',
+  cart: 'Tabuleta de madeira atrás da boleia. Vale também na van e na moto.',
 };
 const EXCLUSIVE = [
   ['basket', 'bike', 1, 'Leiteira', 25, 'Engradado com divisórias para garrafas.'],

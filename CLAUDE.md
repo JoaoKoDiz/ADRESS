@@ -596,6 +596,10 @@ Pedido completo e decisões: histórico da sessão; economia em `docs/ECONOMIA.m
   lunar, esquis do helicóptero, cestas, bags, estruturas da caçamba, patins do trenó, conveses da lancha e rodas da carruagem.
 - **Buzina**: tecla **B** (`input.horn`) e botão "Buzina" no toque, dirigindo qualquer veículo; `van.horn()` → `audio` (`playHorn`,
   originais por veículo + trim-trim/fom-fom/chegou!; `hornPreview` no botão "Ouvir" do Shop). Não muda a buzina da cena do bonde.
-- **Pendências menores conhecidas**: etiqueta da moto pequena no celular deitado andando; tabuleta da carruagem fora do quadro com ela
-  parada no início; o ciclista cobre parte da cesta na câmera de trás; a placa no teto da van cobre um pouco a carga; estampas altas
-  cortadas no casco da lancha; miniaturas das estampas pequenas no celular.
+- **Ajuste fino (dez/2026)**: etiqueta da moto maior, numa linha (`twoWheel.js`); tabuleta da carruagem atrás do encosto da boleia,
+  visível com ela parada (`horseCart.js`); miniaturas das estampas ampliadas no desenho (`DECAL_THUMB_ZOOM` em `shop.js`,
+  `opts.zoom`/`zoomSheet` em `decals.js`; "Sem estampa" centrada no logotipo).
+- **Pendências menores conhecidas**: no celular em pé, com a moto parada no início, a etiqueta fica atrás do botão ♪; cargas altas
+  (2, 11, 12) na carruagem tampam parte da tabuleta (ainda legível); prévia da tabuleta pequena no celular em pé e miniaturas das
+  plaquinhas no estilo `plateCanvas` (não exatamente o da partida); o ciclista cobre parte da cesta na câmera de trás; a placa no
+  teto da van cobre um pouco a carga; estampas altas cortadas no casco da lancha.
