@@ -548,32 +548,35 @@ function buildBagRetro() {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
   return { group: g, hinge, food, H: Hb + 0.08, back: { x: -W / 2 - 0.006, y: Hb / 2 + 0.01, w: D - 0.12, h: Hb - 0.06 } };
 }
-// ---- plaquinha da moto: etiqueta grande em duas linhas presa atrás da mochila (legível de trás, na câmera do jogo) ----
-// A moto aparece pequena na câmera normal (~65 px por metro a 1280×720): a etiqueta ocupa a traseira da mochila inteira e
-// desce um pouco abaixo dela (sem tocar a lanterna), com as letras no maior tamanho que cabe (sem espaço sobrando).
-const TAG_LINES = { foimal: ['FOI', 'MAL'], eaqui: ['É', 'AQUI?'], javou: ['JÁ', 'VOU'] };
-const TAG_W = 0.6, TAG_H = 0.5;                                              // tamanho da etiqueta (m; a borda de baixo fica acima da lanterna)
+// ---- plaquinha da moto: etiqueta larga presa atrás da mochila, com o texto numa linha só (legível de trás, na câmera do jogo) ----
+// A moto aparece pequena na câmera normal (~50 px por metro a 1280×720 andando, ~23 no celular deitado). Em altura a etiqueta não
+// pode crescer: o topo fica abaixo da aresta da tampa aberta e a borda de baixo acima da lanterna. Por isso ela é mais larga que
+// a mochila (até ~0,5 de cada lado, dentro do raio de colisão da moto ali atrás) e o texto vai numa linha que ocupa a altura
+// toda, em letras pesadas condensadas só na largura (em duas linhas as letras ficavam com metade da altura).
+const TAG_W = 1.0, TAG_H = 0.5;                                              // tamanho da etiqueta (m)
+const TAG_KMIN = 0.47;                                                       // condensação máxima da largura das letras
 const tagTexCache = new Map();
 function tagTexture(id) {
   if (tagTexCache.has(id)) return tagTexCache.get(id);
-  const lines = (TAG_LINES[id] || String(PLATE_TEXT[id] || id).split(' ')).slice(0, 2);
-  const t = canvasTex(768, Math.round(768 * TAG_H / TAG_W), (g, w, h) => {
+  const text = String(PLATE_TEXT[id] || id);
+  const t = canvasTex(1024, Math.round(1024 * TAG_H / TAG_W), (g, w, h) => {
     const rr = (x, y, ww, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh); };
-    g.fillStyle = '#fff6df'; rr(4, 4, w - 8, h - 8, 40); g.fill();
-    g.lineWidth = 14; g.strokeStyle = '#e8661a'; rr(17, 17, w - 34, h - 34, 30); g.stroke();
-    // cada linha no maior corpo de letra que cabe na sua metade (a linha com acento fica um pouco menor); a largura só é
-    // condensada se precisar
+    g.fillStyle = '#fff6df'; rr(3, 3, w - 6, h - 6, 34); g.fill();
+    g.lineWidth = 12; g.strokeStyle = '#e8661a'; rr(12, 12, w - 24, h - 24, 26); g.stroke();
+    // maior corpo de letra que cabe na altura (acento incluído); só as letras são condensadas na largura para caber (até
+    // TAG_KMIN; se ainda assim não couber, o corpo diminui) — o espaço entre as palavras fica com a largura normal
     const FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
-    const top = 26, bot = h - 26, gap = 8, boxH = (bot - top - gap) / 2, boxW = w - 60;
-    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    lines.forEach((ln, i) => {
-      g.font = FONT(400); let m = g.measureText(ln);
-      const px = Math.floor(400 * boxH / ((m.actualBoundingBoxAscent || 296) + (m.actualBoundingBoxDescent || 0)));
-      g.font = FONT(px); m = g.measureText(ln);
-      const a = m.actualBoundingBoxAscent || px * 0.74, d = m.actualBoundingBoxDescent || 0;
-      const k = Math.min(1, boxW / m.width), y0 = top + i * (boxH + gap) + (boxH - (a + d)) / 2 + a;
-      g.save(); g.translate(w / 2, y0); g.scale(k, 1); g.fillText(ln, 0, 0); g.restore();
-    });
+    const top = 24, bot = h - 24, boxH = bot - top, boxW = w - 52, words = text.split(' '), GAP = 0.2;
+    g.fillStyle = '#2b1f17'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    const fit = px => { g.font = FONT(px); const ws = words.map(s => g.measureText(s).width), sum = ws.reduce((x, y) => x + y, 0), gap = GAP * px * (words.length - 1); return { ws, gap, k: (boxW - gap) / sum }; };
+    g.font = FONT(400); let m = g.measureText(text);
+    let px = Math.floor(400 * boxH / ((m.actualBoundingBoxAscent || 296) + (m.actualBoundingBoxDescent || 0))), f = fit(px);
+    if (f.k < TAG_KMIN) { const sum = f.ws.reduce((x, y) => x + y, 0) / px; px = Math.floor(boxW / (sum * TAG_KMIN + GAP * (words.length - 1))); f = fit(px); }
+    g.font = FONT(px); m = g.measureText(text);
+    const a = m.actualBoundingBoxAscent || px * 0.74, d = m.actualBoundingBoxDescent || 0, k = Math.min(1, f.k);
+    const y0 = top + (boxH - (a + d)) / 2 + a, total = f.ws.reduce((x, y) => x + y * k, 0) + f.gap;
+    let x = (w - total) / 2;
+    words.forEach((s, i) => { g.save(); g.translate(x, y0); g.scale(k, 1); g.fillText(s, 0, 0); g.restore(); x += f.ws[i] * k + GAP * px; });
   });
   t.anisotropy = 8; tagTexCache.set(id, t); return t;
 }
@@ -581,10 +584,11 @@ function tagTexture(id) {
 function buildTag(id, b) {
   const g = new THREE.Group(); g.name = 'bag-tag';
   const w = TAG_W, h = TAG_H, topY = b.y + b.h / 2 - 0.022, y = topY - h / 2;   // (topo abaixo da aresta da tampa aberta)
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tagTexture(id), roughness: 0.55 }));
+  const tex = tagTexture(id);                                                    // (adesivo refletivo: um pouco de brilho próprio, o texto fica nítido na sombra)
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.32 }));
   face.position.set(b.x - 0.011, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
   g.add(at(mesh(new RoundedBoxGeometry(0.01, h + 0.014, w + 0.014, 2, 0.004), mBlack), b.x - 0.005, y, 0));
-  for (const z of [-1, 1]) g.add(at(mesh(new RoundedBoxGeometry(0.024, 0.06, 0.04, 2, 0.007), mBlack), b.x - 0.008, topY + 0.004, z * (w / 2 - 0.05)));   // presilhas (prendem a borda de cima)
+  for (const z of [-1, 1]) g.add(at(mesh(new RoundedBoxGeometry(0.024, 0.06, 0.04, 2, 0.007), mBlack), b.x - 0.008, topY + 0.004, z * Math.min(w / 2 - 0.05, b.w / 2 - 0.03)));   // presilhas (prendem a borda de cima, na mochila)
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
   return g;
 }

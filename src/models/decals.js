@@ -546,6 +546,31 @@ export function drawBoatDecal(i, side, checks) {
 }
 export const boatDecalTexture = (i, side, checks) => { const c = drawBoatDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
+/**
+ * Miniatura mais de perto (Shop): recorta da lateral inteira `c` a janela (1/zoom do tamanho, mesma proporção) em que a estampa `d`
+ * tem mais desenho; empate → a mais perto do centro do desenho. Sem estampa: a janela centrada em (cx, cy) (o logotipo inteiro).
+ */
+function zoomSheet(c, d, w, zoom, cx, cy) {
+  const ww = c.width / zoom, wh = c.height / zoom;
+  if (d) {
+    const S = 16, gw = Math.ceil(d.width / S), gh = Math.ceil(d.height / S), a = d.getContext('2d').getImageData(0, 0, d.width, d.height).data;
+    const cnt = new Float64Array(gw * gh); let tot = 0, mx = 0, my = 0;
+    for (let y = 0; y < d.height; y += 2) for (let x = 0; x < d.width; x += 2) if (a[(y * d.width + x) * 4 + 3] > 40) { cnt[Math.floor(y / S) * gw + Math.floor(x / S)]++; tot++; mx += x; my += y; }
+    if (tot) {
+      const st = new Float64Array((gw + 1) * (gh + 1)), at = (x, y) => st[y * (gw + 1) + x];
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) st[(y + 1) * (gw + 1) + x + 1] = cnt[y * gw + x] + at(x + 1, y) + at(x, y + 1) - at(x, y);
+      const kw = Math.round(ww / S), kh = Math.round(wh / S); mx /= tot; my /= tot;
+      let best = -1, bd = Infinity;
+      for (let y = 0; y + kh <= gh; y++) for (let x = 0; x + kw <= gw; x++) {
+        const s = at(x + kw, y + kh) - at(x + kw, y) - at(x, y + kh) + at(x, y), px = (x + kw / 2) * S, py = (y + kh / 2) * S, dist = Math.hypot(px - mx, py - my);
+        if (s > best * 1.01 || (s >= best * 0.99 && dist < bd)) { if (s > best) best = s; bd = dist; cx = px; cy = py; }
+      }
+    }
+  }
+  const sx = Math.max(0, Math.min(c.width - ww, cx - ww / 2)), sy = Math.max(0, Math.min(c.height - wh, cy - wh / 2));
+  const o = document.createElement('canvas'); o.width = w; o.height = Math.round(w * c.height / c.width);
+  const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, sx, sy, ww, wh, 0, 0, o.width, o.height); return o;
+}
 /** A lateral da van (silhueta, logotipo, rodas) com a estampa por cima — para miniaturas e para o item "sozinho". 1536 × 704.
  *  opts = { paint, detail, checks }: cores de um visual (sem elas, a pintura global e o creme de sempre). */
 export function decalSheet(i, side, w = DECAL_W, opts = {}) {
@@ -559,6 +584,7 @@ export function decalSheet(i, side, w = DECAL_W, opts = {}) {
   g.fillStyle = '#e8661a'; g.font = `bold ${0.5 * U}px "Trebuchet MS",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ADRESS', X(-0.55), Y(1.42));
   const d = drawDecal(i, side, opts.checks); if (d) g.drawImage(d, 0, 0);
   for (const wx of [1.5, -1.45]) { g.fillStyle = '#1f2023'; g.beginPath(); g.arc(X(wx), Y(0.44), 0.44 * U, 0, 7); g.fill(); g.fillStyle = '#c9ced6'; g.beginPath(); g.arc(X(wx), Y(0.44), 0.2 * U, 0, 7); g.fill(); }
+  if (opts.zoom > 1) return zoomSheet(c, d, w, opts.zoom, X(-0.55), Y(1.3));   // sem estampa: centrado no logotipo ADRESS
   if (w === DECAL_W) return c;
   const o = document.createElement('canvas'); o.width = w; o.height = Math.round(w * c.height / c.width); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o;
 }
