@@ -357,7 +357,8 @@ export function createJobs() {
 
     // ---- compras do Shop ----
     /** Compra atômica: verifica, debita e registra numa única gravação. Idempotente (já comprado → { ok, already }, sem debitar).
-     *  O preço vem do catálogo (shopCatalog.js) quando o item existe nele. Opção grátis → { ok, free } (nada é gravado).
+     *  O preço vem SEMPRE do catálogo (shopCatalog.js); `price` é ignorado. Opção grátis → { ok, free } (nada é gravado);
+     *  id fora do catálogo → { ok: false, reason: 'bad' } (nada é gravado).
      *  Sem saldo → { ok: false, reason: 'funds', missing }. Devolve também wallet (saldo depois). */
     buy(id, price) {
       const s = state();
@@ -365,7 +366,8 @@ export function createJobs() {
       if (!id || typeof id !== 'string' || !p) return { ok: false, reason: 'bad', wallet: s.wallet };
       if (s.owned[id] !== undefined) return { ok: true, already: true, id, price: s.owned[id], wallet: s.wallet };
       if (!it && isFreeOption(p.slot, p.value)) return { ok: true, free: true, id, price: 0, wallet: s.wallet };
-      const cost = it ? it.price : Math.max(0, Math.round(+price || 0));
+      if (!it) return { ok: false, reason: 'bad', wallet: s.wallet };              // (fora do catálogo: nunca vale o preço de quem chama)
+      const cost = it.price;
       if (s.wallet < cost) return { ok: false, reason: 'funds', missing: cost - s.wallet, price: cost, wallet: s.wallet };
       s.wallet -= cost; s.owned[id] = cost;
       save();

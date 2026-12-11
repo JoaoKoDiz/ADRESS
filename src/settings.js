@@ -72,6 +72,7 @@ const CONTROLS = [
   ['E / Espaço / Enter', 'Entregar, abastecer no posto, abrir porteiras, conversar e continuar o diálogo; no mapa da Carreira, jogar no bairro'],
   ['L', 'Descer da van e andar a pé (van parada); E perto da van volta a dirigir'],
   ['C', 'Câmera: atrás da van ↔ bairro inteiro'],
+  ['B', 'Buzina do veículo (o som escolhido no Shop)'],
   ['Botão direito + arrastar', 'Girar e inclinar a câmera; roda do mouse aproxima; botão do meio volta ao padrão'],
   ['T ou botão DICA', 'Seta do céu na casa indicada (1 por entrega)'],
   ['M ou botão MISSÕES', 'Lista de missões <small>(só Modo Carreira)</small>'],

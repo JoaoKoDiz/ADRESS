@@ -548,34 +548,43 @@ function buildBagRetro() {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
   return { group: g, hinge, food, H: Hb + 0.08, back: { x: -W / 2 - 0.006, y: Hb / 2 + 0.01, w: D - 0.12, h: Hb - 0.06 } };
 }
-// ---- plaquinha da moto: etiqueta adesiva grande em duas linhas na traseira da mochila (legível de trás, na câmera do jogo) ----
+// ---- plaquinha da moto: etiqueta grande em duas linhas presa atrás da mochila (legível de trás, na câmera do jogo) ----
+// A moto aparece pequena na câmera normal (~65 px por metro a 1280×720): a etiqueta ocupa a traseira da mochila inteira e
+// desce um pouco abaixo dela (sem tocar a lanterna), com as letras no maior tamanho que cabe (sem espaço sobrando).
 const TAG_LINES = { foimal: ['FOI', 'MAL'], eaqui: ['É', 'AQUI?'], javou: ['JÁ', 'VOU'] };
+const TAG_W = 0.6, TAG_H = 0.52;                                             // tamanho da etiqueta (m)
 const tagTexCache = new Map();
 function tagTexture(id) {
   if (tagTexCache.has(id)) return tagTexCache.get(id);
-  const lines = TAG_LINES[id] || String(PLATE_TEXT[id] || id).split(' ');
-  const t = canvasTex(512, 448, (g, w, h) => {
+  const lines = (TAG_LINES[id] || String(PLATE_TEXT[id] || id).split(' ')).slice(0, 2);
+  const t = canvasTex(768, Math.round(768 * TAG_H / TAG_W), (g, w, h) => {
     const rr = (x, y, ww, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh); };
-    g.fillStyle = '#fff6df'; rr(6, 6, w - 12, h - 12, 34); g.fill();
-    g.lineWidth = 10; g.strokeStyle = '#e8661a'; rr(18, 18, w - 36, h - 36, 26); g.stroke();
-    g.fillStyle = '#d9c8a8'; g.beginPath(); g.arc(w / 2, 46, 14, 0, 7); g.fill(); g.fillStyle = '#7a6448'; g.beginPath(); g.arc(w / 2, 46, 7, 0, 7); g.fill();   // furo do cordão
-    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const px = 176;
-    lines.slice(0, 2).forEach((ln, i) => {
-      g.font = `900 ${px}px "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
-      const k = Math.min(1, (w - 70) / g.measureText(ln).width);
-      g.save(); g.translate(w / 2, 158 + i * 170); g.scale(k, 1); g.fillText(ln, 0, 0); g.restore();
+    g.fillStyle = '#fff6df'; rr(4, 4, w - 8, h - 8, 40); g.fill();
+    g.lineWidth = 14; g.strokeStyle = '#e8661a'; rr(17, 17, w - 34, h - 34, 30); g.stroke();
+    // duas linhas no mesmo corpo de letra, o maior que cabe na altura; a largura só é condensada se precisar
+    const FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
+    const top = 30, bot = h - 30, gap = 14, boxH = (bot - top - gap) / 2, boxW = w - 64;
+    let px = 400;
+    const met = () => lines.map(ln => { g.font = FONT(px); const m = g.measureText(ln); return { ln, w: m.width, a: m.actualBoundingBoxAscent || px * 0.74, d: m.actualBoundingBoxDescent || 0 }; });
+    let M = met();
+    const tall = Math.max(...M.map(m => m.a + m.d));
+    px = Math.floor(px * boxH / tall); M = met();
+    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = FONT(px);
+    M.forEach((m, i) => {
+      const k = Math.min(1, boxW / m.w), y0 = top + i * (boxH + gap) + (boxH - (m.a + m.d)) / 2 + m.a;
+      g.save(); g.translate(w / 2, y0); g.scale(k, 1); g.fillText(m.ln, 0, 0); g.restore();
     });
   });
   t.anisotropy = 8; tagTexCache.set(id, t); return t;
 }
-/** Etiqueta (com a placa fina de plástico por trás e o cordão) para a face de trás b da mochila; null = nenhuma. */
+/** Etiqueta (com a placa fina de plástico por trás e as presilhas) para a face de trás b da mochila; null = nenhuma. */
 function buildTag(id, b) {
   const g = new THREE.Group(); g.name = 'bag-tag';
-  const h = Math.min(b.h - 0.04, b.w / 1.143), w = h * 1.143, y = b.y - 0.01;        // (abaixo da aresta da tampa aberta)
+  const w = TAG_W, h = TAG_H, topY = b.y + b.h / 2 - 0.022, y = topY - h / 2;   // (topo abaixo da aresta da tampa aberta)
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tagTexture(id), roughness: 0.55 }));
-  face.position.set(b.x - 0.007, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
-  g.add(at(mesh(new RoundedBoxGeometry(0.008, h + 0.012, w + 0.012, 2, 0.003), mBlack), b.x - 0.002, y, 0));
+  face.position.set(b.x - 0.011, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
+  g.add(at(mesh(new RoundedBoxGeometry(0.01, h + 0.014, w + 0.014, 2, 0.004), mBlack), b.x - 0.005, y, 0));
+  for (const z of [-1, 1]) g.add(at(mesh(new RoundedBoxGeometry(0.024, 0.06, 0.04, 2, 0.007), mBlack), b.x - 0.008, topY + 0.004, z * (w / 2 - 0.05)));   // presilhas (prendem a borda de cima)
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
   return g;
 }

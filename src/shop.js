@@ -144,6 +144,7 @@ const CSS = `
   padding: .55em 1.1em; border-radius: 14px; background: #fff3d6; color: #2e1d10; border: 3px solid #3c9d55; font-weight: 900; font-size: clamp(13px, 1.15vw, 17px); box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: calc(100% - 32px); text-align: center; }
 .shop-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .shop-toast.bad { border-color: #e3262e; }
+body.shop-open .career-toast { visibility: hidden; }                  /* (avisos da Carreira não passam por cima do Shop) */
 /* seletor de veículo */
 .shop-pick { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(12,8,4,.62); padding: 58px 16px 16px; box-sizing: border-box; }
 .shop-pick.on { display: flex; }
@@ -200,7 +201,7 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-act .main { min-width: 0; padding: .6em .95em; font-size: 15px; }
   .shop-act .ab .shop-btn:not(.main) { padding: .55em .7em; font-size: 13.5px; }
   .shop-act .ai b { font-size: 15px; }
-  .shop-act .ai span { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .shop-act .ai span { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .shop-items, .shop-items.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .shop-card { padding: 6px 6px 8px; }
   .shop-toast { top: 6px; width: calc(100% - 12px); max-width: none; box-sizing: border-box; min-height: 48px; display: flex; align-items: center; justify-content: center; padding: .3em .8em; font-size: 13px; line-height: 1.25; border-radius: 12px; }
@@ -255,7 +256,7 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-warn .wl { display: none; }
   .shop-warn .ws { display: inline; }
   .shop-view { font-size: 11px; bottom: 5px; }
-  .shop-pick { padding: 50px 10px 8px; }
+  .shop-pick { padding: 56px 10px 8px; }              /* (abaixo do Voltar fixo, com folga) */
   .pk-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   body.menu-snow .shop-side { padding-bottom: 0; }
 }
@@ -421,7 +422,12 @@ export function createShop(opts = {}) {
   function paintWallet() { walletVal.textContent = money(jobs.wallet); }
   let toastT = 0;
   function toast(msg, bad = false) {
-    toastEl.textContent = msg; toastEl.classList.toggle('bad', !!bad); toastEl.classList.add('on');
+    toastEl.textContent = msg; toastEl.classList.toggle('bad', !!bad);
+    // no celular a barra do veículo fica por cima da prévia: o aviso vai logo abaixo dela (não cobre o nome nem "Trocar veículo")
+    const pr = canvasBox.getBoundingClientRect(), vr = $('.shop-veh').getBoundingClientRect();
+    const over = tab === 'veh' && vr.height && vr.bottom > pr.top && vr.top < pr.top + pr.height * 0.5 && vr.right > pr.left + 8 && vr.left < pr.right - 8;
+    toastEl.style.top = over ? Math.round(vr.bottom - pr.top + 6) + 'px' : '';
+    toastEl.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600);
   }
   function bumpWallet() { walletEl.classList.remove('bump'); void walletEl.offsetWidth; walletEl.classList.add('bump'); }
@@ -690,9 +696,9 @@ export function createShop(opts = {}) {
   }
   /** Cores da roda Padrão (aro/centro) ou da Faixa xadrez: grátis, no topo da lista quando a opção está em teste. */
   function miniColors() {
-    const k = keyOf(veh, slot), ex = extrasFor(slot, draft[k][slot]);
+    const sl = slot, k = keyOf(veh, sl), ex = extrasFor(sl, draft[k][sl]);
     if (!ex.length) return;
-    const wheel = slot === 'wheel';
+    const wheel = sl === 'wheel';
     const box = document.createElement('div'); box.className = 'shop-mini';
     box.innerHTML = `<div class="mt">${wheel ? 'Cores da roda Padrão (grátis)' : 'Cores da Faixa xadrez (grátis)'}</div>`;
     const rows = wheel ? [['Aro', 'wheelTire', PAL.wTire], ['Centro', 'wheelHub', PAL.wHub]] : [['Cor 1', 'checkA', PAL.dCheck], ['Cor 2', 'checkB', PAL.dCheck]];
@@ -704,7 +710,7 @@ export function createShop(opts = {}) {
         if (document.activeElement !== input) input.value = String(draft[k][f] || '').toUpperCase();
         input.classList.remove('bad');
       };
-      const set = hex => { draft[k][f] = hex; paint(); refreshThumb(); paintAct(); paintCats(); applyPreview(); };
+      const set = hex => { if (sl !== slot || keyOf(veh, sl) !== k) return; draft[k][f] = hex; paint(); refreshThumb(); paintAct(); paintCats(); applyPreview(); };
       for (const c of pal) {
         const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.style.background = c; b.dataset.c = c; b.title = c.toUpperCase();
         b.addEventListener('click', () => { input.blur(); set(c); });
@@ -717,13 +723,13 @@ export function createShop(opts = {}) {
     }
     listEl.appendChild(box);
     function refreshThumb() {                                             // a miniatura da opção em teste acompanha as cores
-      const ce = cardEls.find(x => x.o.value === draft[k][slot]);
+      const ce = cardEls.find(x => x.o.value === draft[k][sl]);
       if (ce) thumbForOption(ce.o, ce.el.querySelector('img'));
     }
   }
   /** Pintura / detalhe: cor livre (grátis), "Original" volta à cor de fábrica. */
   function colorEditor() {
-    const k = keyOf(veh, slot), S = SLOTS[slot];
+    const sl = slot, k = keyOf(veh, sl), S = SLOTS[sl];      // (sl: a categoria DESTE editor; o blur do campo pode vir depois da troca)
     const wrap = document.createElement('div'); wrap.className = 'shop-color';
     wrap.innerHTML = `<div class="shop-cur"><div class="shop-chip"></div><div><div class="shop-desc">Cor escolhida</div><b class="shop-curhex"></b></div></div>
       <div class="shop-sw"></div>
@@ -732,17 +738,17 @@ export function createShop(opts = {}) {
     const sw = wrap.querySelector('.shop-sw'), input = wrap.querySelector('input'), useBtn = wrap.querySelector('.shop-hex .shop-btn'), chip = wrap.querySelector('.shop-chip');
     useBtn.tabIndex = -1;
     const paint = () => {
-      const c = draft[k][slot];
+      const c = draft[k][sl];
       chip.classList.toggle('orig', !c); chip.style.background = c || '';
       wrap.querySelector('.shop-curhex').textContent = c ? c.toUpperCase() : 'Original';
       sw.querySelectorAll('button').forEach(b => b.classList.toggle('sel', (b.dataset.c || null) === (c || null)));
       if (document.activeElement !== input) input.value = c ? c.toUpperCase() : '';
       input.classList.remove('bad');
     };
-    const set = hex => { draft[k][slot] = hex; paint(); paintAct(); paintCats(); applyPreview(); };
+    const set = hex => { if (sl !== slot || keyOf(veh, sl) !== k) return; draft[k][sl] = hex; paint(); paintAct(); paintCats(); applyPreview(); };
     const ob = document.createElement('button'); ob.type = 'button'; ob.tabIndex = -1; ob.className = 'orig'; ob.textContent = 'Orig.'; ob.title = 'Cor original de fábrica';
     ob.addEventListener('click', () => { input.blur(); set(null); }); sw.appendChild(ob);
-    for (const c of PAL[slot === 'detail' ? 'detail' : 'paint']) {
+    for (const c of PAL[sl === 'detail' ? 'detail' : 'paint']) {
       const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.style.background = c; b.dataset.c = c; b.title = c.toUpperCase();
       b.addEventListener('click', () => { input.blur(); set(c); });
       sw.appendChild(b);
@@ -956,6 +962,10 @@ export function createShop(opts = {}) {
     if (!char && !boat) {
       pv.van.setVehicle(id === 'heli' ? 'van' : id);
       pv.van.setLooks(L);
+      // na partida a bicicleta sempre leva a carga do serviço (cartas ou garrafas de leite): a prévia mostra a cesta assim
+      // (a Leiteira com as garrafas; as outras com as cartas). A bag da moto anda fechada: na prévia também.
+      const bk = L.bike && L.bike.basket === 1;
+      pv.van.setCargo(id === 'bike' ? { kind: bk ? 'leite' : 'carta', n: bk ? 4 : 5 } : null);
       heliMode(id === 'heli');
       fixRoot(id);
     } else heliMode(false);
@@ -1317,7 +1327,7 @@ export function createShop(opts = {}) {
     closePicker();
     revertChar();
     draft = clone(saved);                                                  // sair sem comprar/equipar: volta ao visual salvo
-    el.classList.remove('on'); running = false;
+    el.classList.remove('on'); running = false; document.body.classList.remove('shop-open');
     if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
   }
 
@@ -1327,7 +1337,7 @@ export function createShop(opts = {}) {
       saved = getLooks(); draft = clone(saved);
       tab = 'veh'; el.classList.remove('char'); veh = validVeh(lastVehicle()); slot = firstItemSlot(veh);
       capSel = capLook.cap;
-      el.classList.add('on');
+      el.classList.add('on'); document.body.classList.add('shop-open');
       if (!pv) makePreview();
       applyPreview();
       renderAll(); listEl.scrollTop = 0; catsEl.scrollLeft = 0; centerCat();

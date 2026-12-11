@@ -120,6 +120,12 @@ const PLATES = [
   ['eaqui', 'É AQUI?', 50, 'Plaquinha “É AQUI?”: placa metálica na van, etiqueta na mochila da moto, tabuleta de madeira na carruagem.'],
   ['javou', 'JÁ VOU', 65, 'Plaquinha “JÁ VOU”: placa metálica na van, etiqueta na mochila da moto, tabuleta de madeira na carruagem.'],
 ];
+/** Texto curto da plaquinha em cada veículo (cabe na barra de ação do celular). */
+const PLATE_DESCS = {
+  van: 'Placa metálica no teto da van. Vale também na moto e na carruagem.',
+  moto: 'Etiqueta grande na mochila. Vale também na van e na carruagem.',
+  cart: 'Tabuleta de madeira pendurada atrás. Vale também na van e na moto.',
+};
 const EXCLUSIVE = [
   ['basket', 'bike', 1, 'Leiteira', 25, 'Engradado com divisórias para garrafas.'],
   ['basket', 'bike', 2, 'Mala de carteiro', 40, 'Bolsa de lona com envelopes sob a aba.'],
@@ -154,7 +160,7 @@ export const ITEMS = [
   ...CARGOS.map(([v, n, p, d]) => P('cargo', v, n, p, d, cargoVehicles(v))),
   ...DECALS.map(([v, n, p, d]) => P('decal', v, n, p, d, ['van', 'boat'])),
   ...SOUNDS.map(([v, n, p, d]) => P('sound', v, n, p, d, v === 'trim' ? SOUND_FITS.filter(k => k !== 'bike') : SOUND_FITS)),
-  ...PLATES.map(([v, n, p, d]) => P('plate', v, n, p, d, ['van', 'moto', 'cart'])),
+  ...PLATES.map(([v, n, p, d]) => ({ ...P('plate', v, n, p, d, ['van', 'moto', 'cart']), descs: PLATE_DESCS })),
   ...EXCLUSIVE.map(([s, veh, v, n, p, d]) => P(s, v, n, p, d, [veh])),
 ];
 // compartilhado = a mesma compra vale em mais de um veículo (cada veículo equipa a sua escolha)
@@ -259,7 +265,7 @@ export function itemsFor(vehicleId, slot) {
     id: o.id, slot, value: o.value, price: 0, free: true, shared: false, fits: [vehicleId],
     name: (o.names && o.names[vehicleId]) || o.name, desc: (o.descs && o.descs[vehicleId]) || o.desc,
   }));
-  const paid = ITEMS.filter(it => it.slot === slot && it.fits.includes(vehicleId)).map(it => ({ ...it, fits: it.fits.slice(), free: false }));
+  const paid = ITEMS.filter(it => it.slot === slot && it.fits.includes(vehicleId)).map(it => ({ ...it, fits: it.fits.slice(), free: false, desc: (it.descs && it.descs[vehicleId]) || it.desc }));
   const out = [...free, ...paid];
   if (vehicleId === 'pickup' && slot === 'cargo') for (const o of out) o.beds = [0, 1, 2].filter(b => cargoFitsBed(b, o.value));
   return out;
