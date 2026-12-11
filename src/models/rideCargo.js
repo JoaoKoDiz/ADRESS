@@ -42,6 +42,18 @@ export function solidPoints(g) {
   });
   return new Float32Array(out);
 }
+/** Como solidPoints, mas juntando várias poses das animações da carga (o objeto alienígena sobe, desce e gira): o encaixe vale
+ *  para o ponto mais alto/largo do movimento, não só para o instante em que foi medido. */
+function cargoPoints(rack) {
+  const an = rack.userData.anims;
+  if (!an || !an.length) return solidPoints(rack);
+  const parts = [];
+  for (const t of [0, 1.366, 2.05, 2.73, 3.42, 4.1, 4.78, 5.46, 0.68]) { tickRack(rack, t); parts.push(solidPoints(rack)); }
+  tickRack(rack, 0);
+  const out = new Float32Array(parts.reduce((n, a) => n + a.length, 0));
+  let o = 0; for (const a of parts) { out.set(a, o); o += a.length; }
+  return out;
+}
 const bounds = P => {
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; }
@@ -58,14 +70,16 @@ function tieRails(rack) {
 }
 
 /**
- * Monta a carga `i` (1..16) numa área de carga. area: { x0, x1, zw, y (piso), s (escala do veículo), sMin, ok(x, y, z) }.
- * ok = restrição extra por vértice (caixas de roda, arco da lona). mats = { paint, detail } para a mini van (carga 13).
+ * Monta a carga `i` (1..16) numa área de carga. area: { x0, x1, zw, y (piso), s (escala do veículo), sMin, ok(x, y, z),
+ * check?(x, y, z), checkWhy? }. ok = restrição por vértice que pode encolher a carga (caixas de roda). check = restrição que NÃO
+ * encolhe: a carga fica na escala achada sem ela e, se a violar, não cabe (ex.: a lona da Feira livre — a carga não muda de
+ * tamanho conforme a estrutura da caçamba). mats = { paint, detail } para a mini van (carga 13).
  * Retorna { group, rack, scale, fits, reason, min, max (espaço do veículo), squat, sway }.
  */
 export function placeCargo(i, area, mats = {}) {
   const rack = buildRack(i, mats); rack.name = 'ride-cargo-rack';
   if (i === 16) tieRails(rack);
-  const P = solidPoints(rack), b = bounds(P);
+  const P = cargoPoints(rack), b = bounds(P);
   const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, by = b.min[1];
   const ax = (area.x0 + area.x1) / 2;
   const fitsAt = s => {
@@ -80,6 +94,12 @@ export function placeCargo(i, area, mats = {}) {
   if (!fitsAt(s)) {
     if (!fitsAt(area.sMin)) { fits = false; s = area.sMin; reason = area.why ? area.why(P, cx, by, cz, ax, area.sMin) : 'não cabe na área de carga'; }
     else { let lo = area.sMin, hi = area.s; for (let it = 0; it < 18; it++) { const m = (lo + hi) / 2; if (fitsAt(m)) lo = m; else hi = m; } s = lo; }
+  }
+  if (fits && area.check) {
+    for (let k = 0; k < P.length; k += 3) {
+      const X = ax + s * (P[k] - cx), Y = area.y + s * (P[k + 1] - by), Z = s * (P[k + 2] - cz);
+      if (!area.check(X, Y, Z)) { fits = false; reason = area.checkWhy || 'não cabe'; break; }
+    }
   }
   // brilho no chão da carga alienígena: fica rente ao piso novo
   rack.traverse(o => { if (o.isMesh && !o.isSprite && o.material && o.material.blending === THREE.AdditiveBlending && o.geometry.type === 'PlaneGeometry') o.position.y = by + 0.012; });

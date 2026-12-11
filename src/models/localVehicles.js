@@ -453,10 +453,13 @@ function buildBedFeira() {
   return g;
 }
 /** Área de carga da caçamba (estrutura bed): piso das nervuras, entre a tampa e a parede da frente, sem entrar nas caixas de
- *  roda e, na Feira livre, por baixo da lona (com folga). */
+ *  roda. A escala da carga é a mesma nas 3 estruturas (a da caçamba aberta); na Feira livre ela só é aceita se, nesse tamanho,
+ *  ficar toda por baixo da lona (com 5 cm de folga) — nada encolhe para caber. */
 function pickupArea(bed) {
-  return { x0: -2.44, x1: -0.56, zw: 0.92, y: 0.953, s: 0.8, sMin: 0.6,
-    ok: (x, y, z) => !(x > -2.01 && x < -0.89 && y < 1.13 && Math.abs(z) > 0.63) && (bed !== 2 || y <= feiraArch(Math.min(Math.abs(z), FEIRA.zr)) - 0.05) };
+  const a = { x0: -2.44, x1: -0.56, zw: 0.92, y: 0.953, s: 0.8, sMin: 0.6,
+    ok: (x, y, z) => !(x > -2.01 && x < -0.89 && y < 1.13 && Math.abs(z) > 0.63) };
+  if (bed === 2) { a.check = (x, y, z) => y <= feiraArch(Math.min(Math.abs(z), FEIRA.zr)) - 0.05; a.checkWhy = 'passa da lona da Feira livre'; }
+  return a;
 }
 
 function createPickup() {
@@ -597,7 +600,7 @@ function buildSledModel(mats = { paint: PAINT_S, end: mBarEnd, blanket: blanketM
   return { root, g, bar, barEnds, flag, cargo, rider, ropes, lamp, runners: [run0] };
 }
 // ---- patins alternativos (mesma bitola RZ: os rastros não mudam) ----
-const mBentWood = M('#c4925a', { roughness: 0.62 }), mBentWoodDk = M('#9a6a3a', { roughness: 0.7 }), mPolish = M('#eef2f6', { roughness: 0.12, metalness: 0.9 });
+const mBentWood = M('#c4925a', { roughness: 0.62 }), mBentWoodDk = M('#9a6a3a', { roughness: 0.7 }), mPolish = M('#f1f4f7', { roughness: 0.22, metalness: 0.5 });
 /** 1 Madeira curvada: patins grossos de madeira natural com as pontas bem altas que enrolam para trás (voluta), sapata de ferro
  *  por baixo e montantes pintados (a pintura do trenó). */
 function buildRunnersWood(paint) {

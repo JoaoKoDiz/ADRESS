@@ -144,6 +144,35 @@ function envelopeTextures() {
     .map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));                               // (materiais das frentes, reaproveitados)
   return ENV_TEX;
 }
+/** Envelope que funde com o resto (bakeStatic): miolo creme + as 2 faces impressas em planos à parte (mesma aparência
+ *  da caixa com 6 materiais, que desenhava cada face numa chamada separada). Espessura em x, altura em y, largura em z. */
+function envelope(th, h, w, face) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(th, h, w), mCream));
+  for (const s of [-1, 1]) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), face);
+    pl.position.x = s * (th / 2 + 0.0006); pl.rotation.y = s * Math.PI / 2; g.add(pl);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
+}
+/** Troca, num grupo de cartas, as caixas com 6 materiais (uma chamada por face) por envelope() / miolo + face impressa
+ *  e funde tudo: mesma aparência, poucas chamadas de desenho. Só as faces ±x (em pé) e +y (maço deitado) são impressas. */
+function flattenLetters(g) {
+  for (const o of [...g.children]) {
+    if (!o.isMesh || !Array.isArray(o.material) || !o.geometry.parameters) continue;
+    const m = o.material, { width: W, height: H, depth: D } = o.geometry.parameters;
+    let e;
+    if (m[0] !== mCream && m[1] !== mCream && m[2] === mCream) e = envelope(W, H, D, m[0]);
+    else if (m[2] !== mCream && m[0] === mCream && m[1] === mCream) {
+      e = new THREE.Group(); e.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mCream));
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), m[2]); pl.rotation.x = -Math.PI / 2; pl.position.y = H / 2 + 0.0006; e.add(pl);
+    } else continue;
+    e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale);
+    g.remove(o); o.geometry.dispose(); g.add(e);
+  }
+  return bakeStatic(g);
+}
 let PLATE_TEX = null;
 const plateTex = () => PLATE_TEX || (PLATE_TEX = canvasTex(256, 84, (g, w, h) => {      // placa no padrão Mercosul
   g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h);
@@ -356,7 +385,7 @@ function buildMailBasket() {
   const tex = envelopeTextures();
   for (let i = 0; i < 4; i++) {
     const f = tex[i % 3];
-    const e = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.16, 0.22), [f, f, mCream, mCream, mCream, mCream]);
+    const e = envelope(0.004, 0.16, 0.22, f);
     e.position.set(x1 - 0.05 - i * 0.03, y0 + Hm - 0.06, (i % 2 ? 1 : -1) * 0.04 + (i - 1.5) * 0.02); e.rotation.set(0, 0, -0.18 + i * 0.05);
     g.add(e);
   }
@@ -998,15 +1027,15 @@ export function createRide(kind) {
         const g = new THREE.Group(), tex = envelopeTextures(), m = Math.min(6, n);
         for (let i = 0; i < m; i++) {
           const col = i % 3, row = Math.floor(i / 3) % 2, f = tex[(i + 1) % 3];
-          const e = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.2, 0.15), [f, f, mCream, mCream, mCream, mCream]);
+          const e = envelope(0.004, 0.2, 0.15, f);
           e.position.set(-0.11 + col * 0.11 + ((i * 7) % 3 - 1) * 0.012, 0.106, (row ? 1 : -1) * 0.095); e.rotation.set(((i * 5) % 3 - 1) * 0.05, 0, ((i * 3) % 5 - 2) * 0.06);
-          e.castShadow = e.receiveShadow = true; g.add(e);
+          g.add(e);
         }
-        return g;
+        return bakeStatic(g);
       }
       const g = make(); g.position.y = 0.19; return g;                                  // encomendas em cima do engradado
     }
-    const g = make();                                                                     // mala: por dentro, apoiada no que já está lá
+    const g = k === 'carta' ? flattenLetters(make()) : make();                           // mala: por dentro, apoiada no que já está lá
     g.position.y = k === 'carta' ? 0.07 : k === 'leite' ? 0.035 : 0.06;
     if (k !== 'carta') g.position.x = -0.02;
     return g;

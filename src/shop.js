@@ -139,6 +139,7 @@ const CSS = `
 .shop-view small { font-weight: 700; opacity: .75; letter-spacing: .02em; }
 .shop-warn { position: absolute; left: 10px; right: 10px; bottom: 36px; z-index: 2; display: none; padding: .45em .75em; border-radius: 12px; background: rgba(54,32,8,.9); border: 2px solid #ffb56b; color: #ffe1a8; font-weight: 800; font-size: clamp(12px, 1vw, 14px); line-height: 1.3; text-align: center; pointer-events: none; }
 .shop-warn.on { display: block; }
+.shop-warn .ws { display: none; }                                   /* (texto curto: só nos celulares, onde a prévia é baixa) */
 .shop-toast { position: absolute; left: 50%; top: 10px; z-index: 9; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
   padding: .55em 1.1em; border-radius: 14px; background: #fff3d6; color: #2e1d10; border: 3px solid #3c9d55; font-weight: 900; font-size: clamp(13px, 1.15vw, 17px); box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: calc(100% - 32px); text-align: center; }
 .shop-toast.on { opacity: 1; transform: translate(-50%, 0); }
@@ -202,8 +203,10 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-act .ai span { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .shop-items, .shop-items.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .shop-card { padding: 6px 6px 8px; }
-  .shop-toast { top: 58px; }
-  .shop-warn { bottom: 30px; font-size: 12px; }
+  .shop-toast { top: 6px; width: calc(100% - 12px); max-width: none; box-sizing: border-box; min-height: 48px; display: flex; align-items: center; justify-content: center; padding: .3em .8em; font-size: 13px; line-height: 1.25; border-radius: 12px; }
+  .shop-warn { bottom: 28px; padding: .35em .6em; font-size: 12px; }
+  .shop-warn .wl { display: none; }
+  .shop-warn .ws { display: inline; }
   .shop-view { font-size: 11.5px; bottom: 6px; }
   .shop-pick { padding: 56px 8px 8px; }
   .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -242,11 +245,15 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-items { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
   .shop-items.wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .shop-card { padding: 5px 5px 7px; }
+  .shop-card .img { aspect-ratio: 16 / 10; }                         /* (cartões mais baixos: cabe uma fileira inteira com preço e Ouvir) */
+  .shop-card .listen { margin-top: 1px; padding: .2em .7em; }
   .shop-card b { font-size: 12.5px; }
   .shop-card .pr { font-size: 11px; }
   .shop-desc { font-size: 12px; }
-  .shop-toast { top: 52px; }
-  .shop-warn { bottom: 28px; font-size: 11.5px; }
+  .shop-toast { top: 6px; width: calc(100% - 12px); max-width: none; box-sizing: border-box; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: .3em .8em; font-size: 12.5px; line-height: 1.25; border-radius: 12px; }
+  .shop-warn { bottom: 26px; padding: .35em .6em; font-size: 11.5px; }
+  .shop-warn .wl { display: none; }
+  .shop-warn .ws { display: inline; }
   .shop-view { font-size: 11px; bottom: 5px; }
   .shop-pick { padding: 50px 10px 8px; }
   .pk-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -672,7 +679,14 @@ export function createShop(opts = {}) {
     const hadMini = !!listEl.querySelector('.shop-mini'), wantMini = extrasFor(slot, o.value).length > 0;
     if (hadMini !== wantMini) { const top = listEl.scrollTop; renderList(); listEl.scrollTop = top; }
     else paintCards();
-    paintAct(); paintCats(); applyPreview();
+    paintAct(); paintCats(); applyPreview(); revealSel();
+  }
+  /** O cartão em teste fica inteiro à vista: só a lista rola (no celular, um cartão cortado embaixo sobe ao ser tocado). */
+  function revealSel() {
+    const c = listEl.querySelector('.shop-card.sel'); if (!c) return;
+    const lr = listEl.getBoundingClientRect(), cr = c.getBoundingClientRect();
+    if (cr.bottom > lr.bottom - 6) listEl.scrollTop += Math.min(cr.bottom - (lr.bottom - 6), cr.top - (lr.top + 6));
+    else if (cr.top < lr.top + 6) listEl.scrollTop -= lr.top + 6 - cr.top;
   }
   /** Cores da roda Padrão (aro/centro) ou da Faixa xadrez: grátis, no topo da lista quando a opção está em teste. */
   function miniColors() {
@@ -749,6 +763,8 @@ export function createShop(opts = {}) {
     if (charDirty(CHAR_KEYS)) { Object.assign(cdraft, colors); applyChar(); }
   }
   let capCards = [];
+  /** Miniatura do boné i: refeita quando muda qualquer cor do personagem (camisa e pele aparecem nela). */
+  const capKey = i => `cap|${i}|${CHAR_KEYS.map(k => cdraft[k]).join()}`;
   function renderChar() {
     headH.textContent = `Personagem · ${ccat.name}`;
     const d = document.createElement('div'); d.className = 'shop-desc'; d.textContent = ccat.desc; listEl.appendChild(d);
@@ -758,9 +774,9 @@ export function createShop(opts = {}) {
       CAP_MODELS.forEach((m, i) => {
         const c = document.createElement('div'); c.className = 'shop-card'; c.title = m.desc;
         c.innerHTML = `<div class="img load"><img alt=""></div><b>${esc(m.name)}</b><span class="pr own">Grátis</span>`;
-        c.addEventListener('click', () => { capSel = i; setCapModel(i); paintCharCards(); paintAct(); });
+        c.addEventListener('click', () => { capSel = i; setCapModel(i); paintCharCards(); paintAct(); revealSel(); });
         g.appendChild(c); capCards.push(c);
-        wantThumb(`cap|${i}|${cdraft.cap}`, () => snapCap(i), c.querySelector('img'));
+        wantThumb(capKey(i), () => snapCap(i), c.querySelector('img'));
       });
       listEl.appendChild(g);
       const lbl = document.createElement('div'); lbl.className = 'shop-desc'; lbl.textContent = 'Cor do boné'; listEl.appendChild(lbl);
@@ -769,7 +785,7 @@ export function createShop(opts = {}) {
         const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.style.background = c; b.dataset.c = c; b.title = c.toUpperCase();
         b.addEventListener('click', () => {
           cdraft.cap = c; applyChar(); paintCharCards(); paintAct();
-          capCards.forEach((ce, i) => wantThumb(`cap|${i}|${cdraft.cap}`, () => snapCap(i), ce.querySelector('img')));
+          capCards.forEach((ce, i) => wantThumb(capKey(i), () => snapCap(i), ce.querySelector('img')));
         });
         sw.appendChild(b);
       }
@@ -886,6 +902,8 @@ export function createShop(opts = {}) {
     wtop.position.y = -0.05; wtop.receiveShadow = true; water.add(wtop);
     const wring = at(new THREE.Mesh(new THREE.TorusGeometry(5.12, 0.09, 8, 64), new THREE.MeshStandardMaterial({ color: '#d9c7a4', roughness: 0.7 })), 0, -0.02, 0, Math.PI / 2, 0, 0); water.add(wring);
     // o veículo (createVan do jogo, com o motorista na cabine) e o helicóptero do jogo
+    // (createVan normal, com o motorista na cabine como no jogo; { look: false } tiraria o motorista. Ela também recebe o visual
+    //  salvo a cada gravação, mas o Shop reaplica o que está em teste logo em seguida: applyPreview depois de cada setLook.)
     const van = createVan(scene); van.teleport(0, 0, 0); van.setGhost(true);
     const heli = createHeli(van, {});
     const boat = buildBoat(); boat.visible = false; scene.add(boat);
@@ -963,12 +981,19 @@ export function createShop(opts = {}) {
     paintWarn();
   }
   function paintWarn() {
-    let msg = '';
+    let msg = '', short = '';
     if (tab === 'veh' && veh === 'pickup' && !cargoFitsBed(draft.pickup.bed, draft.pickup.cargo)) {
       const nc = cargoFitsBed(draft.pickup.bed, 'orig') ? 'orig' : 'none';
       msg = `⚠ A carga “${optName('pickup', 'cargo', draft.pickup.cargo)}” não cabe ${BED_WHERE[draft.pickup.bed]}. Ao equipar, ela sai (fica “${optName('pickup', 'cargo', nc)}”).`;
+      short = `⚠ Esta carga não cabe ${BED_WHERE[draft.pickup.bed]}.`;     // (o texto inteiro continua na barra de ação)
     }
-    warnEl.textContent = msg; warnEl.classList.toggle('on', !!msg);
+    warnEl.textContent = '';
+    if (msg) {
+      const wl = document.createElement('span'), ws = document.createElement('span');
+      wl.className = 'wl'; wl.textContent = msg; ws.className = 'ws'; ws.textContent = short;
+      warnEl.append(wl, ws);
+    }
+    warnEl.classList.toggle('on', !!msg);
   }
   function paintView() {
     if (tab === 'char') { viewLbl.innerHTML = 'Seu entregador <small>· arraste para girar</small>'; return; }
@@ -989,10 +1014,10 @@ export function createShop(opts = {}) {
   }
   // caixa do que está visível (sem brilhos aditivos nem planos invisíveis)
   const _b = new THREE.Box3(), _s = new THREE.Vector3();
-  function visBox(root, box) {
+  function visBox(root, box, skip = null, fallback = true) {
     box.makeEmpty(); root.updateWorldMatrix(true, true);
     (function walk(o) {
-      if (!o.visible) return;
+      if (!o.visible || (skip && skip(o))) return;
       if ((o.isMesh || o.isInstancedMesh) && o.geometry) {
         const m = o.material, skip = m && (m.blending === THREE.AdditiveBlending || (m.transparent && m.opacity < 0.08) || m.depthWrite === false && m.transparent);
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
@@ -1002,8 +1027,42 @@ export function createShop(opts = {}) {
       }
       for (const ch of o.children) walk(ch);
     })(root);
-    if (box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -1), new THREE.Vector3(2, 2, 1));
+    if (fallback && box.isEmpty()) box.set(new THREE.Vector3(-2, 0, -1), new THREE.Vector3(2, 2, 1));
     return box;
+  }
+  /** Miniatura focada na peça: as partes (por nome, nos modelos do jogo) que a categoria troca, vistas de perto, com um pouco do
+   *  veículo em volta. re = nome das partes; near = só a do lado da câmera (rodas da carruagem); crop = recorte da caixa inteira
+   *  (patins do helicóptero: a faixa de baixo, sem a cauda); skip = partes que ficam fora (o cavalo, na carga da carruagem). */
+  const FOCUS = {
+    basket: { re: /^basket-\d$/, view: { yaw: 0.5, tilt: 0.42 }, pad: 0.32 },
+    bag: { re: /^bitehop-bag/, view: { yaw: Math.PI - 0.62, tilt: 0.34 }, pad: 0.22 },
+    runners: { re: /^runners-\d$/, view: { yaw: Math.PI / 2 - 0.42, tilt: 0.26 }, pad: 0.08 },
+    cartWheel: { re: /^wheel-\d$/, near: true, view: { yaw: Math.PI / 2 - 0.32, tilt: 0.16 }, pad: 0.18 },
+    float: { re: /^float-\d$/, view: { yaw: Math.PI / 2 - 0.62, tilt: -0.1 }, pad: 0.14 },
+    skids: { crop: B => { B.max.y = B.min.y + 1.05; B.min.x = Math.max(B.min.x, -2.9); B.max.x = Math.min(B.max.x, 2.9); }, view: { yaw: Math.PI / 2 - 0.62, tilt: -0.04 }, pad: 0.02 },
+    cartBody: { skip: o => o.name === 'horse', view: { yaw: Math.PI - 0.8, tilt: 0.42 }, pad: 0.02 },
+  };
+  const _fb = new THREE.Box3(), _fc = new THREE.Vector3(), _fx = new THREE.Vector3();
+  /** Caixa da peça em foco (ou null se o modelo não tem a parte com esse nome). */
+  function focusBox(root, F, out) {
+    out.makeEmpty();
+    if (F.crop || F.skip) { visBox(root, out, F.skip || null); if (F.crop) F.crop(out); }
+    else {
+      root.updateWorldMatrix(true, true);
+      (function walk(o) {
+        if (!o.visible) return;
+        if (F.re.test(o.name)) {
+          visBox(o, _fb, null, false);
+          if (!_fb.isEmpty() && !(F.near && _fb.getCenter(_fc).z < 0)) out.union(_fb);
+          return;
+        }
+        for (const ch of o.children) walk(ch);
+      })(root);
+      if (out.isEmpty()) return null;
+    }
+    out.getSize(_fx); const p = F.pad * Math.max(_fx.x, _fx.y, _fx.z);
+    out.expandByScalar(p);
+    return out;
   }
   const stagedRoot = () => (pv.staged === 'boat' ? pv.boat : pv.van.object);
   /** O palco acompanha o tamanho do veículo (a bicicleta não fica perdida num disco do tamanho da van). */
@@ -1051,7 +1110,8 @@ export function createShop(opts = {}) {
     if (tab === 'char') {
       if (performance.now() >= pv.holdUntil) pv.charAngle += dt * 0.55;
       const a = pv.charAngle, capV = ccat.id === 'caps';
-      const d = capV ? Math.max(3.4, 3.5 / cam.aspect) : Math.max(6.4, 5.2 / cam.aspect), hgt = capV ? 1.6 : 2.0, ty = capV ? 1.75 : 1.15;
+      const low = canvasBox.clientHeight < 380 ? 1.3 : 1;                // (prévia baixa do celular: um pouco mais longe, a cabeça/o corpo cabem)
+      const d = (capV ? Math.max(3.4, 3.5 / cam.aspect) : Math.max(6.4, 5.2 / cam.aspect)) * low, hgt = capV ? 1.6 : 2.0, ty = capV ? 1.75 : 1.15;
       cam.position.set(Math.cos(a) * d, hgt + ty - 1, Math.sin(a) * d); cam.lookAt(0, ty, 0);
       pv.walker.update(dt, { x: 0, z: 0 }, 'car', [], { x: 1e6, z: 1e6 });
       return;
@@ -1069,7 +1129,7 @@ export function createShop(opts = {}) {
     const k = 1 - Math.exp(-dt * 7), C = pv.cam;
     const sway = pv.drag || performance.now() < pv.holdUntil ? 0 : Math.sin(pv.t * 0.45) * 0.07;
     C.yaw += angDiff(pv.tgt.yaw + sway, C.yaw) * k; C.tilt += (pv.tgt.tilt - C.tilt) * k;
-    const d = fit(pv.box, C.yaw, C.tilt, cam.fov, cam.aspect, H < 300 ? 0.88 : 0.8, padFrac);
+    const d = fit(pv.box, C.yaw, C.tilt, cam.fov, cam.aspect, H < 300 ? 0.98 : 0.8, padFrac);
     pv.box.getCenter(_c);
     if (!C.init) { C.d = d; C.c.copy(_c); C.init = true; }
     else { C.d += (d - C.d) * k; C.c.lerp(_c, k); }
@@ -1151,7 +1211,7 @@ export function createShop(opts = {}) {
     return url;
   }
   /** O veículo atual com a opção aplicada, visto do ângulo da categoria (palco escondido). */
-  function snapVehicle(id, L, view, margin = 0.92, W = TW, H = TH, noRider = false) {
+  function snapVehicle(id, L, view, margin = 0.92, W = TW, H = TH, noRider = false, focus = null) {
     stage(id, L); restage = true;
     const hid = [];                                                       // (peças: o veículo sem o piloto, a peça aparece melhor)
     if (noRider) pv.van.object.traverse(o => { if (o.name === 'ride-rider' && o.visible) { o.visible = false; hid.push(o); } });
@@ -1159,7 +1219,9 @@ export function createShop(opts = {}) {
     fixRoot(id);
     const wasS = pv.stageG.visible, wasW = pv.water.visible; pv.stageG.visible = false; pv.water.visible = false;
     if (id === 'hover') { const sh = pv.van.object.getObjectByName('hover-shadow'); if (sh) sh.visible = true; }
-    const box = visBox(stagedRoot(), pv.box3 || (pv.box3 = new THREE.Box3()));
+    const B3 = pv.box3 || (pv.box3 = new THREE.Box3());
+    const box = (focus && focusBox(stagedRoot(), focus, B3)) || visBox(stagedRoot(), B3);
+    if (focus && focus.view) view = focus.view;
     pv.tCam.aspect = W / H; pv.tCam.updateProjectionMatrix();
     const d = fit(box, view.yaw, view.tilt, pv.tCam.fov, W / H, margin, 0);
     placeCam(pv.tCam, box.getCenter(new THREE.Vector3()), view.yaw, view.tilt, d, 0);
@@ -1208,12 +1270,13 @@ export function createShop(opts = {}) {
       wantThumb(`bdecal|${o.value}|${JSON.stringify(L.boat)}`, () => (tab === 'veh' && veh === 'boat' ? snapVehicle('boat', L, { yaw: Math.PI / 2 - 0.06, tilt: 0.07 }, 0.97, 384, 176) : null), img);
       return;
     }
-    // o próprio veículo com a opção aplicada
+    // o próprio veículo com a opção aplicada (nas peças exclusivas, de perto: a peça e um pouco do veículo em volta)
     const L = lookWith(v, s, o.value), vw = viewOf(v, s);
     const extraSig = s === 'decal' && o.value === CHECK ? `${L.boat.checkA}${L.boat.checkB}` : '';
+    const focus = FOCUS[s] || (v === 'cart' && s === 'cargo' ? FOCUS.cartBody : null);
     wantThumb(`veh|${v}|${s}|${o.value}|${JSON.stringify(L[keyOf(v, 'paint')])}|${JSON.stringify(L[v])}|${extraSig}|${rideLooks() ? 1 : 0}`, () => {
       if (tab !== 'veh' || veh !== v) return null;
-      return snapVehicle(v, L, vw.tilt < 0.1 ? { yaw: vw.yaw, tilt: 0.12 } : vw, RIDES.includes(v) ? 1 : 0.92, TW, TH, RIDES.includes(v));
+      return snapVehicle(v, L, vw.tilt < 0.1 ? { yaw: vw.yaw, tilt: 0.12 } : vw, focus ? 0.94 : RIDES.includes(v) ? 1 : 0.92, TW, TH, RIDES.includes(v), focus);
     }, img);
   }
   function snapPick(id) {
@@ -1280,7 +1343,7 @@ export function createShop(opts = {}) {
     get _state() {
       const st = actState(), k = tab === 'veh' ? keyOf(veh, slot) : null;
       return { tab, veh, slot: tab === 'veh' ? slot : ccat.id, tried: k ? draft[k][slot] : null, saved: k ? saved[k][slot] : null, action: st.main, actionOn: !!st.on && !busy, sub: st.sub,
-        wallet: jobs.wallet, picker: pickEl.classList.contains('on'), others: othersOpen, warn: warnEl.classList.contains('on') ? warnEl.textContent : '', cats: tab === 'veh' ? slotsFor(veh) : CHAR_CATS.map(c => c.id),
+        wallet: jobs.wallet, picker: pickEl.classList.contains('on'), others: othersOpen, warn: warnEl.classList.contains('on') ? (warnEl.querySelector('.wl') || warnEl).textContent : '', cats: tab === 'veh' ? slotsFor(veh) : CHAR_CATS.map(c => c.id),
         options: tab === 'veh' && !SLOTS[slot].color ? options().map(o => ({ value: o.value, name: o.name, price: o.price, owned: ownedOpt(o), fits: fitsNow(o) })) : [], pending: waiting.size };
     },
     _tab: setTab,
@@ -1294,7 +1357,7 @@ export function createShop(opts = {}) {
     /** Avança a prévia n quadros (o laço do navegador pode estar parado nos testes). */
     _frame(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) step(dt); },
     _char(id) { setTab('char'); const c = CHAR_CATS.find(x => x.id === id); if (c) selectChar(c); },
-    _cap(i) { capSel = i; setCapModel(i); paintCharCards(); paintAct(); },
+    _cap(i) { capSel = i; setCapModel(i); paintCharCards(); paintAct(); revealSel(); },
     get _draft() { return clone(draft); },
     /** Testes: simula a tabela de encaixe da caminhonete ({ 0: [...], 1: [...], 2: [...] }); a de verdade vem de models/cargoFit.js. */
     _fitTest(pk) {
