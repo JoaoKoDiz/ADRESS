@@ -2,6 +2,7 @@
 // Estilo: low-poly acolhedor, cores chapadas (flatShading), sombras suaves.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { tx, isLoc, onLangWeak } from '../i18n.js';
 
 const matCache = new Map();
 /** Material padrão (cacheado por cor+opções). Use sempre isto para que o merge por material funcione. */
@@ -114,17 +115,31 @@ export function bakeStatic(root) {
 }
 
 /** Textura de texto (placas, letreiros). */
+/** Textura com um texto centralizado (placas). `text` pode ser bilíngue (loc('OBRAS', 'ROAD WORK') ou função):
+ *  aí a textura se redesenha sozinha quando o idioma muda (mesmo objeto: malhas assadas continuam valendo). */
 export function textTexture(text, { width = 512, height = 128, bg = '#8a5a36', fg = '#fff3d6', font = 'bold 64px "Trebuchet MS", sans-serif' } = {}) {
   const c = document.createElement('canvas');
   c.width = width; c.height = height;
-  const x = c.getContext('2d');
-  x.fillStyle = bg; x.fillRect(0, 0, width, height);
-  x.fillStyle = fg; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(text, width / 2, height / 2 + 4);
+  const draw = (cv) => {
+    const x = cv.getContext('2d');
+    x.clearRect(0, 0, width, height);
+    x.fillStyle = bg; x.fillRect(0, 0, width, height);
+    x.fillStyle = fg; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(String(tx(text)), width / 2, height / 2 + 4);
+  };
+  draw(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  if (isLoc(text)) onLangWeak(t, tt => { draw(tt.image); tt.needsUpdate = true; });
   return t;
+}
+
+/** Para canvases desenhados à mão (fillText próprio): chama draw(canvas) agora e de novo a cada troca de idioma,
+ *  marcando a textura para subir de novo. Use com a CanvasTexture já criada: relangTexture(tex, cv => desenhar(cv)). */
+export function relangTexture(tex, draw) {
+  onLangWeak(tex, t => { draw(t.image); t.needsUpdate = true; });
+  return tex;
 }
 
 // ---- personagens com superfície suave: mais segmentos nas formas arredondadas e sombreamento suave (sem facetas).

@@ -1,4 +1,6 @@
 // MENU (botão no canto inferior esquerdo ou tecla Esc): pausa a partida e mostra as opções do Modo Livre. A escolha fica salva no navegador.
+// Também troca o idioma (PT/EN) sem sair da partida (i18n.js; o painel se redesenha na hora).
+import { L, getLang, setLang, onLang } from './i18n.js';
 const CSS = `
 .menu-btn { position: absolute; left: clamp(10px, 1.4vw, 20px); bottom: clamp(10px, 1.6vh, 20px); z-index: 3;
   padding: .6em 1.4em; border: 3px solid #fff; border-radius: 999px; background: #3a2a1a; color: #fff3d6;
@@ -35,6 +37,10 @@ body.on-map .menu-btn, body.on-map .menu-panel { visibility: hidden; }
 body.touch-on .menu-keys { display: none; }   /* toque: não há teclado */
 /* celular em pé: os créditos da música ficam logo acima do MENU — o painel abre acima deles (sem cobrir nem ser coberto) */
 @media (max-width: 560px) { .menu-panel { bottom: calc(clamp(10px, 1.6vh, 20px) + 3.6em + 50px); max-height: calc(100% - 2 * clamp(10px, 1.6vh, 20px) - 3.8em - 50px); } }
+.menu-lang { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed #e6cc98; font-size: 13px; font-weight: 700; color: #6a5a40; }
+.menu-lang .seg { display: flex; border: 2px solid #3a2a1a; border-radius: 12px; overflow: hidden; }
+.menu-lang .seg span { padding: 4px 12px; cursor: pointer; user-select: none; font-weight: 800; font-size: 13px; color: #3a2a1a; background: #fff; }
+.menu-lang .seg span.on { background: #ff7a1a; color: #fff; }
 .menu-keys kbd { display: inline-grid; place-items: center; min-width: 1.55em; height: 1.55em; padding: 0 .3em; margin-right: .3em; border-radius: .36em;
   background: #f1dcb0; color: #6b4a26; box-shadow: inset 0 -.14em 0 rgba(150,104,52,.32); font: 800 .85em "Trebuchet MS","Segoe UI",system-ui,sans-serif; }
 `;
@@ -54,36 +60,37 @@ export function createMenu(stageEl) {
   const panel = document.createElement('div');
   panel.className = 'menu-panel';
   // pausa: a partida espera enquanto o painel está aberto (main.js); as opções valem só no Modo Livre (na Carreira não há destruição)
-  panel.innerHTML = `<div class="menu-head"><h3>PAUSA</h3><button type="button" class="menu-go" tabindex="-1">Continuar ▸</button></div>
-    <div class="menu-sec">Opções <small>— só no Modo Livre</small></div>
-    <div class="menu-row" data-opt="explode"><span>Casa explode na entrega errada</span><span class="menu-sw"></span></div>
-    <div class="menu-fx"><span>Efeito</span><span class="seg"><span data-fx="boom">Explosão</span><span data-fx="laser">Laser orbital</span><span data-fx="ursa">Ursa Menor</span><span data-fx="solar">Sistema Solar</span><span data-fx="reality">Devolução da Realidade</span></span></div>
-    <div class="menu-row" data-opt="ghost"><span>Van imparável (atravessa e destrói tudo)</span><span class="menu-sw"></span></div>
-    <div class="menu-keys"><span><kbd>F</kbd>míssil (Livre)</span><span><kbd>H</kbd>helicóptero (Livre)</span><span><kbd>T</kbd>dica</span><span><kbd>C</kbd>câmera</span><span><kbd>M</kbd>missões (Carreira)</span><span><kbd>Esc</kbd>continuar</span></div>`;
-  const row = panel.querySelector('[data-opt="explode"]');
-  const rowG = panel.querySelector('[data-opt="ghost"]');
-  const fxRow = panel.querySelector('.menu-fx'), fxBtns = [...panel.querySelectorAll('[data-fx]')];
-  const paint = () => { row.classList.toggle('on', explodeWrong); rowG.classList.toggle('on', unstoppable);
-    fxRow.classList.toggle('off', !explodeWrong); fxBtns.forEach(b => b.classList.toggle('on', b.dataset.fx === wrongFx)); };
-  fxBtns.forEach(b => b.addEventListener('click', () => {
-    wrongFx = b.dataset.fx; paint();
-    try { localStorage.setItem('adress.wrongFx', wrongFx); } catch (e) { /* ignora */ }
-  }));
-  rowG.addEventListener('click', () => {
-    unstoppable = !unstoppable; paint();
-    try { localStorage.setItem('adress.unstoppable', unstoppable ? '1' : '0'); } catch (e) { /* ignora */ }
+  const html = () => `<div class="menu-head"><h3>${L('PAUSA', 'PAUSED')}</h3><button type="button" class="menu-go" tabindex="-1">${L('Continuar ▸', 'Resume ▸')}</button></div>
+    <div class="menu-sec">${L('Opções', 'Options')} <small>${L('— só no Modo Livre', '— Free mode only')}</small></div>
+    <div class="menu-row" data-opt="explode"><span>${L('Casa explode na entrega errada', 'Wrong delivery blows up the house')}</span><span class="menu-sw"></span></div>
+    <div class="menu-fx"><span>${L('Efeito', 'Effect')}</span><span class="seg"><span data-fx="boom">${L('Explosão', 'Explosion')}</span><span data-fx="laser">${L('Laser orbital', 'Orbital Laser')}</span><span data-fx="ursa">${L('Ursa Menor', 'Little Dipper')}</span><span data-fx="solar">${L('Sistema Solar', 'Solar System')}</span><span data-fx="reality">${L('Devolução da Realidade', 'Return to Sender: Reality')}</span></span></div>
+    <div class="menu-row" data-opt="ghost"><span>${L('Van imparável (atravessa e destrói tudo)', 'Unstoppable van (plows through everything)')}</span><span class="menu-sw"></span></div>
+    <div class="menu-lang"><span>Idioma / Language</span><span class="seg"><span data-lang="pt" lang="pt-BR">Português</span><span data-lang="en" lang="en">English</span></span></div>
+    <div class="menu-keys"><span><kbd>F</kbd>${L('míssil (Livre)', 'missile (Free)')}</span><span><kbd>H</kbd>${L('helicóptero (Livre)', 'helicopter (Free)')}</span><span><kbd>T</kbd>${L('dica', 'hint')}</span><span><kbd>C</kbd>${L('câmera', 'camera')}</span><span><kbd>M</kbd>${L('missões (Carreira)', 'missions (Career)')}</span><span><kbd>Esc</kbd>${L('continuar', 'resume')}</span></div>`;
+  panel.innerHTML = html();
+  const paint = () => {
+    panel.querySelector('[data-opt="explode"]').classList.toggle('on', explodeWrong);
+    panel.querySelector('[data-opt="ghost"]').classList.toggle('on', unstoppable);
+    panel.querySelector('.menu-fx').classList.toggle('off', !explodeWrong);
+    panel.querySelectorAll('[data-fx]').forEach(b => b.classList.toggle('on', b.dataset.fx === wrongFx));
+    panel.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === getLang()));
+  };
+  // cliques por delegação (o painel é redesenhado na troca de idioma)
+  panel.addEventListener('click', e => {
+    const fx = e.target.closest('[data-fx]'), opt = e.target.closest('[data-opt]'), lg = e.target.closest('[data-lang]');
+    if (e.target.closest('.menu-go')) { panel.classList.remove('open'); return; }   // Continuar: fecha a pausa
+    if (fx) { wrongFx = fx.dataset.fx; paint(); try { localStorage.setItem('adress.wrongFx', wrongFx); } catch (e2) { /* ignora */ } return; }
+    if (lg) { setLang(lg.dataset.lang); return; }
+    if (opt && opt.dataset.opt === 'ghost') { unstoppable = !unstoppable; paint(); try { localStorage.setItem('adress.unstoppable', unstoppable ? '1' : '0'); } catch (e2) { /* ignora */ } return; }
+    if (opt && opt.dataset.opt === 'explode') { explodeWrong = !explodeWrong; paint(); try { localStorage.setItem('adress.explodeWrong', explodeWrong ? '1' : '0'); } catch (e2) { /* ignora */ } }
   });
+  onLang(() => { panel.innerHTML = html(); paint(); });
   paint();
 
   let canOpen = () => true;                                         // (main.js: só durante a partida)
   const toggle = () => { if (document.body.classList.contains('extra-on') || (!panel.classList.contains('open') && !canOpen())) { panel.classList.remove('open'); return; } panel.classList.toggle('open'); };   // nos níveis extras o MENU não existe
   for (const el of [btn, panel]) el.addEventListener('mousedown', e => e.preventDefault()); // não rouba o foco do teclado
   btn.addEventListener('click', () => { btn.blur(); toggle(); });
-  panel.querySelector('.menu-go').addEventListener('click', () => panel.classList.remove('open'));   // Continuar: fecha a pausa
-  row.addEventListener('click', () => {
-    explodeWrong = !explodeWrong; paint();
-    try { localStorage.setItem('adress.explodeWrong', explodeWrong ? '1' : '0'); } catch (e) { /* ignora */ }
-  });
   addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat) toggle(); });   // (segurar Esc não fica abrindo e fechando)
   stageEl.appendChild(btn);
   stageEl.appendChild(panel);

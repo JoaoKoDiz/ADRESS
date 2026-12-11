@@ -4,6 +4,13 @@
 // ou { p: segundos } (pausa no meio da fala: o texto já mostrado fica, nada é exibido).
 // Modo automático (show(..., { auto: true })): não precisa apertar E; cada fala completa fica na tela um tempo de leitura
 // proporcional ao tamanho e passa sozinha.
+import { tx, onLang } from './i18n.js';
+// Idiomas: show/note/warn aceitam as falas como loc(pt, en) (ou uma função do idioma). Cada fala/trecho também pode
+// ser loc. A troca de idioma com a caixa aberta redesenha a MESMA fala (mesmo índice, mesmo progresso proporcional),
+// sem chamar de novo onAdvance/cb: as duas versões têm sempre o mesmo número de falas.
+const segOf = p => (p && typeof p === 'object' && 'b' in p ? { b: String(tx(p.b)) } : p && typeof p === 'object' && 'p' in p ? p : String(tx(p)));
+const lineOf = l => [].concat(tx(l)).map(segOf);
+const linesOf = ls => [].concat(tx(ls) || []).map(lineOf);
 const CPS = 38;                               // letras por segundo
 const READ = (n) => Math.min(7.5, 1.4 + n * 0.055);   // modo automático: tempo de leitura depois de completa (s)
 const textLen = line => line.reduce((n, p) => n + (typeof p === 'string' ? p.length : p.b ? p.b.length : 0), 0);
@@ -27,6 +34,7 @@ function linePauses(line, k = 1) {
 }
 /** Duração de uma fala no modo automático (digitação + pausas + leitura), em segundos. */
 export function lineDuration(line, opts = {}) {
+  line = lineOf(line);
   const n = textLen(line);
   return n / (opts.cps || CPS) + linePauses(line, opts.beat ?? 1).reduce((t, q) => t + q.d, 0) + READ(n);
 }
@@ -78,7 +86,8 @@ export function createTalkBox(stage) {
   // aviso do jogo (contagem etc.), separado da caixa de fala
   const warnEl = document.createElement('div'); warnEl.className = 'gamewarn'; stage.appendChild(warnEl);
 
-  let lines = [], idx = 0, shown = 0, total = 0, onDone = null, open = false;
+  let lines = [], src = null, hintSrc = null, idx = 0, shown = 0, total = 0, onDone = null, open = false;
+  let noteSrc = null, warnSrc = null;
   let auto = false, onAdvance = null, pauses = [], pauseLeft = 0, hold = 0, cps = CPS, beatK = 1, thinkNow = false;
   const segs = () => lines[idx].filter(p => typeof p === 'string' || p.b).map(p => typeof p === 'string' ? { t: p, b: false } : { t: p.b, b: true });
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -97,6 +106,30 @@ export function createTalkBox(stage) {
     pauses = linePauses(lines[idx], beatK);                      // pausas: posição (em letras) e duração (roteiro + pontuação)
     render();
   }
+  function drawNote() {
+    if (!noteSrc) return;
+    note.querySelector('.gamenote-label').textContent = tx(noteSrc.label);
+    note.querySelector('.gamenote-text').innerHTML = lineOf(noteSrc.parts).map(p => typeof p === 'string' ? esc(p) : p.b != null ? `<b>${esc(p.b)}</b>` : '').join('');
+  }
+  // troca de idioma: a mesma fala, no mesmo ponto (proporcional), sem repetir eventos
+  onLang(() => {
+    if (open && src) {
+      const nl = linesOf(src);
+      if (nl.length === lines.length) {
+        const frac = total ? shown / total : 1, wasDone = shown >= total;
+        lines = nl;
+        total = segs().reduce((n, s) => n + s.t.length, 0);
+        shown = wasDone ? total : Math.min(total, Math.round(frac * total));
+        pauses = linePauses(lines[idx], beatK).filter(q => q.at > shown);
+        render();
+      }
+      el.querySelector('.talkbox-next').textContent = tx(hintSrc) || 'E ▸';
+    }
+    if (noteCb && noteSrc) drawNote();
+    if (warnSrc && warnEl.style.display !== 'none') {
+      warnEl.innerHTML = lineOf(warnSrc).map(p => typeof p === 'string' ? esc(p) : p.b != null ? `<b>${esc(p.b)}</b>` : '').join('');
+    }
+  });
   function next() {
     if (++idx < lines.length) { startLine(); onAdvance && onAdvance(idx); return; }
     open = false; el.style.display = 'none';
@@ -107,9 +140,10 @@ export function createTalkBox(stage) {
     get open() { return open; },
     /** Mostra as falas (lista de listas de trechos); cb quando a última termina. */
     show(ls, cb, opts = {}) {
-      lines = ls; idx = 0; onDone = cb; open = true; auto = !!opts.auto; onAdvance = opts.onAdvance || null;
+      src = ls; lines = linesOf(ls); idx = 0; onDone = cb; open = true; auto = !!opts.auto; onAdvance = opts.onAdvance || null;
       cps = opts.cps || CPS; beatK = opts.beat ?? 1;            // ritmo próprio de uma cena (ex.: a figura, mais lenta)
-      el.querySelector('.talkbox-next').textContent = opts.hint || 'E ▸';
+      hintSrc = opts.hint || null;
+      el.querySelector('.talkbox-next').textContent = tx(hintSrc) || 'E ▸';
       el.classList.toggle('auto', auto); el.style.display = 'block'; startLine();
     },
     get index() { return idx; },
@@ -136,16 +170,16 @@ export function createTalkBox(stage) {
     },
     /** Aviso do jogo (sem ser fala de personagem); null esconde. Trechos como nas falas. */
     warn(parts) {
+      warnSrc = parts || null;
       if (!parts) { warnEl.style.display = 'none'; return; }
-      warnEl.innerHTML = parts.map(p => typeof p === 'string' ? esc(p) : `<b>${esc(p.b)}</b>`).join('');
+      warnEl.innerHTML = lineOf(parts).map(p => typeof p === 'string' ? esc(p) : p.b != null ? `<b>${esc(p.b)}</b>` : '').join('');
       warnEl.style.display = 'block';
     },
-    hide() { open = false; el.style.display = 'none'; onDone = null; note.style.display = 'none'; noteCb = null; warnEl.style.display = 'none'; },
+    hide() { open = false; el.style.display = 'none'; onDone = null; note.style.display = 'none'; noteCb = null; warnEl.style.display = 'none'; noteSrc = warnSrc = null; },
     get noteOpen() { return !!noteCb; },
     /** Aviso da interface: rótulo + texto (trechos como nas falas); cb quando o jogador confirma (pressNote). */
     note(label, parts, cb) {
-      note.querySelector('.gamenote-label').textContent = label;
-      note.querySelector('.gamenote-text').innerHTML = parts.map(p => typeof p === 'string' ? esc(p) : `<b>${esc(p.b)}</b>`).join('');
+      noteSrc = { label, parts }; drawNote();
       note.style.display = 'block'; noteCb = cb;
     },
     pressNote() { if (!noteCb) return; const cb = noteCb; noteCb = null; note.style.display = 'none'; cb(); },
