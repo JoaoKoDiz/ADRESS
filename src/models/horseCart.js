@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { mesh, at, dynamic, bakeStatic } from './kit.js';
 import { M, PAINT_S, V, clamp, sstep, rod, tube, ball, rbox, cbox, cylZ, buildSeated, poseSeated, stretch, parcel, crate, sack, adressLogo, decal, mKraftDk } from './localVehicles.js';
+import { VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, plateTexture } from './paint.js';
+import { cargoSlot, cargoShown, shade } from './rideCargo.js';
 
 export const CART = { AX: -1.3, WR: 0.62, WZ: 1.0, HX: 1.74, HS: 1.12, BENCH: 1.42, FOOT: 1.17, SEAT: -0.3 };   // HS: escala do cavalo (o personagem tem a cabeça grande)
 // cores
@@ -127,7 +129,57 @@ function cartWheel() {
   g.add(cylZ(0.04, 0.3, mIron, 0, 0, 0, 12));
   bakeStatic(g); return g;
 }
-function buildCartModel() {
+const mWheelDk = M('#4b3320', { roughness: 0.8 }), mWheelDkHub = M('#36251a', { roughness: 0.85 }), mIronDk = M('#2d3035', { roughness: 0.55, metalness: 0.5 });
+const mLacquer = M('#7a1f2b', { roughness: 0.35 }), mLacquerDk = M('#5a1620', { roughness: 0.4 }), mGold = M('#d9b04a', { roughness: 0.28, metalness: 0.8 });
+/** 1 Roda de carroceiro: madeira escura e grossa, aro de ferro largo com cravos, 10 raios robustos e cubo com cintas de ferro. */
+function cartWheelCarter() {
+  const g = new THREE.Group(), R = CART.WR;
+  { const f = mesh(new THREE.TorusGeometry(R - 0.075, 0.056, 10, 40), mWheelDk); f.scale.z = 1.3; g.add(f); }
+  { const t = mesh(new THREE.TorusGeometry(R - 0.02, 0.026, 6, 48), mIronDk); t.scale.z = 3.0; g.add(t); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const z of [-0.06, 0.06]) g.add(at(mesh(new THREE.SphereGeometry(0.014, 8, 6), mIron), Math.cos(a) * (R - 0.02), Math.sin(a) * (R - 0.02), z)); }   // cravos
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.add(rod(V(Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0.03), V(Math.cos(a) * (R - 0.11), Math.sin(a) * (R - 0.11), 0), 0.027, mWheelDk, 8, 0.034)); }
+  const hub = [[0, -0.13], [0.08, -0.13], [0.115, -0.08], [0.125, 0.0], [0.115, 0.08], [0.08, 0.13], [0.0, 0.13]].map(([x, y]) => new THREE.Vector2(x, y));
+  { const h = mesh(new THREE.LatheGeometry(hub, 20), mWheelDkHub); h.rotation.x = Math.PI / 2; g.add(h); }
+  for (const z of [-0.09, -0.03, 0.03, 0.09]) g.add(at(mesh(new THREE.TorusGeometry(0.115, 0.014, 6, 20), mIronDk), 0, 0, z));
+  g.add(cylZ(0.045, 0.3, mIronDk, 0, 0, 0, 12));
+  bakeStatic(g); return g;
+}
+/** 2 Roda de corte: madeira laqueada (vinho) com filetes dourados nos raios e no aro, cubo dourado e calota. */
+function cartWheelCourt() {
+  const g = new THREE.Group(), R = CART.WR;
+  { const f = mesh(new THREE.TorusGeometry(R - 0.07, 0.048, 10, 44), mLacquer); f.scale.z = 1.25; g.add(f); }
+  for (const z of [-0.058, 0.058]) g.add(at(mesh(new THREE.TorusGeometry(R - 0.07, 0.007, 6, 60), mGold), 0, 0, z));          // filetes no aro
+  { const t = mesh(new THREE.TorusGeometry(R - 0.018, 0.022, 6, 48), mIron); t.scale.z = 2.6; g.add(t); }
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    g.add(rod(V(c * 0.1, s * 0.1, 0.03), V(c * (R - 0.1), s * (R - 0.1), 0), 0.018, mLacquer, 8, 0.024));
+    for (const z of [-1, 1]) g.add(rod(V(c * 0.13, s * 0.13, 0.027 + z * 0.021), V(c * (R - 0.13), s * (R - 0.13), z * 0.017), 0.0045, mGold, 4));   // filetes dourados (nas duas faces do raio)
+  }
+  const hub = [[0, -0.12], [0.07, -0.12], [0.1, -0.08], [0.11, 0.0], [0.1, 0.07], [0.07, 0.12], [0.0, 0.12]].map(([x, y]) => new THREE.Vector2(x, y));
+  { const h = mesh(new THREE.LatheGeometry(hub, 20), mLacquerDk); h.rotation.x = Math.PI / 2; g.add(h); }
+  for (const z of [-0.075, 0.075]) g.add(at(mesh(new THREE.TorusGeometry(0.105, 0.013, 6, 22), mGold), 0, 0, z));
+  for (const z of [-1, 1]) g.add(at(mesh(new THREE.SphereGeometry(0.06, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mGold), 0, 0, z * 0.12, z * Math.PI / 2, 0, 0));   // calotas
+  g.add(cylZ(0.04, 0.3, mIron, 0, 0, 0, 12));
+  bakeStatic(g); return g;
+}
+/** Área de carga: o piso da caixa, entre a tábua de trás e o encosto da boleia, dentro das laterais. */
+const CART_AREA = { x0: -2.26, x1: -0.66, zw: 0.76, y: 0.98 + 0.035, s: 0.72, sMin: 0.5 };
+/** Tabuleta de madeira pendurada na traseira (correntes no chassi), com o texto pintado virado para trás. */
+function buildTabuleta(id) {
+  const g = new THREE.Group(); g.name = 'cart-plate';
+  const W = 1.2, H = W * 0.344, x = -2.43, y = 0.6;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: plateTexture(id, 'wood'), roughness: 0.8 }));
+  face.position.set(x - 0.026, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
+  g.add(rbox(0.045, H, W, 0.012, mWoodDk, x, y, 0));
+  for (const sd of [-1, 1]) {                                                                                              // correntes (elos alternados)
+    for (let k = 0; k < 4; k++) { const yy = y + H / 2 + 0.035 + k * 0.06; g.add(at(mesh(new THREE.TorusGeometry(0.022, 0.006, 5, 10), mIron), x, yy, sd * 0.46, 0, k % 2 ? Math.PI / 2 : 0, 0)); }
+    g.add(cbox(0.06, 0.05, 0.06, mIron, x + 0.04, 0.89, sd * 0.46));
+  }
+  bakeStatic(g);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+  return g;
+}
+function buildCartModel(mats = { boardA: mWood, boardB: mWoodLt, cushion: mCushion, rail: mWoodDk }) {
   const root = new THREE.Group(); root.name = 'cart';
   const cartG = new THREE.Group(); root.add(cartG);                                                // a carroça (balança de leve nas molas)
   const { AX, WR, WZ, BENCH, FOOT } = CART, FLOOR = 0.98;
@@ -140,10 +192,10 @@ function buildCartModel() {
   for (const sd of [-1, 1]) cartG.add(rod(V(AX, WR + 0.05, sd * 0.56), V(AX - 0.2, 0.88, sd * 0.56), 0.035, mIron, 8));   // feixe de molas
   // caixa de tábuas
   cartG.add(rbox(2.04, 0.07, 1.64, 0.02, mWood, -1.3, FLOOR, 0));
-  for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) cartG.add(rbox(2.04, 0.11, 0.05, 0.015, i % 2 ? mWoodLt : mWood, -1.3, FLOOR + 0.1 + i * 0.12, sd * 0.81));
-  for (let i = 0; i < 3; i++) cartG.add(rbox(0.05, 0.11, 1.64, 0.015, i % 2 ? mWoodLt : mWood, -2.31, FLOOR + 0.1 + i * 0.12, 0));
+  for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) cartG.add(rbox(2.04, 0.11, 0.05, 0.015, i % 2 ? mats.boardB : mats.boardA, -1.3, FLOOR + 0.1 + i * 0.12, sd * 0.81));
+  for (let i = 0; i < 3; i++) cartG.add(rbox(0.05, 0.11, 1.64, 0.015, i % 2 ? mats.boardB : mats.boardA, -2.31, FLOOR + 0.1 + i * 0.12, 0));
   for (const sd of [-1, 1]) for (const x of [-2.3, -1.88, -0.72, -0.32]) cartG.add(rbox(0.07, 0.44, 0.07, 0.015, mWoodDk, x, FLOOR + 0.18, sd * 0.84));   // fueiros
-  for (const sd of [-1, 1]) cartG.add(rbox(2.1, 0.04, 0.1, 0.015, mWoodDk, -1.3, FLOOR + 0.42, sd * 0.83));   // borda
+  for (const sd of [-1, 1]) cartG.add(rbox(2.1, 0.04, 0.1, 0.015, mats.rail, -1.3, FLOOR + 0.42, sd * 0.83));   // borda
   cartG.add(decal(adressLogo(), 0.9, 0.34, -2.34, FLOOR + 0.22, 0, 1).rotateY(-Math.PI / 2));     // ADRESS na traseira
   // flâmula laranja da ADRESS na quina direita da boleia (balança com o vento da corrida)
   cartG.add(rod(V(-0.12, BENCH - 0.05, 0.8), V(-0.12, BENCH + 0.95, 0.8), 0.016, mWoodDk, 6));
@@ -152,7 +204,7 @@ function buildCartModel() {
     const l = decal(adressLogo(), 0.3, 0.11, -0.2, -0.1, 0.002, 1); l.scale.set(1, 1, 1); flag.add(l); }
   // boleia: banco com almofada, encosto baixo, apoio dos pés e o painel da frente
   cartG.add(rbox(0.46, 0.08, 1.56, 0.025, mWoodDk, -0.32, BENCH - 0.06, 0));
-  cartG.add(rbox(0.42, 0.07, 1.32, 0.03, mCushion, -0.32, BENCH, 0));
+  cartG.add(rbox(0.42, 0.07, 1.32, 0.03, mats.cushion, -0.32, BENCH, 0));
   for (const sd of [-1, 1]) cartG.add(rbox(0.42, BENCH - FLOOR, 0.07, 0.015, mWoodDk, -0.32, (BENCH + FLOOR) / 2 - 0.05, sd * 0.74));
   cartG.add(rbox(0.06, 0.26, 1.5, 0.02, mWood, -0.58, BENCH + 0.15, 0, 0, 0, 0.12));
   cartG.add(rbox(0.5, 0.05, 1.5, 0.015, mWood, -0.02, FOOT - 0.03, 0, 0, 0, -0.18));               // apoio dos pés (inclinado)
@@ -165,7 +217,7 @@ function buildCartModel() {
   lamp.add(cbox(0.13, 0.02, 0.13, mIron, 0, -0.03, 0)); lamp.add(cbox(0.1, 0.15, 0.1, mLampGlass, 0, -0.12, 0)); lamp.add(cbox(0.13, 0.02, 0.13, mIron, 0, -0.205, 0));
   lamp.add(at(mesh(new THREE.ConeGeometry(0.09, 0.08, 4), mIron), 0, 0.02, 0, 0, Math.PI / 4, 0));
   // carga: caixotes, encomendas, saco e um barrilzinho
-  const cargo = new THREE.Group(); cargo.name = 'cargo'; cartG.add(cargo);
+  const cargo = dynamic(new THREE.Group()); cargo.name = 'cargo'; cartG.add(cargo);   // (a carga original: fica escondida quando outra é equipada)
   const F = FLOOR + 0.035, put = (o, x, z, ry = 0, y = F) => { o.position.set(x, y, z); o.rotation.y = ry; cargo.add(o); return o; };
   put(crate(0.62, 0.48, 0.62), -1.9, -0.4, 0.03);
   put(parcel(0.56, 0.44, 0.6), -1.9, 0.38, -0.06);
@@ -174,11 +226,11 @@ function buildCartModel() {
   put(sack(0.5, 0.18), -1.14, 0.42, 0.05);
   { const b = new THREE.Group(); b.add(at(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.46, 18), mWood), 0, 0.23, 0)); for (const y of [0.06, 0.4]) b.add(at(mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.035, 18), mIron), 0, y, 0)); b.add(ball(0.22, mWood, 0, 0.23, 0, 1.02, 0.85, 1.02)); put(b, -0.75, 0.42); }
   // rodas (giram)
-  const wheels = [-1, 1].map(sd => { const w = new THREE.Group(); w.position.set(AX, WR, sd * WZ); w.add(cartWheel()); root.add(w); return w; });
+  const wheels = [-1, 1].map(sd => { const w = new THREE.Group(); w.position.set(AX, WR, sd * WZ); const m = cartWheel(); m.name = 'wheel-0'; w.add(m); root.add(w); return w; });
   // o personagem na boleia, as rédeas
   const rider = buildSeated(0.9); cartG.add(dynamic(rider.group));
   const reins = [0, 1, 2, 3].map(() => { const m = mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 5, 1), mLeather); cartG.add(dynamic(m)); return m; });
-  bakeStatic(cartG);
+  bakeStatic(cargo); bakeStatic(cartG);
   const horse = buildHorse(); horse.g.position.set(CART.HX, 0, 0); horse.g.scale.setScalar(CART.HS); root.add(horse.g);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   rider.group.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
@@ -208,8 +260,39 @@ function legAngles(G, p, front, out) {
 }
 
 export function createCart() {
-  const Vm = buildCartModel(), H = Vm.horse, R = Vm.rider;
+  // pintura (tábuas da caixa, em dois tons) e detalhe (almofada e borda) só desta carruagem; a mini van (carga 13) usa a tinta da van
+  const mats = { boardA: mWood.clone(), boardB: mWoodLt.clone(), cushion: mCushion.clone(), rail: mWoodDk.clone(), van: mWood.clone(), vanDetail: mWood.clone() };
+  mats.van.color.set(VAN_PAINT_DEFAULT); mats.vanDetail.color.set(VAN_DETAIL_DEFAULT);
+  const Vm = buildCartModel(mats), H = Vm.horse, R = Vm.rider;
   const root = Vm.root;
+  let wheelI = 0, plate = null, plateG = null, sq = 0;
+  const slot = cargoSlot({ parent: Vm.cartG, orig: Vm.cargo, area: () => CART_AREA, mats: () => ({ paint: mats.van, detail: mats.vanDetail }) });
+  function setWheels(i) {
+    if (i === wheelI) return;
+    for (const w of Vm.wheels) {
+      const cur = w.getObjectByName('wheel-' + wheelI); if (cur) cur.visible = false;
+      let nw = w.getObjectByName('wheel-' + i);
+      if (!nw) { nw = i === 1 ? cartWheelCarter() : cartWheelCourt(); nw.name = 'wheel-' + i; nw.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); w.add(nw); }
+      nw.visible = true;
+    }
+    wheelI = i;
+  }
+  function setPlate(id) {
+    id = id || null; if (id === plate) return; plate = id;
+    if (plateG) { Vm.cartG.remove(plateG); plateG.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) { o.material.map.dispose(); o.material.dispose(); } } }); plateG = null; }
+    if (id) { plateG = buildTabuleta(id); Vm.cartG.add(plateG); }
+  }
+  /** Visual salvo: { paint, detail, cartWheel (0 original, 1 Roda de carroceiro, 2 Roda de corte), cargo, plate }. */
+  function setLook(lv, o = {}) {
+    lv = lv || {};
+    if (lv.paint) { mats.boardA.color.set(lv.paint); shade(mats.boardB.color, lv.paint, 1.16); } else { mats.boardA.color.set('#a8794a'); mats.boardB.color.set('#c08f5a'); }
+    if (lv.detail) { mats.cushion.color.set(lv.detail); shade(mats.rail.color, lv.detail, 0.8); } else { mats.cushion.color.set('#8e2a24'); mats.rail.color.set('#6e4a2c'); }
+    mats.van.color.set(lv.paint || VAN_PAINT_DEFAULT); mats.vanDetail.color.set(lv.detail || VAN_DETAIL_DEFAULT);
+    setWheels(Number.isInteger(lv.cartWheel) && lv.cartWheel >= 0 && lv.cartWheel <= 2 ? lv.cartWheel : 0);
+    slot.set(o.force ? (lv.cargo === undefined ? 'orig' : lv.cargo) : cargoShown('cart', lv.cargo));
+    sq = slot.squat;
+    setPlate(lv.plate);
+  }
   let riderOn = true, phase = 0, amt = 0, vS = 0, wG = 0, tG = 0, cG = 1, spin = 0, t = 0, yaw = 0, yawV = 0, neckYaw = 0, idleT = 0, swish = 0, swishV = 0, earT = 0;
   let onStep = null, tilt = 0, flap = 0, pull = 0;
   const lastP = [0, 0, 0, 0], A3 = [0, 0, 0], B3 = [0, 0, 0], C3 = [0, 0, 0];
@@ -296,7 +379,9 @@ export function createCart() {
     earT += dt; for (let k = 0; k < 2; k++) if (H.ears[k]) H.ears[k].rotation.z = 0.25 * Math.max(0, Math.sin(earT * 0.8 + k * 2.1)) ** 8 - 0.1 * amt;
     // carroça: balança de leve; lampião pendurado
     tilt += (clamp(-(s.accel || 0) * 0.002, -0.02, 0.02) - tilt) * Math.min(1, dt * 5);
-    Vm.cartG.rotation.set((s.roll || 0) * 0.6 + 0.004 * amt * Math.sin(ph2 * 2), 0, tilt + 0.003 * amt * Math.sin(ph2 * 2));
+    Vm.cartG.rotation.set((s.roll || 0) * 0.6 + 0.004 * amt * Math.sin(ph2 * 2), 0, tilt + 0.003 * amt * Math.sin(ph2 * 2) + sq * 0.1);
+    Vm.cartG.position.y = -sq * 0.35;                                                               // (carga pesada demais: a caixa afunda nas molas)
+    slot.tick(dt, s);
     Vm.lamp.rotation.z = clamp(-(s.accel || 0) * 0.02, -0.35, 0.35) * 0.4 + 0.05 * amt * Math.sin(ph2);
     flap += dt * (2.5 + vS * 0.7); Vm.flag.rotation.y = 0.18 * Math.sin(flap) + clamp(-turnRate * 0.15, -0.4, 0.4); Vm.flag.rotation.x = 0.06 * Math.sin(flap * 1.6);
     R.group.visible = riderOn;
@@ -315,8 +400,10 @@ export function createCart() {
     tick, reset,
     setRider(on) { riderOn = !!on; R.group.visible = riderOn; for (const m of Vm.reins) m.visible = riderOn; if (riderOn) { poseRider(0); reinsUpdate(); } },
     get riderOn() { return riderOn; },
-    setCargo() {},
+    setCargo() {}, setLook,
     cargoWorld(out) { Vm.cartG.updateWorldMatrix(true, false); return Vm.cartG.localToWorld(out.set(-1.3, 1.6, 0)); },
+    get _look() { return { cartWheel: wheelI, cargo: slot.current, info: slot.info, plate, mats }; },
+    get cargoArea() { return CART_AREA; },
     jolt() {},
     detach() {},
     /** Som dos cascos: fn('hoof', força 0..1, frente). */

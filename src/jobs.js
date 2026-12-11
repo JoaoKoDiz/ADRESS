@@ -4,8 +4,15 @@
 //   especial, que encerra o bairro. Bairros 7–12: carteiro do Correio Ipê de van (lancha em Veneza), mesma regra do 4–6.
 // Progresso salvo numa chave própria (adress.career.jobs.v1); a chave das missões (adress.career.v1) não é tocada.
 // Um serviço só é salvo e pago UMA vez, no commit (a última entrega aceita); sair antes não grava nada.
+// Moeda do jogo = "moedas". As compras do Shop ficam NO MESMO objeto salvo da carteira (owned), para o desconto e o registro
+// irem juntos numa única gravação (buy). O "Reiniciar" do cadeado zera serviços, carteira e eventos, mas não as compras.
+// Economia (docs/ECONOMIA.md): frete por serviço numa curva f(N) = 27,5 + 7,5·(N − 1) (N = número do bairro); normais do mesmo
+// bairro até ±10% em volta de f(N) (múltiplos de 5, mantendo a ordem de antes), especial ≈ 1,6·f(N). O lote do BiteHop paga
+// uma vez (frete por lote). Bairros 13–24 ainda não têm serviços: JOB_PROJECTION é só projeção (documento e testes).
+import { itemById, parseItemId, isFreeOption, CATALOG_TOTAL } from './shopCatalog.js';
 export const JOB_LAST = 11;                         // último bairro com serviços (índice; Bairro 12)
 export const JOBS_KEY = 'adress.career.jobs.v1';
+const EQUIP_KEY = 'adress.shop.equip.v1';            // (Shop antigo: itens equipados → comprados na migração v2)
 const LEVELS = 24;
 
 /** Veículo da partida da Carreira no bairro l (índice). Veneza (9) usa a lancha por cima da van ('van' aqui). */
@@ -63,86 +70,86 @@ const lot = (id, name, desc, fee, items, pickup, more = {}) => ({ id, name, desc
 export const JOBS = [
   // Bairro 1 — Raízes (bicicleta)
   [
-    chain('cartasManha', 'Cartas da manhã', 'Cartas na cesta da bicicleta. Siga as pistas dos moradores até o destinatário.', 'carta', 12),
-    chain('leiteFresco', 'Leite fresco', 'Garrafas de leite ainda geladas. Pergunte aos vizinhos até achar a casa certa.', 'leite', 15, { len: 4, after: 'cartasManha' }),
+    chain('cartasManha', 'Cartas da manhã', 'Cartas na cesta da bicicleta. Siga as pistas dos moradores até o destinatário.', 'carta', 25),
+    chain('leiteFresco', 'Leite fresco', 'Garrafas de leite ainda geladas. Pergunte aos vizinhos até achar a casa certa.', 'leite', 30, { len: 4, after: 'cartasManha' }),
   ],
   // Bairro 2 — Horizontes
   [
-    chain('cartasPraca', 'Cartas da praça', 'A correspondência é para uma das casas em volta da praça.', 'carta', 18, { pick: aroundPlaza }),
-    chain('leiteVizinhanca', 'Leite da vizinhança', 'Um pedido de leite lá no fundo do bairro, longe da entrada.', 'leite', 22, { len: 4, pick: (h, i) => i.row >= 3, after: 'cartasPraca' }),
+    chain('cartasPraca', 'Cartas da praça', 'A correspondência é para uma das casas em volta da praça.', 'carta', 30, { pick: aroundPlaza }),
+    chain('leiteVizinhanca', 'Leite da vizinhança', 'Um pedido de leite lá no fundo do bairro, longe da entrada.', 'leite', 40, { len: 4, pick: (h, i) => i.row >= 3, after: 'cartasPraca' }),
   ],
   // Bairro 3 — Constância
   [
-    chain('cartasDesvio', 'Cartas com desvio', 'O bairro está em obras: contorne as barreiras para entregar as cartas.', 'carta', 25),
-    chain('leiteAlmoco', 'Leite antes do almoço', 'Leite para o almoço de um morador. Desvie das obras e chegue a tempo.', 'leite', 30, { after: 'cartasDesvio' }),
+    chain('cartasDesvio', 'Cartas com desvio', 'O bairro está em obras: contorne as barreiras para entregar as cartas.', 'carta', 40),
+    chain('leiteAlmoco', 'Leite antes do almoço', 'Leite para o almoço de um morador. Desvie das obras e chegue a tempo.', 'leite', 45, { after: 'cartasDesvio' }),
   ],
   // Bairro 4 — Veredas (moto do BiteHop, lotes de 2)
   [
-    lot('lanches', 'Lanches da Lanchonete', 'Dois pedidos saindo da chapa. Retire tudo na Lanchonete e entregue a cada cliente.', 38, [ITEM.burger, ITEM.fries], PICK_LANCH),
-    lot('cafeTarde', 'Café da tarde da Padaria', 'Quitutes fresquinhos para o café da tarde de dois clientes.', 36, [ITEM.cheeseBread, ITEM.cornCake], PICK_PADARIA),
-    lot('pastelCaldo', 'Pastel e caldo de cana', 'Pastel crocante e caldo de cana gelado, para clientes diferentes.', 40, [ITEM.pastel, ITEM.cane], PICK_LANCH),
-    lot('aniversario', 'Pedido de aniversário', 'O bolo e os docinhos de uma festa. Cuidado com o glacê!', 65, [ITEM.bdayCake, ITEM.sweets], PICK_PADARIA, { special: true }),
+    lot('lanches', 'Lanches da Lanchonete', 'Dois pedidos saindo da chapa. Retire tudo na Lanchonete e entregue a cada cliente.', 50, [ITEM.burger, ITEM.fries], PICK_LANCH),
+    lot('cafeTarde', 'Café da tarde da Padaria', 'Quitutes fresquinhos para o café da tarde de dois clientes.', 45, [ITEM.cheeseBread, ITEM.cornCake], PICK_PADARIA),
+    lot('pastelCaldo', 'Pastel e caldo de cana', 'Pastel crocante e caldo de cana gelado, para clientes diferentes.', 55, [ITEM.pastel, ITEM.cane], PICK_LANCH),
+    lot('aniversario', 'Pedido de aniversário', 'O bolo e os docinhos de uma festa. Cuidado com o glacê!', 80, [ITEM.bdayCake, ITEM.sweets], PICK_PADARIA, { special: true }),
   ],
   // Bairro 5 — Ofício (lotes de 3)
   [
-    lot('pizza', 'Noite da pizza', 'Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 58, [ITEM.pizzaCal, ITEM.pizzaCheese, ITEM.soda], PICK_LANCH),
-    lot('padaria', 'Encomendas da Padaria', 'Sonho, pão e bolo para três casas diferentes.', 55, [ITEM.sonho, ITEM.bread, ITEM.cake], PICK_PADARIA),
-    lot('sorvetes', 'Sorvetes da Sorveteria', 'Só dois pedidos, mas corra antes que derretam!', 44, [ITEM.acai, ITEM.popsicle], PICK_SORV),
+    lot('pizza', 'Noite da pizza', 'Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 65, [ITEM.pizzaCal, ITEM.pizzaCheese, ITEM.soda], PICK_LANCH),
+    lot('padaria', 'Encomendas da Padaria', 'Sonho, pão e bolo para três casas diferentes.', 60, [ITEM.sonho, ITEM.bread, ITEM.cake], PICK_PADARIA),
+    lot('sorvetes', 'Sorvetes da Sorveteria', 'Só dois pedidos, mas corra antes que derretam!', 50, [ITEM.acai, ITEM.popsicle], PICK_SORV),
     lot('rush', 'Hora do rush', 'O pedido grande do dia: três clientes com fome esperando.', 90, [ITEM.burger, ITEM.pizza, ITEM.pastel], PICK_LANCH, { special: true }),
   ],
   // Bairro 6 — Mirante (retirada no portão da Dona Cotinha)
   [
-    lot('marmitas', 'Marmitas da Dona Cotinha', 'A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 60, [ITEM.boxChicken, ITEM.boxBeef, ITEM.juice], PICK_COTINHA),
-    lot('sopa', 'Sopa de inverno', 'Sopa quentinha e pão caseiro para os dias frios.', 58, [ITEM.soupVeg, ITEM.soupGreen, ITEM.homeBread], PICK_COTINHA),
-    lot('feijoada', 'Feijoada de sábado', 'Feijoada caprichada e a couve com farofa, para dois clientes no sábado.', 50, [ITEM.feijoada, ITEM.kale], PICK_COTINHA),
-    lot('almocoPredio', 'Almoço do prédio', 'Três marmitas para moradores dos prédios. Haja elevador!', 95, [ITEM.boxChicken, ITEM.boxFish, ITEM.boxVeg], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
+    lot('marmitas', 'Marmitas da Dona Cotinha', 'A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 70, [ITEM.boxChicken, ITEM.boxBeef, ITEM.juice], PICK_COTINHA),
+    lot('sopa', 'Sopa de inverno', 'Sopa quentinha e pão caseiro para os dias frios.', 65, [ITEM.soupVeg, ITEM.soupGreen, ITEM.homeBread], PICK_COTINHA),
+    lot('feijoada', 'Feijoada de sábado', 'Feijoada caprichada e a couve com farofa, para dois clientes no sábado.', 60, [ITEM.feijoada, ITEM.kale], PICK_COTINHA),
+    lot('almocoPredio', 'Almoço do prédio', 'Três marmitas para moradores dos prédios. Haja elevador!', 105, [ITEM.boxChicken, ITEM.boxFish, ITEM.boxVeg], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
   ],
   // Bairro 7 — Altitude (van do Correio Ipê)
   [
-    chain('predios', 'Encomendas dos prédios', 'Uma encomenda para um morador dos prédios residenciais.', 'encomenda', 50, { pick: kindIs('apt'), icon: '🏢' }),
-    chain('malote', 'Malote do comércio', 'O malote de um dos comércios do bairro.', 'encomenda', 55, { pick: kindIs('shop'), icon: '💼' }),
-    chain('registradas', 'Cartas registradas', 'Cartas que precisam ser entregues em mãos, numa das casas.', 'carta', 48, { pick: kindIs('house') }),
-    chain('transito', 'Atravessando o trânsito', 'O destinatário mora do outro lado de um engarrafamento. Ache o caminho!', 'encomenda', 85,
+    chain('predios', 'Encomendas dos prédios', 'Uma encomenda para um morador dos prédios residenciais.', 'encomenda', 70, { pick: kindIs('apt'), icon: '🏢' }),
+    chain('malote', 'Malote do comércio', 'O malote de um dos comércios do bairro.', 'encomenda', 80, { pick: kindIs('shop'), icon: '💼' }),
+    chain('registradas', 'Cartas registradas', 'Cartas que precisam ser entregues em mãos, numa das casas.', 'carta', 70, { pick: kindIs('house') }),
+    chain('transito', 'Atravessando o trânsito', 'O destinatário mora do outro lado de um engarrafamento. Ache o caminho!', 'encomenda', 115,
       { special: true, pick: (h, i) => !!i.acrossJam || (!!i.tags && i.tags.has('jam:across')), fallback: kindIs('apt'), icon: '🚦' }),
   ],
   // Bairro 8 — Ápice
   [
-    chain('casas', 'Encomendas para casas', 'Encomendas para uma das casas entre os prédios.', 'encomenda', 52, { pick: kindIs('house'), icon: '🏠' }),
-    chain('alto', 'Entrega no alto', 'Uma encomenda para os prédios de nove andares.', 'encomenda', 58, { pick: kindIs('apt'), icon: '🏙️' }),
-    chain('lojas', 'Reposição das lojas', 'Mercadoria para repor o estoque de um comércio.', 'encomenda', 55, { pick: kindIs('shop'), icon: '🏪' }),
-    chain('posto', 'Coleta no posto', 'Busque uma encomenda com o frentista do posto e depois ache o destinatário.', 'encomenda', 92,
+    chain('casas', 'Encomendas para casas', 'Encomendas para uma das casas entre os prédios.', 'encomenda', 75, { pick: kindIs('house'), icon: '🏠' }),
+    chain('alto', 'Entrega no alto', 'Uma encomenda para os prédios de nove andares.', 'encomenda', 85, { pick: kindIs('apt'), icon: '🏙️' }),
+    chain('lojas', 'Reposição das lojas', 'Mercadoria para repor o estoque de um comércio.', 'encomenda', 80, { pick: kindIs('shop'), icon: '🏪' }),
+    chain('posto', 'Coleta no posto', 'Busque uma encomenda com o frentista do posto e depois ache o destinatário.', 'encomenda', 130,
       { special: true, pickup: { type: 'gas', label: 'Posto', where: 'com o frentista do posto' }, icon: '⛽' }),
   ],
   // Bairro 9 — Encostas
   [
-    chain('baixa', 'Parte baixa', 'Uma encomenda para a parte baixa do bairro.', 'encomenda', 55, { pick: (h, i) => i.row <= 3 }),
-    chain('alta', 'Parte alta', 'Suba a ladeira: o destinatário mora no alto.', 'encomenda', 62, { pick: tagIs('loc:top'), clueTag: 'loc:top', icon: '⛰️' }),
-    chain('ladeira', 'Perto da ladeira', 'O destinatário mora perto de uma das ladeiras.', 'encomenda', 58, { pick: tagIs('loc:ramp'), clueTag: 'loc:ramp' }),
-    chain('escadaria', 'Pela escadaria', 'A casa fica junto da escadaria: a última parte é a pé.', 'encomenda', 98,
+    chain('baixa', 'Parte baixa', 'Uma encomenda para a parte baixa do bairro.', 'encomenda', 85, { pick: (h, i) => i.row <= 3 }),
+    chain('alta', 'Parte alta', 'Suba a ladeira: o destinatário mora no alto.', 'encomenda', 95, { pick: tagIs('loc:top'), clueTag: 'loc:top', icon: '⛰️' }),
+    chain('ladeira', 'Perto da ladeira', 'O destinatário mora perto de uma das ladeiras.', 'encomenda', 85, { pick: tagIs('loc:ramp'), clueTag: 'loc:ramp' }),
+    chain('escadaria', 'Pela escadaria', 'A casa fica junto da escadaria: a última parte é a pé.', 'encomenda', 140,
       { special: true, pick: tagIs('loc:stairs'), clueTag: 'loc:stairs', foot: true }),
   ],
   // Nível 10 — Veneza (lancha)
   [
-    chain('canal', 'Encomendas pelo canal', 'Navegue pelos canais e siga as pistas dos moradores.', 'encomenda', 60, { icon: '🛥️' }),
-    chain('rialto', 'Perto da Rialto', 'O destinatário mora perto da Ponte de Rialto.', 'encomenda', 66, { pick: tagIs('loc:rialto'), clueTag: 'loc:rialto', icon: '🌉' }),
-    chain('cafe', 'Perto do café', 'Uma encomenda para uma casa perto do café.', 'encomenda', 64, { pick: tagIs('loc:cafe'), clueTag: 'loc:cafe', icon: '🍝' }),
-    chain('caffe', 'Encomenda do Caffè', 'Atraque, busque a encomenda a pé no Caffè e depois ache o destinatário.', 'encomenda', 105,
+    chain('canal', 'Encomendas pelo canal', 'Navegue pelos canais e siga as pistas dos moradores.', 'encomenda', 90, { icon: '🛥️' }),
+    chain('rialto', 'Perto da Rialto', 'O destinatário mora perto da Ponte de Rialto.', 'encomenda', 100, { pick: tagIs('loc:rialto'), clueTag: 'loc:rialto', icon: '🌉' }),
+    chain('cafe', 'Perto do café', 'Uma encomenda para uma casa perto do café.', 'encomenda', 95, { pick: tagIs('loc:cafe'), clueTag: 'loc:cafe', icon: '🍝' }),
+    chain('caffe', 'Encomenda do Caffè', 'Atraque, busque a encomenda a pé no Caffè e depois ache o destinatário.', 'encomenda', 150,
       { special: true, pickup: { type: 'cafe', label: 'Caffè', where: 'na porta do Caffè', foot: true }, icon: '☕' }),
   ],
   // Bairro 11 — Travessia
   [
-    chain('oeste', 'Lado oeste', 'Uma encomenda para o lado oeste do canal.', 'encomenda', 64, { pick: tagIs('side:west'), clueTag: 'side:west' }),
-    chain('leste', 'Lado leste', 'Uma encomenda para o lado leste do canal.', 'encomenda', 64, { pick: tagIs('side:east'), clueTag: 'side:east' }),
-    chain('galpoes', 'Galpões', 'Uma carga para um dos galpões do bairro.', 'encomenda', 70, { pick: kindIs('ware'), icon: '🏭' }),
-    chain('gemeas', 'As gêmeas', 'A encomenda é para uma das casas gêmeas. Confira o lado do canal!', 'encomenda', 110,
+    chain('oeste', 'Lado oeste', 'Uma encomenda para o lado oeste do canal.', 'encomenda', 100, { pick: tagIs('side:west'), clueTag: 'side:west' }),
+    chain('leste', 'Lado leste', 'Uma encomenda para o lado leste do canal.', 'encomenda', 100, { pick: tagIs('side:east'), clueTag: 'side:east' }),
+    chain('galpoes', 'Galpões', 'Uma carga para um dos galpões do bairro.', 'encomenda', 110, { pick: kindIs('ware'), icon: '🏭' }),
+    chain('gemeas', 'As gêmeas', 'A encomenda é para uma das casas gêmeas. Confira o lado do canal!', 'encomenda', 165,
       { special: true, pick: (h, i) => !!i.twin, clueTag: tagWith('side:'), icon: '🏘️' }),
   ],
   // Bairro 12 — Trilhos
   [
-    chain('paradas', 'Perto das paradas', 'O destinatário mora perto de uma parada do bonde.', 'encomenda', 70, { pick: tagStarts('loc:stop'), clueTag: tagWith('loc:stop'), icon: '🚏' }),
-    chain('galpoesLinha', 'Galpões da linha', 'Uma carga para um dos galpões perto dos trilhos.', 'encomenda', 74, { pick: kindIs('ware'), icon: '🏭' }),
-    chain('casasTrilhos', 'Casas entre os trilhos', 'Uma encomenda para uma das casas do bairro.', 'encomenda', 68, { pick: kindIs('house'), icon: '🏠' }),
-    chain('coletaParada', 'Coleta na parada', 'Busque a encomenda a pé numa parada do bonde e depois ache o destinatário.', 'encomenda', 120,
+    chain('paradas', 'Perto das paradas', 'O destinatário mora perto de uma parada do bonde.', 'encomenda', 110, { pick: tagStarts('loc:stop'), clueTag: tagWith('loc:stop'), icon: '🚏' }),
+    chain('galpoesLinha', 'Galpões da linha', 'Uma carga para um dos galpões perto dos trilhos.', 'encomenda', 115, { pick: kindIs('ware'), icon: '🏭' }),
+    chain('casasTrilhos', 'Casas entre os trilhos', 'Uma encomenda para uma das casas do bairro.', 'encomenda', 105, { pick: kindIs('house'), icon: '🏠' }),
+    chain('coletaParada', 'Coleta na parada', 'Busque a encomenda a pé numa parada do bonde e depois ache o destinatário.', 'encomenda', 175,
       { special: true, pickup: { type: 'stop', label: 'Parada do bonde', where: 'numa parada do bonde', foot: true }, icon: '🚋' }),
   ],
 ];
@@ -155,38 +162,96 @@ export function acrossJamSlots(jammed, grid) {
   return (jammed || []).map(s => s + grid).filter(s => s < grid * grid);
 }
 
-/** Dinheiro inteiro como "R$ 40" (milhar com ponto: "R$ 1.250"). */
+/** Número inteiro com milhar em ponto ("1.250"). */
+export const formatCoins = n => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+/** Dinheiro do jogo em moedas: "40 moedas", "1 moeda", "1.250 moedas". */
 export function formatMoney(n) {
-  const v = Math.round(+n || 0), s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return (v < 0 ? '−' : '') + 'R$ ' + s;
+  const v = Math.round(+n || 0);
+  return formatCoins(v) + (Math.abs(v) === 1 ? ' moeda' : ' moedas');
+}
+export const money = formatMoney;
+/** Versão curta para lugares pequenos: "🪙 40". */
+export const moneyShort = n => '🪙 ' + formatCoins(n);
+
+// ---------------- economia: curva dos fretes e projeção dos Bairros 13–24 ----------------
+/** f(N) = a + b·(N − 1), N = número do bairro (1..24); especial = special·f(N). */
+export const FEE_CURVE = { a: 27.5, b: 7.5, special: 1.6 };
+export const feeCurve = N => FEE_CURVE.a + FEE_CURVE.b * (N - 1);
+const round5 = x => Math.round(x / 5) * 5;
+/** PROJEÇÃO (não é jogável): fretes que os Bairros 13–24 teriam com a mesma curva e a estrutura dos Bairros 4–12
+ *  (3 normais em ±5% de f(N) e 1 especial). Só para o documento da economia e os testes. */
+export const JOB_PROJECTION = Array.from({ length: 12 }, (_, k) => {
+  const N = 13 + k, f = feeCurve(N);
+  return { level: N - 1, N, f, normals: [0.95, 1, 1.05].map(m => round5(f * m)), special: round5(FEE_CURVE.special * f), projection: true };
+});
+
+/** Tabela da economia por bairro (1..24): reais (1–12, do catálogo JOBS) e projetados (13–24, JOB_PROJECTION).
+ *  min = caminho mínimo sem repetir (B1–3 os 2 serviços; B4+ 2 normais diferentes pela média + o especial);
+ *  all = todos os serviços uma vez; acc/accAll = acumulados. */
+export function economyTable() {
+  const rows = [];
+  let acc = 0, accAll = 0;
+  for (let N = 1; N <= 24; N++) {
+    let normals, special = null, real = N - 1 <= JOB_LAST;
+    if (real) { const list = JOBS[N - 1]; normals = list.filter(j => !j.special).map(j => j.fee); const sp = list.find(j => j.special); special = sp ? sp.fee : null; }
+    else { const p = JOB_PROJECTION[N - 13]; normals = p.normals.slice(); special = p.special; }
+    const avg = normals.reduce((s, x) => s + x, 0) / normals.length;
+    const min = special === null ? normals.reduce((s, x) => s + x, 0) : 2 * avg + special;
+    const all = normals.reduce((s, x) => s + x, 0) + (special || 0);
+    acc += min; accAll += all;
+    rows.push({ N, level: N - 1, real, f: feeCurve(N), normals, special, min, all, acc, accAll });
+  }
+  return rows;
 }
 
 // ---------------- save (singleton do módulo) ----------------
 const freshEvents = () => ({ bitehop: { granted: false, seen: false }, ipe: { granted: false, seen: false, keySeen: false } });
-const fresh = () => ({ v: 1, wallet: 0, done: {}, events: freshEvents() });
+// v 2: owned = compras do Shop { itemId: preço pago } (no mesmo objeto da carteira: compra e desconto numa gravação só)
+const fresh = () => ({ v: 2, wallet: 0, done: {}, events: freshEvents(), owned: {} });
 let S = null;
+/** Migração v2 (uma vez): o que estava EQUIPADO no Shop antigo (roda, bagageiro, estampa ≠ 0) vira comprado. Prévias nunca. */
+function migrateOwned(owned) {
+  let e = null, n = 0;
+  try { e = JSON.parse(localStorage.getItem(EQUIP_KEY) || 'null'); } catch (x) { e = null; }
+  if (!e || typeof e !== 'object') return 0;
+  for (const [field, slot] of [['wheel', 'wheel'], ['rack', 'cargo'], ['decal', 'decal']]) {
+    const v = e[field];
+    if (!Number.isInteger(v) || v <= 0) continue;
+    const it = itemById(`${slot}:${v}`);
+    if (it && owned[it.id] === undefined) { owned[it.id] = it.price; n++; }
+  }
+  return n;
+}
 function load() {
   const s = fresh();
-  try {
-    const raw = JSON.parse(localStorage.getItem(JOBS_KEY) || 'null');
-    if (raw && typeof raw === 'object') {
-      s.wallet = Math.max(0, Math.round(+raw.wallet || 0));
-      if (raw.done && typeof raw.done === 'object') {
-        for (const [k, v] of Object.entries(raw.done)) {
-          if (Array.isArray(v) && /^\d+$/.test(k)) s.done[k] = [...new Set(v.filter(x => typeof x === 'string'))];   // (ids desconhecidos ficam guardados, mas não contam)
-        }
+  let raw = null, bad = false;
+  try { raw = JSON.parse(localStorage.getItem(JOBS_KEY) || 'null'); } catch (e) { bad = true; }   // (corrompido: começa do zero, nada é gravado até o próximo commit/compra)
+  if (raw && typeof raw === 'object') {
+    s.wallet = Math.max(0, Math.round(+raw.wallet || 0));
+    if (raw.done && typeof raw.done === 'object') {
+      for (const [k, v] of Object.entries(raw.done)) {
+        if (Array.isArray(v) && /^\d+$/.test(k)) s.done[k] = [...new Set(v.filter(x => typeof x === 'string'))];   // (ids desconhecidos ficam guardados, mas não contam)
       }
-      const ev = raw.events || {};
-      for (const name of Object.keys(s.events)) for (const f of Object.keys(s.events[name])) s.events[name][f] = !!(ev[name] && ev[name][f]);
     }
-  } catch (e) { /* save corrompido: começa do zero (nada é gravado até o próximo commit) */ }
+    const ev = raw.events || {};
+    for (const name of Object.keys(s.events)) for (const f of Object.keys(s.events[name])) s.events[name][f] = !!(ev[name] && ev[name][f]);
+    if (raw.owned && typeof raw.owned === 'object') {
+      for (const [id, p] of Object.entries(raw.owned)) if (typeof id === 'string' && id.includes(':')) s.owned[id] = Math.max(0, Math.round(+p || 0));   // (ids futuros ficam guardados)
+    }
+  }
+  const old = raw && typeof raw === 'object' ? (+raw.v || 1) : 0;
+  if (!bad && old < 2) {
+    const n = migrateOwned(s.owned);
+    S = s;
+    if (old || n) save();                         // (save novo sem nada para migrar: nada a gravar)
+  }
   return s;
 }
 const state = () => (S || (S = load()));
 let saveOk = true;
-/** Um único setItem: marca o serviço e credita o valor juntos (atômico). */
+/** Um único setItem: marca o serviço e credita o valor juntos (atômico); na compra, registra e desconta juntos. */
 function save() {
-  try { localStorage.setItem(JOBS_KEY, JSON.stringify(state())); saveOk = true; } catch (e) { saveOk = false; }
+  try { localStorage.setItem(JOBS_KEY, JSON.stringify(S || state())); saveOk = true; } catch (e) { saveOk = false; }
 }
 
 const jobOf = (l, id) => (isJobLevel(l) ? JOBS[l].find(j => j.id === id) || null : null);
@@ -219,7 +284,7 @@ function list(l) {
 
 // quem precisa saber das mudanças (career.js: aviso de bairro desbloqueado; mapa: carteira/cargo)
 const listeners = new Set();
-/** fn({ type: 'commit' | 'dev' | 'reset', res? }); devolve a função que cancela. */
+/** fn({ type: 'commit' | 'buy' | 'dev' | 'reset', res? }); devolve a função que cancela. */
 export function onJobsChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 const emit = ev => { for (const fn of [...listeners]) { try { fn(ev); } catch (e) { console.error(e); } } };
 // career.js informa a regra completa de desbloqueio (any: com a liberação de teste; natural: sem ela)
@@ -290,6 +355,40 @@ export function createJobs() {
     /** Descarta a tentativa (Voltar, reinício, saída antes da última entrega). */
     abort() { run = null; },
 
+    // ---- compras do Shop ----
+    /** Compra atômica: verifica, debita e registra numa única gravação. Idempotente (já comprado → { ok, already }, sem debitar).
+     *  O preço vem SEMPRE do catálogo (shopCatalog.js); `price` é ignorado. Opção grátis → { ok, free } (nada é gravado);
+     *  id fora do catálogo → { ok: false, reason: 'bad' } (nada é gravado).
+     *  Sem saldo → { ok: false, reason: 'funds', missing }. Devolve também wallet (saldo depois). */
+    buy(id, price) {
+      const s = state();
+      const it = itemById(id), p = parseItemId(id);
+      if (!id || typeof id !== 'string' || !p) return { ok: false, reason: 'bad', wallet: s.wallet };
+      if (s.owned[id] !== undefined) return { ok: true, already: true, id, price: s.owned[id], wallet: s.wallet };
+      if (!it && isFreeOption(p.slot, p.value)) return { ok: true, free: true, id, price: 0, wallet: s.wallet };
+      if (!it) return { ok: false, reason: 'bad', wallet: s.wallet };              // (fora do catálogo: nunca vale o preço de quem chama)
+      const cost = it.price;
+      if (s.wallet < cost) return { ok: false, reason: 'funds', missing: cost - s.wallet, price: cost, wallet: s.wallet };
+      s.wallet -= cost; s.owned[id] = cost;
+      save();
+      const res = { ok: true, id, price: cost, wallet: s.wallet, saved: saveOk };
+      emit({ type: 'buy', res });
+      return res;
+    },
+    /** O item é do jogador (comprado, ou grátis em geral: cores, original, sem carga, Padrão, Caixas, Sem estampa…)? */
+    owns(id) {
+      if (state().owned[id] !== undefined) return true;
+      const p = parseItemId(id);
+      return !!p && !itemById(id) && isFreeOption(p.slot, p.value);
+    },
+    /** Compras (cópia): { itemId: preço pago }. */
+    owned() { return { ...state().owned }; },
+    /** Quanto falta para comprar (0 = dá). */
+    missing(price) { return Math.max(0, Math.round(+price || 0) - state().wallet); },
+    /** Valor gasto no Shop e o total do catálogo (para a interface). */
+    spent() { return Object.values(state().owned).reduce((s, x) => s + x, 0); },
+    catalogTotal: CATALOG_TOTAL,
+
     /** Eventos do cargo (cópia): { bitehop: { granted, seen }, ipe: { granted, seen, keySeen } }. */
     get events() { return JSON.parse(JSON.stringify(state().events)); },
     /** Aviso/cena vista: markSeen('bitehop'), markSeen('ipe'), markSeen('ipe', 'keySeen'). */
@@ -300,8 +399,8 @@ export function createJobs() {
     },
 
     // ---- painel do cadeado (desenvolvimento): nada é pago ----
-    /** Zera serviços, carteira e eventos. */
-    reset() { S = fresh(); run = null; save(); emit({ type: 'reset' }); },
+    /** Zera serviços, carteira e eventos. As compras do Shop (owned) ficam: cosmético não é progressão. */
+    reset() { const owned = { ...state().owned }; S = fresh(); S.owned = owned; run = null; save(); emit({ type: 'reset' }); },
     /** on: todos os serviços do bairro l concluídos (sem pagar; eventos do cargo concedidos já vistos, a chave da van não);
      *  off: todos incompletos (e o evento daquele bairro revogado). */
     setLevelDone(l, on) {
@@ -315,7 +414,7 @@ export function createJobs() {
     },
     /** Relê o save do navegador (testes). */
     reload() { S = null; state(); },
-    formatMoney,
+    formatMoney, money: formatMoney,
   };
   return api;
 }

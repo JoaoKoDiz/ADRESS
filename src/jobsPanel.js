@@ -2,7 +2,7 @@
 // serviços do bairro (nome, descrição, pedidos do lote com ícones, frete e estado); o jogador escolhe um e a partida começa.
 // Teclado: ↑↓ (ou W/S, ←→/A/D) escolhem, E/Enter/Espaço aceitam, Esc volta. Mouse/toque: toque seleciona, "Aceitar" começa.
 // Com o painel aberto nenhuma tecla chega ao jogo (o mapa fica parado atrás).
-import { JOBS, CARGO, ROLE_NAME, vehicleFor, vehicleWord, isJobLevel, formatMoney, JOB_LAST } from './jobs.js';
+import { JOBS, CARGO, ROLE_NAME, vehicleFor, vehicleWord, isJobLevel, formatMoney, formatCoins, JOB_LAST } from './jobs.js';
 import { LEVEL_NAMES } from './missions.js';
 
 const ORANGE = '#ff7a1a';
@@ -30,7 +30,8 @@ const CSS = `
 .jobs-wallet { flex: none; display: flex; flex-direction: column; align-items: flex-end; padding: .35em .95em; border-radius: 14px;
   background: #3a2a1a; color: #fff3d6; box-shadow: 0 3px 0 #1d140c; }
 .jobs-wallet span { font-size: clamp(10px, .85vw, 12px); font-weight: 800; letter-spacing: .12em; opacity: .8; }
-.jobs-wallet b { font-size: clamp(18px, 1.7vw, 26px); font-weight: 900; color: #ffd45c; line-height: 1.1; }
+.jobs-wallet b { font-size: clamp(18px, 1.7vw, 26px); font-weight: 900; color: #ffd45c; line-height: 1.1; white-space: nowrap; }
+.jobs-wallet b small { font-size: .58em; font-weight: 800; letter-spacing: .03em; color: #ffe9b0; }
 /* objetivo do bairro */
 .jobs-goal { display: flex; align-items: center; gap: .7em; padding: .5em .9em; border-radius: 12px; background: #ffe7bf;
   font-weight: 700; font-size: clamp(13px, 1.15vw, 17px); color: #5a3c1e; }
@@ -61,7 +62,8 @@ const CSS = `
 .job-state { margin-top: .4em; font-weight: 800; font-size: clamp(12px, 1vw, 14px); }
 .job-fee { display: flex; flex-direction: column; align-items: center; min-width: 4.6em; padding: .3em .6em; border-radius: 12px; background: #fff3d6; border: 2px solid #ecd3a3; }
 .job-fee small { font-size: clamp(9px, .8vw, 11px); font-weight: 800; letter-spacing: .14em; color: #8a6a44; }
-.job-fee b { font-size: clamp(17px, 1.6vw, 24px); font-weight: 900; color: #2e8048; white-space: nowrap; }
+.job-fee b { font-size: clamp(17px, 1.6vw, 24px); font-weight: 900; color: #2e8048; white-space: nowrap; line-height: 1.1; }
+.job-fee small.u { letter-spacing: .04em; font-weight: 700; }
 /* estados */
 .job-card.done .job-state { color: #2e8048; }
 .job-card.done .job-ico::after { content: '✔'; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
@@ -187,7 +189,7 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
       <div class="jobs-goal"></div>
       <div class="jobs-list"></div>
       <div class="jobs-foot"><div class="jobs-note"><span class="keys"><b>↑</b><b>↓</b> Escolher · <b>E</b> Aceitar · <b>Esc</b> Voltar</span>
-          <span class="pay"><span class="lg">O frete é pago quando o serviço é concluído; quem sai no meio não recebe.</span><span class="sh">Frete pago ao concluir; quem sai no meio não recebe.</span></span></div>
+          <span class="pay"><span class="lg">O frete é pago em moedas quando o serviço é concluído; quem sai no meio não recebe.</span><span class="sh">Frete pago ao concluir; quem sai no meio não recebe.</span></span></div>
         <button type="button" class="jobs-btn jobs-back">← Voltar</button><button type="button" class="jobs-btn jobs-go">Aceitar serviço</button></div>
     </div>`;
   document.body.appendChild(el);
@@ -220,7 +222,7 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
       <div class="job-main"><div class="job-name">${esc(j.name)}${j.special ? '<span class="job-tag">★ ESPECIAL</span>' : ''}</div>
         <div class="job-desc">${esc(j.desc)}</div><div class="job-meta">${chips.join('')}</div>
         ${state ? `<div class="job-state">${state}</div>` : ''}</div>
-      <div class="job-fee"><small>FRETE</small><b>${formatMoney(j.fee)}</b></div>
+      <div class="job-fee" title="${formatMoney(j.fee)}"><small>FRETE</small><b>${formatCoins(j.fee)}</b><small class="u">moedas</small></div>
     </button>`;
   }
   function goalHtml(l) {
@@ -244,7 +246,7 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
     brandEl.innerHTML = B.svg + `<span>${B.name}</span>`;
     titleEl.textContent = `${TITLE(l)}${LEVEL_NAMES[l] ? ' · ' + LEVEL_NAMES[l].toUpperCase() : ''}`;
     roleEl.textContent = `${VEH_ICON[kind]} ${ROLE_NAME[kind]} · de ${vehicleWord(l)}`;
-    walletEl.textContent = formatMoney(jobs.wallet);
+    walletEl.innerHTML = `${formatCoins(jobs.wallet)} <small>${jobs.wallet === 1 ? 'moeda' : 'moedas'}</small>`;
     entries = jobs.list(l);
     if (sel >= entries.length) sel = 0;
     goalEl.innerHTML = goalHtml(l);

@@ -56,7 +56,8 @@ import { createTrolley } from './trolley.js';
 import honkUrl from '../assets/snd-carhonk.mp3';
 import driveUrl from '../assets/snd-drive.mp3';
 import trainProblemUrl from '../assets/train-problem.mp3';
-import { buildVeniceLot, buildBoat, buildBoatNpc, VEN_X0, VEN_X1, VEN_Z0, VEN_Z1 } from './models/venice.js';
+import { buildVeniceLot, buildBoat, buildBoatNpc, applyBoatLook, VEN_X0, VEN_X1, VEN_Z0, VEN_Z1 } from './models/venice.js';
+import { setLast as setLastVehicle } from './vehicleLooks.js';
 import { buildAptLot, APT_ROOF, aptRoofHeight, aptRoofY, APT_BUILD } from './models/apt.js';
 import { buildFutLot, futRoofHeight } from './models/fut.js';
 import { createHintArrow } from './hint.js';
@@ -430,8 +431,11 @@ const van = createVan(world.scene);
 van.onSound = (ev, k, front) => { if (ev === 'hoof' && state === 'drive' && !heli.flying) audio.hoof(k, front); };   // cascos do cavalo (Bairro 24)
 // Nível 12 (Veneza): a van vira a lancha de entregas (aparência fixa; o casco do veículo — van, bicicleta ou moto — fica escondido)
 const boat = buildBoat(); boat.visible = false; van.object.add(boat);
+van.audio = audio;                                       // buzina (B / botão Buzina): o som equipado do veículo atual
+van.onLooks = L => applyBoatLook(boat, L.boat);           // visual salvo da lancha (Shop): aplicado sempre que o visual muda
+if (van.looks) applyBoatLook(boat, van.looks.boat);
 let boatOn = false, boatT = 0;
-function setBoatMode(on) { unmoor(); leftPier = null; boatOn = on; boat.visible = on; van.hideHull(on); }
+function setBoatMode(on) { unmoor(); leftPier = null; boatOn = on; boat.visible = on; van.hideHull(on); if (on) applyBoatLook(boat, van.looks ? van.looks.boat : null); }
 // Atracar (Veneza): parada devagar perto de um píer, a lancha encosta sozinha ao lado dele, a corda liga o poste a um
 // cunho na lancha e o balanço fica maior; W/S (acelerar ou ré) solta a corda e devolve o controle.
 let moored = null, moorK = 0;
@@ -1145,8 +1149,8 @@ const title = createTitle({
   onBack: () => goBack(),                                      // Voltar do próprio painel (fica embaixo do logo)
   onSettings: () => { if (state === 'title') settings.open(); },   // Configurações (volume, tela cheia, controles)
 });
-// Shop (painel Jogar): cores da van e do personagem; o resto ainda não está à venda
-const shop = createShop();
+// Shop (painel Jogar): peças e cores por veículo (Veículos) e do personagem (Personagem); compras pelo saldo dos serviços
+const shop = createShop({ audio });
 function openShop() { shop.open(); setState('shop'); }
 // Livre: seleção do bairro (todas as miniaturas na tela; setas escolhem, E joga). Depois o helicóptero decola.
 const levelSelect = createLevelSelect(l => confirmLevel(l), i => { if (i === 0) startExtra(); else if (i === 3 && battleTest()) startBattle(flagOn(BATTLE_PLUS_KEY) ? { step: 17 } : {}); });   // (o 2º, liberado depois do 1º, ainda é espaço reservado)   // (o 1º cartão da página dos extras: introdução do extra 1)
@@ -1304,6 +1308,7 @@ function syncVehicle(kind) {
   if (local) kind = jobLevel() ? vehicleFor(careerLevel) : LOCAL_VEHICLE[neighborhood] || 'van';
   const first = !van.isBuilt(kind);                     // (o veículo é montado na 1ª vez: compila logo, ainda no fade)
   van.setVehicle(kind); van.setCargo(null); cargoKey = '';
+  if (local) setLastVehicle(boatOn ? 'boat' : kind);    // (Shop: o último veículo dirigido; Veneza = a lancha)
   van.setDust(local && kind === 'van' && neighborhood === 'work8');   // Bairro 21 (Operário): poeira na van, só lá
   game.setVehicle(kind);                                // (falas fora dos serviços: "lembro do trenó"…; a van não muda nada)
   missileHatch.position.set(van.hatch[0], van.hatch[1], 0);
@@ -1605,6 +1610,8 @@ function goBack() {
   if (state === 'title' && title.visible && title.screen === 'play' && !title.starting) {
     if (titleDriver) titleDriver.stop();
     title.show('home');
+  } else if (state === 'shop' && shop.back()) {
+    // (fechou só o seletor de veículo)
   } else if (state === 'shop') {
     shop.close();
     if (titleDriver) titleDriver.refit();                // a van pode ter mudado (bagageiro alto): reenquadra
@@ -3335,7 +3342,8 @@ function update(dt, t) {
           }
         }
       }
-      if (free && input.heli()) heli.toggle();
+      if (free && input.heli()) { heli.toggle(); if (heli.on) setLastVehicle('heli'); }
+      if (input.horn() && !approachLock()) van.horn(heli.flying ? 'heli' : boatOn ? 'boat' : undefined);   // B: buzina (no ar, a do helicóptero; em Veneza, a da lancha)
       { const ghost = free && (menu.unstoppable || heli.high), serraFree = !ghost && hasSerra() && (heli.flying || onSerra(van.x, van.z));
         van.setGhost(ghost || serraFree, ghost && menu.unstoppable ? null : ghost ? heliTall(van.object.position.y) : solidsNoSerra()); }
       if (heli.landed) van.stop();                // pousado no teto: parado até decolar (H)
@@ -3764,6 +3772,7 @@ function touchFrame() {
     case 'drive':
       joystick = true; look = true;
       if (approachLock()) break;                                     // aproximação da igreja: só a direção
+      A('buzina', 'KeyB', 'Buzina', 'horn');
       if (heli.landed) { A('decolar', 'KeyH', 'Decolar', 'takeoff'); missile(); if (roofUnderVan()) A('sair', 'KeyL', 'Descer no terraço', 'walk'); }
       else if (heli.on) { A('altura', 'Space', 'Subir', 'up', true); A('altura', 'ShiftLeft', 'Descer', 'down', true); A('pousar', 'KeyH', 'Pousar', 'land'); missile(); }   // ▲ em cima, ▼ embaixo (um controle só)
       else { A('sair', 'KeyL', `Descer ${vDa()}`, 'walk'); if (gameMode === 'free') { A('heli', 'KeyH', 'Helicóptero', 'heli'); missile(); } }
@@ -3852,10 +3861,10 @@ function updateHUD() {
       : heli.landed
       ? 'POUSADO NO PRÉDIO  ·  H: decolar' + (roofUnderVan() ? '  ·  L: descer na laje' : '') + fKey
       : heli.on
-      ? 'HELICÓPTERO  ·  W/S: frente e ré  ·  A/D: girar  ·  Espaço: subir  ·  Shift: descer  ·  H: pousar' + fKey
+      ? 'HELICÓPTERO  ·  W/S: frente e ré  ·  A/D: girar  ·  Espaço: subir  ·  Shift: descer  ·  H: pousar  ·  B: buzina' + fKey
       : rig.mode === 'chase'
-      ? 'W / ↑: acelerar  ·  S / ↓: frear e ré  ·  A D / ← →: virar  ·  E: entregar' + qKey + '  ·  C: bairro  ·  T: dica' + extraKeys
-      : 'WASD / Setas: dirigir  ·  E: entregar' + qKey + '  ·  C: câmera  ·  T: dica' + extraKeys, 'muted');
+      ? 'W / ↑: acelerar  ·  S / ↓: frear e ré  ·  A D / ← →: virar  ·  E: entregar' + qKey + '  ·  C: bairro  ·  T: dica  ·  B: buzina' + extraKeys
+      : 'WASD / Setas: dirigir  ·  E: entregar' + qKey + '  ·  C: câmera  ·  T: dica  ·  B: buzina' + extraKeys, 'muted');
     if ((state === 'drive' || state === 'walk') && wsStory.objective()) hud.setMain(wsStory.objective(), 'clue');   // atividade da oficina no lugar da pista
     else if ((state === 'drive' || state === 'walk') && hint.active && !hint.landed) hud.setMain('Olha a dica caindo do céu!', 'ring');
     else if (state === 'ring') hud.setMain('Ding-dong… 🔔', 'ring');

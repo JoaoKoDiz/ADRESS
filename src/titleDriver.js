@@ -95,6 +95,8 @@ export function createTitleDriver(container, audio) {
     /** Testes: avança n quadros de dt segundos. */
     /** Testes: o motorista sentado (juntas e malhas). */
     _seated: seated,
+    /** Testes: a van da tela inicial (recebe o visual salvo da van, como as outras). */
+    get _van() { return van; },
     /** Testes: renderiza de outro ponto de vista (a próxima resize/tela volta à câmera do menu). */
     _view(p, l) { camera.position.set(...p); camera.lookAt(...l); renderer.render(scene, camera); },
     _tick(n, dt = 1 / 60) { let t = 0; for (let i = 0; i < n; i++) { t += dt; tick(dt, t); } },

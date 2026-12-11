@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, mesh, at, dynamic, bakeStatic } from './kit.js';
-import { PAINT } from './paint.js';
+import { PAINT, VAN_PAINT_DEFAULT, PLATE_TEXT } from './paint.js';
+import { linkedPaint, unlinkColor } from './rideCargo.js';
 import { buildBody, BODY } from './driver.js';
 import { solveLeg } from '../gait.js';
 
@@ -143,6 +144,35 @@ function envelopeTextures() {
     .map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));                               // (materiais das frentes, reaproveitados)
   return ENV_TEX;
 }
+/** Envelope que funde com o resto (bakeStatic): miolo creme + as 2 faces impressas em planos à parte (mesma aparência
+ *  da caixa com 6 materiais, que desenhava cada face numa chamada separada). Espessura em x, altura em y, largura em z. */
+function envelope(th, h, w, face) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(th, h, w), mCream));
+  for (const s of [-1, 1]) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), face);
+    pl.position.x = s * (th / 2 + 0.0006); pl.rotation.y = s * Math.PI / 2; g.add(pl);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
+}
+/** Troca, num grupo de cartas, as caixas com 6 materiais (uma chamada por face) por envelope() / miolo + face impressa
+ *  e funde tudo: mesma aparência, poucas chamadas de desenho. Só as faces ±x (em pé) e +y (maço deitado) são impressas. */
+function flattenLetters(g) {
+  for (const o of [...g.children]) {
+    if (!o.isMesh || !Array.isArray(o.material) || !o.geometry.parameters) continue;
+    const m = o.material, { width: W, height: H, depth: D } = o.geometry.parameters;
+    let e;
+    if (m[0] !== mCream && m[1] !== mCream && m[2] === mCream) e = envelope(W, H, D, m[0]);
+    else if (m[2] !== mCream && m[0] === mCream && m[1] === mCream) {
+      e = new THREE.Group(); e.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mCream));
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), m[2]); pl.rotation.x = -Math.PI / 2; pl.position.y = H / 2 + 0.0006; e.add(pl);
+    } else continue;
+    e.position.copy(o.position); e.quaternion.copy(o.quaternion); e.scale.copy(o.scale);
+    g.remove(o); o.geometry.dispose(); g.add(e);
+  }
+  return bakeStatic(g);
+}
 let PLATE_TEX = null;
 const plateTex = () => PLATE_TEX || (PLATE_TEX = canvasTex(256, 84, (g, w, h) => {      // placa no padrão Mercosul
   g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h);
@@ -186,8 +216,10 @@ const BK = {
   RW: 0.29, F: V(0.58, 0.29), R: V(-0.62, 0.29), BB: V(-0.04, 0.255), CR: 0.095, PZ: 0.215,
   H0: V(0.47, 0.5), TILT: 0.349,                 // pivô da direção (coroa do garfo) e inclinação do eixo (rad, a partir da vertical)
 };
-function buildBikeModel() {
+const BASKET = { x0: 0.405, x1: 0.745, z: 0.19, y0: 0.64, h: 0.17 };   // cesta (coordenadas da bicicleta)
+function buildBikeModel(mats = { frame: mFrame, cream: mCream }) {
   const g = new THREE.Group(); g.name = 'bike';
+  const mFrame = mats.frame, mCream = mats.cream;                         // (pintura e detalhe desta bicicleta)
   const u = V(-Math.sin(BK.TILT), Math.cos(BK.TILT));                      // eixo da direção (para cima)
   const H = t => BK.H0.clone().addScaledVector(u, t);
   // ---- quadro baixo (de passeio, "de padeiro") ----
@@ -242,9 +274,10 @@ function buildBikeModel() {
   sp.add(ball(0.026, mChrome, 0.33, 0.975, -0.19, 1, 0.75, 1)); sp.add(rod(V(0.33, 0.95, -0.19), V(0.33, 0.965, -0.19), 0.008, mChrome, 8));   // campainha
   sp.add(ribbon(BK.RW + 0.03, -0.15, Math.PI * 0.82, 0.03, mCream, 28, 0.004).translateX(BK.F.x).translateY(BK.F.y));   // para-lama da frente
   // cesta de vime (no guidão, apoiada em duas hastes até o eixo da frente)
-  const BW = { x0: 0.405, x1: 0.745, z: 0.19, y0: 0.64, h: 0.17 };
+  const BW = BASKET;
   const bx = (BW.x0 + BW.x1) / 2, bl = BW.x1 - BW.x0;
-  sp.add(at(mesh(new THREE.BoxGeometry(bl, 0.016, 2 * BW.z), mWickerDk), bx, BW.y0, 0));
+  const bq = dynamic(new THREE.Group()); bq.name = 'basket-0'; sp.add(bq);     // a cesta de vime (trocável: Shop → Cesta)
+  bq.add(at(mesh(new THREE.BoxGeometry(bl, 0.016, 2 * BW.z), mWickerDk), bx, BW.y0, 0));
   const wall = (len, along) => {                                                                       // parede trançada: montantes + 4 tramas alternadas
     const w = new THREE.Group(), n = Math.max(3, Math.round(len / 0.045));
     for (let i = 0; i <= n; i++) w.add(at(mesh(new THREE.BoxGeometry(0.012, BW.h, 0.012), mWickerDk), -len / 2 + len * i / n, BW.h / 2, 0));
@@ -252,10 +285,10 @@ function buildBikeModel() {
     if (along === 'z') w.rotation.y = Math.PI / 2;
     return w;
   };
-  for (const s of [-1, 1]) { const w = wall(bl, 'x'); w.position.set(bx, BW.y0, s * BW.z); sp.add(w); const v = wall(2 * BW.z, 'z'); v.position.set(s > 0 ? BW.x1 : BW.x0, BW.y0, 0); sp.add(v); }
+  for (const s of [-1, 1]) { const w = wall(bl, 'x'); w.position.set(bx, BW.y0, s * BW.z); bq.add(w); const v = wall(2 * BW.z, 'z'); v.position.set(s > 0 ? BW.x1 : BW.x0, BW.y0, 0); bq.add(v); }
   { const top = BW.y0 + BW.h + 0.006, r = 0.011;                                                         // borda redonda
-    for (const s of [-1, 1]) { sp.add(rod(V(BW.x0, top, s * BW.z), V(BW.x1, top, s * BW.z), r, mWickerDk, 8)); sp.add(rod(V(s > 0 ? BW.x1 : BW.x0, top, -BW.z), V(s > 0 ? BW.x1 : BW.x0, top, BW.z), r, mWickerDk, 8)); }
-    for (const x of [BW.x0, BW.x1]) for (const s of [-1, 1]) sp.add(ball(r, mWickerDk, x, top, s * BW.z)); }
+    for (const s of [-1, 1]) { bq.add(rod(V(BW.x0, top, s * BW.z), V(BW.x1, top, s * BW.z), r, mWickerDk, 8)); bq.add(rod(V(s > 0 ? BW.x1 : BW.x0, top, -BW.z), V(s > 0 ? BW.x1 : BW.x0, top, BW.z), r, mWickerDk, 8)); }
+    for (const x of [BW.x0, BW.x1]) for (const s of [-1, 1]) bq.add(ball(r, mWickerDk, x, top, s * BW.z)); }
   for (const s of [-1, 1]) {
     sp.add(rod(V(BW.x1 - 0.03, BW.y0 - 0.005, s * 0.13), V(BK.F.x, BK.F.y, s * 0.062), 0.006, mChrome, 6));   // hastes
     sp.add(rod(V(0.385, 0.925, s * 0.06), V(BW.x0, BW.y0 + BW.h - 0.02, s * 0.06), 0.007, mChrome, 6));     // suporte no guidão
@@ -267,7 +300,7 @@ function buildBikeModel() {
   const wf = dynamic(new THREE.Group()); wf.position.copy(BK.F); wf.add(bikeWheel(BK.RW)); sp.add(wf);
   g.updateMatrixWorld(true); steer.updateMatrixWorld(true);
   for (const c of [...sp.children]) steer.attach(c);
-  bakeStatic(steer);
+  bakeStatic(steer); bakeStatic(bq);
   // ---- pedivela (coroa à direita) ----
   const crank = dynamic(new THREE.Group()); crank.position.copy(BK.BB); g.add(crank);
   crank.add(mesh(new THREE.TorusGeometry(0.085, 0.007, 6, 36), mChrome).translateZ(0.068));
@@ -291,10 +324,85 @@ function buildBikeModel() {
   bakeStatic(g);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return {
-    object: g, RW: BK.RW, wheels: [wf, wr], steer, crank, pedals, kick, grips, cargo,
+    object: g, RW: BK.RW, wheels: [wf, wr], steer, crank, pedals, kick, grips, cargo, baskets: [bq],
 
     kickRest: { x: 0, z: -1.5 }, kickDown: { x: 0.33, z: 0.22 },
   };
+}
+
+// cestas alternativas (Shop → Cesta), montadas em coordenadas da bicicleta no mesmo lugar da de vime
+const mGalv = M('#b4bcc5', { roughness: 0.32, metalness: 0.7 }), mGalvDk = M('#8c949e', { roughness: 0.4, metalness: 0.6 });
+const mCanvas = M('#a99463', { roughness: 0.92 }), mCanvasDk = M('#7f6c43', { roughness: 0.95 }), mBrass = M('#c9a24a', { roughness: 0.3, metalness: 0.7 });
+let ENAMEL = null;
+/** Plaquinha esmaltada "LEITE" (creme, borda azul) para as laterais do engradado. */
+const enamelMat = () => ENAMEL || (ENAMEL = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, map: canvasTex(256, 96, (g, w, h) => {
+  g.fillStyle = '#2c4fa0'; g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 22); else g.rect(0, 0, w, h); g.fill();
+  g.fillStyle = '#fbf5e6'; g.beginPath(); if (g.roundRect) g.roundRect(8, 8, w - 16, h - 16, 16); else g.rect(8, 8, w - 16, h - 16); g.fill();
+  g.fillStyle = '#2c4fa0'; g.font = `bold 66px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LEITE', w / 2, h / 2 + 3);
+}) }));
+/** 1 Leiteira: engradado de arame galvanizado com divisórias (3 × 2 lugares para garrafas) e a plaquinha esmaltada nas laterais. */
+function buildCrateBasket() {
+  const g = new THREE.Group(); g.name = 'basket-1';
+  const B = BASKET, Hc = 0.19, x0 = B.x0, x1 = B.x1, z = B.z, y0 = B.y0, bx = (x0 + x1) / 2;
+  g.add(at(mesh(new THREE.BoxGeometry(x1 - x0, 0.012, 2 * z), mGalvDk), bx, y0, 0));                                       // fundo
+  for (const yy of [y0 + 0.006, y0 + 0.065, y0 + 0.125, y0 + Hc]) {                                                        // aros em volta
+    const r = yy === y0 + Hc ? 0.011 : 0.0055;
+    for (const s of [-1, 1]) { g.add(rod(V(x0, yy, s * z), V(x1, yy, s * z), r, mGalv, 8)); g.add(rod(V(s > 0 ? x1 : x0, yy, -z), V(s > 0 ? x1 : x0, yy, z), r, mGalv, 8)); }
+  }
+  for (const x of [x0, x1]) for (const s of [-1, 1]) { g.add(rod(V(x, y0, s * z), V(x, y0 + Hc, s * z), 0.009, mGalv, 8)); g.add(ball(0.012, mGalv, x, y0 + Hc, s * z)); }
+  const n = 8;
+  for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n; for (const s of [-1, 1]) g.add(rod(V(x, y0, s * z), V(x, y0 + Hc, s * z), 0.0035, mGalv, 5)); }
+  for (let i = 1; i < 8; i++) { const zz = -z + 2 * z * i / 8; for (const x of [x0, x1]) g.add(rod(V(x, y0, zz), V(x, y0 + Hc, zz), 0.0035, mGalv, 5)); }
+  // divisórias: 2 transversais (entre as 3 colunas) e 1 longitudinal
+  for (const x of [bx - 0.055, bx + 0.055]) {
+    g.add(rod(V(x, y0 + Hc - 0.025, -z), V(x, y0 + Hc - 0.025, z), 0.005, mGalv, 6));
+    g.add(rod(V(x, y0 + 0.07, -z), V(x, y0 + 0.07, z), 0.004, mGalv, 6));
+    for (let k = 0; k < 5; k++) { const zz = -z + 2 * z * (k + 0.5) / 5; g.add(rod(V(x, y0, zz), V(x, y0 + Hc - 0.025, zz), 0.003, mGalv, 4)); }
+  }
+  g.add(rod(V(x0, y0 + Hc - 0.025, 0), V(x1, y0 + Hc - 0.025, 0), 0.005, mGalv, 6));
+  g.add(rod(V(x0, y0 + 0.07, 0), V(x1, y0 + 0.07, 0), 0.004, mGalv, 6));
+  for (let k = 0; k < 4; k++) { const x = x0 + (x1 - x0) * (k + 0.5) / 4; g.add(rod(V(x, y0, 0), V(x, y0 + Hc - 0.025, 0), 0.003, mGalv, 4)); }
+  // alças vazadas nas laterais e a plaquinha esmaltada
+  for (const s of [-1, 1]) {
+    g.add(at(mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 18, Math.PI), mGalv), bx, y0 + Hc - 0.035, s * (z + 0.004), 0, 0, 0));
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), enamelMat()); pl.position.set(bx, y0 + 0.09, s * (z + 0.008)); if (s < 0) pl.rotation.y = Math.PI; g.add(pl);
+  }
+  bakeStatic(g);
+  return { group: g, top: Hc, kind: 1 };
+}
+/** 2 Mala de carteiro: bolsa de lona com costuras, aba com tiras de couro e fivelas, envelopes aparecendo sob a aba. */
+function buildMailBasket() {
+  const g = new THREE.Group(); g.name = 'basket-2';
+  const B = BASKET, Hm = 0.2, x0 = B.x0 + 0.005, x1 = B.x1 - 0.005, z = B.z - 0.01, y0 = B.y0, bx = (x0 + x1) / 2, L = x1 - x0;
+  g.add(at(mesh(new RoundedBoxGeometry(L, Hm, 2 * z, 3, 0.04), mCanvas), bx, y0 + Hm / 2, 0));
+  g.add(at(mesh(new RoundedBoxGeometry(L + 0.006, 0.045, 2 * z + 0.006, 2, 0.02), mCanvasDk), bx, y0 + 0.022, 0));          // fundo reforçado
+  for (const s of [-1, 1]) {                                                                                                 // costuras e argolas da alça
+    g.add(at(mesh(new THREE.BoxGeometry(L - 0.04, 0.006, 0.004), mCanvasDk), bx, y0 + Hm - 0.03, s * (z + 0.001)));
+    g.add(at(mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), mBrass), x0 + 0.03, y0 + Hm - 0.01, s * (z + 0.004)));
+    g.add(at(mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), mBrass), x1 - 0.03, y0 + Hm - 0.01, s * (z + 0.004)));
+  }
+  // envelopes por dentro (aparecem na frente, entre a aba e a bolsa)
+  const tex = envelopeTextures();
+  for (let i = 0; i < 4; i++) {
+    const f = tex[i % 3];
+    const e = envelope(0.004, 0.16, 0.22, f);
+    e.position.set(x1 - 0.05 - i * 0.03, y0 + Hm - 0.06, (i % 2 ? 1 : -1) * 0.04 + (i - 1.5) * 0.02); e.rotation.set(0, 0, -0.18 + i * 0.05);
+    g.add(e);
+  }
+  bakeStatic(g);
+  // aba: dobradiça na aresta de trás (do lado do ciclista); fechada, cobre o topo e desce um pouco pela frente
+  const flap = dynamic(new THREE.Group()); flap.position.set(x0 + 0.01, y0 + Hm + 0.006, 0); g.add(flap);
+  const FL = L - 0.005;
+  flap.add(at(mesh(new RoundedBoxGeometry(FL, 0.016, 2 * z + 0.02, 2, 0.007), mCanvas), FL / 2, 0, 0));
+  flap.add(at(mesh(new RoundedBoxGeometry(0.016, 0.09, 2 * z + 0.02, 2, 0.007), mCanvas), FL + 0.002, -0.042, 0));
+  flap.add(at(mesh(new THREE.BoxGeometry(FL - 0.02, 0.004, 2 * z + 0.026), mCanvasDk), FL / 2 - 0.004, 0.009, 0));           // costura de borda
+  for (const s of [-1, 1]) {                                                                                                 // tiras de couro e fivelas
+    flap.add(at(mesh(new THREE.BoxGeometry(FL * 0.6, 0.006, 0.03), mLeather), FL * 0.72, 0.01, s * 0.09));
+    flap.add(at(mesh(new THREE.BoxGeometry(0.006, 0.11, 0.03), mLeather), FL + 0.012, -0.05, s * 0.09));
+    flap.add(at(mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 4), mBrass), FL + 0.016, -0.085, s * 0.09, 0, Math.PI / 2, Math.PI / 4));
+  }
+  bakeStatic(flap);
+  return { group: g, top: Hm, kind: 2, flap };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -336,10 +444,154 @@ function buildBag() {
   g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.01, 0.012, D - 2 * t - 0.01), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));   // divisória (prateleira)
   const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return { group: g, hinge, food, H: Hb + 0.07 };
+  return { group: g, hinge, food, H: Hb + 0.07, back: { x: -W / 2 - BO - 0.006, y: Hb / 2 + 0.01, w: D - 0.04, h: Hb - 0.03 } };
 }
-function buildMotoModel() {
+// ---- mochilas alternativas (Shop → Mochila): mesma base (tampa que abre, prateleira e os pedidos dentro) ----
+/** Paredes abertas em cima (retângulo arredondado com furo), da base y0 até y0 + h. */
+function bagWalls(W, D, h, rr, t, m, y0 = 0) {
+  const ring = new THREE.Shape(), hole = new THREE.Path();
+  const rrect = (p, w, d, r) => { p.moveTo(-w / 2 + r, -d / 2); p.lineTo(w / 2 - r, -d / 2); p.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r); p.lineTo(w / 2, d / 2 - r); p.quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2); p.lineTo(-w / 2 + r, d / 2); p.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r); p.lineTo(-w / 2, -d / 2 + r); p.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2); };
+  rrect(ring, W, D, rr); rrect(hole, W - 2 * t, D - 2 * t, Math.max(0.004, rr - t)); ring.holes.push(hole);
+  const bev = Math.min(0.008, h * 0.2);
+  const wg = new THREE.ExtrudeGeometry(ring, { depth: Math.max(0.002, h - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 8 });
+  wg.rotateX(-Math.PI / 2); wg.translate(0, y0 + bev, 0); wg.computeVertexNormals();
+  return mesh(wg, m);
+}
+const mPizzaBox = M('#efe6d2', { roughness: 0.85 }), mPizzaKraft = M('#d4b27c', { roughness: 0.88 }), mPizzaRed = M('#c8322b', { roughness: 0.6 });
+let PIZZA_SIDE = null, PIZZA_TOP = null;
+/** Impressão das laterais das caixas de pizza (transparente: vale para as duas cores de papelão). */
+const pizzaSide = () => PIZZA_SIDE || (PIZZA_SIDE = canvasTex(512, 96, (g, w, h) => {
+  g.fillStyle = '#c8322b'; g.fillRect(0, 6, w, 7); g.fillRect(0, h - 13, w, 7);
+  g.font = `bold 58px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PIZZA', w / 2, h / 2 + 2);
+  g.beginPath(); g.arc(90, h / 2, 16, 0, 7); g.fill(); g.beginPath(); g.arc(w - 90, h / 2, 16, 0, 7); g.fill();
+}));
+/** Tampa da caixa de cima: pizza estilizada no círculo vermelho, "QUENTINHA" e o raminho do BiteHop. */
+const pizzaTop = () => PIZZA_TOP || (PIZZA_TOP = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c8322b'; g.beginPath(); g.arc(w / 2, h / 2, 104, 0, 7); g.fill();
+  g.fillStyle = '#f6d58a'; g.beginPath(); g.arc(w / 2, h / 2 - 8, 70, 0, 7); g.fill();
+  g.fillStyle = '#d9573a'; for (const [x, y] of [[-30, -30], [26, -36], [-6, 2], [34, 10], [-34, 22], [8, -60]]) { g.beginPath(); g.arc(w / 2 + x, h / 2 - 8 + y, 11, 0, 7); g.fill(); }
+  g.strokeStyle = '#b07a2c'; g.lineWidth = 5; for (const a of [0, 1.05, 2.1]) { g.beginPath(); g.moveTo(w / 2 - 70 * Math.cos(a), h / 2 - 8 - 70 * Math.sin(a)); g.lineTo(w / 2 + 70 * Math.cos(a), h / 2 - 8 + 70 * Math.sin(a)); g.stroke(); }
+  g.fillStyle = '#fff3d6'; g.font = `bold 30px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('QUENTINHA', w / 2, h / 2 + 78);
+}));
+const printMats = new Map();
+const printMat = tex => { let m = printMats.get(tex); if (!m) printMats.set(tex, m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); return m; };
+/** 1 Pizzaria: a bag parece uma pilha de 4 caixas de pizza (papelão branco e pardo, levemente desalinhadas); a caixa de cima é a tampa. */
+function buildBagPizza() {
+  const g = new THREE.Group(); g.name = 'bitehop-bag-pizza';
+  const W = 0.5, D = 0.52, Hb = 0.42, n = 4, hs = Hb / n, t = 0.03;
+  const tw = [0.02, -0.025, 0.015, -0.01], off = [[0.006, 0.004], [-0.005, -0.006], [0.004, -0.003], [-0.003, 0.005]];
+  for (let i = 0; i < n; i++) {
+    const w = bagWalls(W, D, hs - 0.004, 0.012, t, i % 2 ? mPizzaKraft : mPizzaBox, 0.002); w.position.set(off[i][0], i * hs, off[i][1]); w.rotation.y = tw[i]; g.add(w);
+    for (const [sx, sz, ry, len] of [[0, 1, 0, W], [0, -1, Math.PI, W], [-1, 0, -Math.PI / 2, D], [1, 0, Math.PI / 2, D]]) {      // "PIZZA" impresso em volta
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.92, hs * 0.78), printMat(pizzaSide()));
+      const lx = sx * (W / 2 + 0.0095), lz = sz * (D / 2 + 0.0095), c = Math.cos(tw[i]), sn = Math.sin(tw[i]);
+      p.position.set(off[i][0] + lx * c + lz * sn, i * hs + hs / 2, off[i][1] - lx * sn + lz * c); p.rotation.y = ry + tw[i]; g.add(p);
+    }
+  }
+  g.add(at(mesh(new THREE.BoxGeometry(W - 0.01, 0.02, D - 0.01), mPizzaKraft), 0, 0.01, 0));
+  g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.03, Hb - 0.03, D - 2 * t - 0.03), mLining), 0, Hb / 2 + 0.01, 0));
+  // tampa = caixa de cima (dobradiça atrás), com a pizza estampada e a alça
+  const hinge = dynamic(new THREE.Group()); hinge.position.set(-W / 2 + 0.005, Hb, 0); g.add(hinge);
+  const lid = new THREE.Group(); lid.position.set(W / 2 - 0.005, 0, 0); lid.rotation.y = 0.012; hinge.add(lid);
+  lid.add(at(mesh(new RoundedBoxGeometry(W + 0.012, 0.07, D + 0.012, 2, 0.008), mPizzaBox), 0, 0.03, 0));
+  lid.add(at(mesh(new THREE.BoxGeometry(W - 0.02, 0.012, D - 0.02), mLining), 0, -0.004, 0));
+  { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), printMat(pizzaTop())); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.067, 0); lid.add(p); }
+  for (const [sx, sz, ry, len] of [[0, 1, 0, W], [0, -1, Math.PI, W], [-1, 0, -Math.PI / 2, D]]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.9, 0.05), printMat(pizzaSide())); p.position.set(sx * (W / 2 + 0.008), 0.03, sz * (D / 2 + 0.008)); p.rotation.y = ry; lid.add(p);
+  }
+  lid.add(ribbon(0.06, 0.25, Math.PI - 0.25, 0.03, mPizzaRed, 12, 0.01).translateY(0.04));
+  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.018)));   // tiras do bagageiro
+  g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.03, 0.012, D - 2 * t - 0.03), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));
+  const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+  return { group: g, hinge, food, H: Hb + 0.07, back: { x: -W / 2 - 0.012, y: Hb / 2 + 0.01, w: D - 0.04, h: Hb - 0.03 } };
+}
+const mRetroCream = M('#f4e9cf', { roughness: 0.4 }), mRetroRed = M('#c62f2b', { roughness: 0.38 }), mRetroRedDk = M('#9d2320', { roughness: 0.45 });
+let RETRO_BADGE = null;
+/** Selo redondo do BiteHop (vermelho com o raminho creme). */
+const retroBadge = () => RETRO_BADGE || (RETRO_BADGE = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c62f2b'; g.beginPath(); g.arc(w / 2, h / 2, 120, 0, 7); g.fill();
+  g.strokeStyle = '#f4e9cf'; g.lineWidth = 9; g.beginPath(); g.arc(w / 2, h / 2, 104, 0, 7); g.stroke();
+  sprig(g, w / 2 - 22, h / 2 - 4, 120, '#f4e9cf');
+  g.fillStyle = '#f4e9cf'; g.font = `bold 34px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BiteHop', w / 2, h / 2 + 70);
+}));
+/** 2 Lanchonete retrô: creme com a barra e a tampa vermelhas, cantos bem arredondados, fechos e cantoneiras cromados, selo do BiteHop. */
+function buildBagRetro() {
+  const g = new THREE.Group(); g.name = 'bitehop-bag-retro';
+  const W = 0.48, D = 0.5, Hb = 0.42, rr = 0.09, t = 0.03;
+  g.add(bagWalls(W, D, Hb - 0.13, rr, t, mRetroCream, 0.13));
+  g.add(bagWalls(W + 0.004, D + 0.004, 0.13, rr, t, mRetroRed, 0));                                                       // barra vermelha de baixo
+  g.add(at(mesh(new RoundedBoxGeometry(W - 0.02, 0.03, D - 0.02, 2, 0.012), mRetroRedDk), 0, 0.012, 0));
+  g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.02, Hb - 0.03, D - 2 * t - 0.02), mLining), 0, Hb / 2 + 0.01, 0));
+  for (const y of [0.13, Hb - 0.012]) {                                                                                   // frisos cromados
+    for (const s of [-1, 1]) { g.add(at(mesh(new THREE.BoxGeometry(W - 2 * rr + 0.02, 0.012, 0.012), mChrome), 0, y, s * (D / 2 + 0.008))); g.add(at(mesh(new THREE.BoxGeometry(0.012, 0.012, D - 2 * rr + 0.02), mChrome), s * (W / 2 + 0.008), y, 0)); }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(ball(0.03, mChrome, sx * (W / 2 - rr * 0.35), Hb - 0.02, sz * (D / 2 - rr * 0.35), 1, 0.7, 1));   // cantoneiras
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: retroBadge(), roughness: 0.4 })); p.position.set(0, 0.25, s * (D / 2 + 0.011)); if (s < 0) p.rotation.y = Math.PI; g.add(p);   // selo nas laterais (fora do chanfro da parede)
+    for (const x of [-0.12, 0.12]) {                                                                                       // fechos de alavanca
+      g.add(at(mesh(new RoundedBoxGeometry(0.05, 0.07, 0.014, 2, 0.005), mChrome), x, Hb - 0.05, s * (D / 2 + 0.013)));
+      g.add(at(mesh(new RoundedBoxGeometry(0.035, 0.03, 0.012, 2, 0.004), mChrome), x, Hb + 0.012, s * (D / 2 + 0.014)));
+    }
+  }
+  { const p = decal(logoRed(), 0.4, 0.1); p.position.set(-W / 2 - 0.009, 0.24, 0); p.rotation.y = -Math.PI / 2; g.add(p); }   // nome atrás
+  const hinge = dynamic(new THREE.Group()); hinge.position.set(-W / 2 + 0.005, Hb, 0); g.add(hinge);
+  const lid = new THREE.Group(); lid.position.set(W / 2 - 0.005, 0, 0); hinge.add(lid);
+  lid.add(at(mesh(new RoundedBoxGeometry(W + 0.016, 0.08, D + 0.016, 4, 0.035), mRetroRed), 0, 0.032, 0));
+  lid.add(at(mesh(new THREE.BoxGeometry(W - 0.02, 0.012, D - 0.02), mLining), 0, -0.004, 0));
+  lid.add(at(mesh(new RoundedBoxGeometry(W - 0.06, 0.012, D - 0.06, 2, 0.02), mRetroCream), 0, 0.072, 0));                 // tampo creme
+  { const p = decal(logoRed(), 0.32, 0.08); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.0795, 0); lid.add(p); }
+  lid.add(ribbon(0.06, 0.25, Math.PI - 0.25, 0.022, mChrome, 12, 0.012).translateY(0.05));                               // alça cromada
+  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.012)));
+  g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.01, 0.012, D - 2 * t - 0.01), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));
+  const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+  return { group: g, hinge, food, H: Hb + 0.08, back: { x: -W / 2 - 0.006, y: Hb / 2 + 0.01, w: D - 0.12, h: Hb - 0.06 } };
+}
+// ---- plaquinha da moto: etiqueta grande em duas linhas presa atrás da mochila (legível de trás, na câmera do jogo) ----
+// A moto aparece pequena na câmera normal (~65 px por metro a 1280×720): a etiqueta ocupa a traseira da mochila inteira e
+// desce um pouco abaixo dela (sem tocar a lanterna), com as letras no maior tamanho que cabe (sem espaço sobrando).
+const TAG_LINES = { foimal: ['FOI', 'MAL'], eaqui: ['É', 'AQUI?'], javou: ['JÁ', 'VOU'] };
+const TAG_W = 0.6, TAG_H = 0.5;                                              // tamanho da etiqueta (m; a borda de baixo fica acima da lanterna)
+const tagTexCache = new Map();
+function tagTexture(id) {
+  if (tagTexCache.has(id)) return tagTexCache.get(id);
+  const lines = (TAG_LINES[id] || String(PLATE_TEXT[id] || id).split(' ')).slice(0, 2);
+  const t = canvasTex(768, Math.round(768 * TAG_H / TAG_W), (g, w, h) => {
+    const rr = (x, y, ww, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh); };
+    g.fillStyle = '#fff6df'; rr(4, 4, w - 8, h - 8, 40); g.fill();
+    g.lineWidth = 14; g.strokeStyle = '#e8661a'; rr(17, 17, w - 34, h - 34, 30); g.stroke();
+    // cada linha no maior corpo de letra que cabe na sua metade (a linha com acento fica um pouco menor); a largura só é
+    // condensada se precisar
+    const FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
+    const top = 26, bot = h - 26, gap = 8, boxH = (bot - top - gap) / 2, boxW = w - 60;
+    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    lines.forEach((ln, i) => {
+      g.font = FONT(400); let m = g.measureText(ln);
+      const px = Math.floor(400 * boxH / ((m.actualBoundingBoxAscent || 296) + (m.actualBoundingBoxDescent || 0)));
+      g.font = FONT(px); m = g.measureText(ln);
+      const a = m.actualBoundingBoxAscent || px * 0.74, d = m.actualBoundingBoxDescent || 0;
+      const k = Math.min(1, boxW / m.width), y0 = top + i * (boxH + gap) + (boxH - (a + d)) / 2 + a;
+      g.save(); g.translate(w / 2, y0); g.scale(k, 1); g.fillText(ln, 0, 0); g.restore();
+    });
+  });
+  t.anisotropy = 8; tagTexCache.set(id, t); return t;
+}
+/** Etiqueta (com a placa fina de plástico por trás e as presilhas) para a face de trás b da mochila; null = nenhuma. */
+function buildTag(id, b) {
+  const g = new THREE.Group(); g.name = 'bag-tag';
+  const w = TAG_W, h = TAG_H, topY = b.y + b.h / 2 - 0.022, y = topY - h / 2;   // (topo abaixo da aresta da tampa aberta)
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tagTexture(id), roughness: 0.55 }));
+  face.position.set(b.x - 0.011, y, 0); face.rotation.y = -Math.PI / 2; g.add(face);
+  g.add(at(mesh(new RoundedBoxGeometry(0.01, h + 0.014, w + 0.014, 2, 0.004), mBlack), b.x - 0.005, y, 0));
+  for (const z of [-1, 1]) g.add(at(mesh(new RoundedBoxGeometry(0.024, 0.06, 0.04, 2, 0.007), mBlack), b.x - 0.008, topY + 0.004, z * (w / 2 - 0.05)));   // presilhas (prendem a borda de cima)
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+  return g;
+}
+
+function buildMotoModel(mats = { body: mBH, cream: mBHcream }) {
   const g = new THREE.Group(); g.name = 'moto';
+  const mBH = mats.body, mBHcream = mats.cream;                           // (pintura e detalhe desta moto; a bag e o capacete são do BiteHop)
   // ---- carenagem traseira (cofre do motor), assoalho, escudo das pernas ----
   const rear = sideShape(s => {
     s.moveTo(-0.03, 0.235); s.lineTo(-0.03, 0.37); s.quadraticCurveTo(-0.035, 0.43, -0.12, 0.43);
@@ -594,7 +846,9 @@ const HAND_F = new THREE.Vector3(1, -0.32, 0).normalize();
  */
 export function createRide(kind) {
   const bike = kind === 'bike';
-  const Vm = bike ? buildBikeModel() : buildMotoModel();
+  // pintura e detalhe só deste veículo (bicicleta: quadro = tinta da van até o 1º visual; moto: carenagem do BiteHop)
+  const mats = bike ? { frame: linkedPaint(mFrame), cream: mCream.clone() } : { body: mBH.clone(), cream: mBHcream.clone() };
+  const Vm = bike ? buildBikeModel(mats) : buildMotoModel(mats);
   const root = new THREE.Group(); root.name = 'ride-' + kind;
   const leanG = new THREE.Group(); root.add(leanG);                  // inclinação em volta da linha das rodas no chão
   const pitchG = new THREE.Group(); leanG.add(pitchG);               // mergulho na freada / empinada na arrancada (bem pouco)
@@ -617,7 +871,9 @@ export function createRide(kind) {
   // estado
   let lean = 0, leanV = 0, pitch = 0, steer = 0, crank = Math.PI / 2, stand = 1, park = 0, riderOn = true, t = 0, paddle = 0;
   let spinF = 0, spinR = 0, lid = 0, lidGoal = 0, pedalAmt = 0, speedS = 0, bagShake = 0, bagV = 0;
-  let cargoKey = '';
+  let cargoKey = '', lastCargo = null, basketI = 0, bagI = 0, plateId = null, tag = null, flap = 0, flapGoal = 0.12;
+  const bags = [Vm.bag];                                             // (mochilas já construídas: 0 = a do BiteHop)
+  let basketXf = null;
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), W = new THREE.Vector3(), hd = new THREE.Vector3(), pole = new THREE.Vector3();
   const ankle = [new THREE.Vector3(), new THREE.Vector3()], fPitch = [0, 0];
   const qT = new THREE.Quaternion(), qTi = new THREE.Quaternion(), qV = new THREE.Quaternion(), qE = new THREE.Quaternion(), qB = new THREE.Quaternion(), qH = new THREE.Quaternion();
@@ -726,6 +982,8 @@ export function createRide(kind) {
       crank = crank % (Math.PI * 4);
       Vm.crank.rotation.z = -crank;
       for (const p of Vm.pedals) p.rotation.z = crank;
+      const bk = Vm.baskets[basketI];
+      if (bk && bk.userData.flap) { flap += (flapGoal - flap) * Math.min(1, dt * 5); bk.userData.flap.rotation.z = flap; }
     } else {
       // bag balança de leve com as acelerações
       bagV += (-(s.accel || 0) * 0.004 - bagShake * 90 - bagV * 9) * h; bagShake += bagV * h;
@@ -749,16 +1007,105 @@ export function createRide(kind) {
   }
 
   function setCargo(c) {
+    lastCargo = c || null;
     const k = c && c.kind ? c.kind : null, n = c && k ? Math.max(0, c.n === undefined ? 1 : c.n | 0) : 0;
     lidGoal = !bike && c && c.open ? 1 : 0;
-    const key = k + ':' + n;
+    const key = k + ':' + n + (bike ? ':b' + basketI : ':g' + bagI);
     if (key === cargoKey) return;
     cargoKey = key;
     const slot = Vm.cargo;
     while (slot.children.length) { const o = slot.children[0]; slot.remove(o); o.traverse(x => { if (x.isMesh && x.geometry && !x.geometry.userData.keep && x.geometry !== (BOTTLE && BOTTLE.glass) && x.geometry !== (BOTTLE && BOTTLE.milk) && x.geometry !== (BOTTLE && BOTTLE.cap)) x.geometry.dispose(); }); }
+    if (bike) flapGoal = !k || n <= 0 ? 0.12 : k === 'carta' ? 0.55 : 1.35;     // (mala de carteiro: a aba abre para mostrar a carga)
     if (!k || n <= 0) return;
-    if (bike) slot.add(k === 'carta' ? buildLetters(n) : k === 'leite' ? buildBottles(n) : buildParcels(n));
+    if (bike) slot.add(basketCargo(k, n));
     else slot.add(buildFood(n));
+  }
+  /** Carga do serviço arrumada na cesta atual: vime (como sempre), engradado (garrafas nas divisórias, cartas em pé nos
+   *  lugares, encomendas por cima) ou mala de carteiro (por dentro, aparecendo pela aba aberta). */
+  function basketCargo(k, n) {
+    const make = () => k === 'carta' ? buildLetters(n) : k === 'leite' ? buildBottles(n) : buildParcels(n);
+    if (basketI === 0) return make();
+    const bx = (BASKET.x0 + BASKET.x1) / 2;
+    if (basketI === 1) {
+      if (k === 'leite') {
+        const g = buildBottles(n);
+        g.children.forEach((b, i) => { const col = Math.floor(i / 2), row = i % 2; b.position.set(-0.11 + col * 0.11, 0.004, (row ? 1 : -1) * 0.095); b.rotation.set(0, i * 0.7, 0); });
+        return g;
+      }
+      if (k === 'carta') {
+        const g = new THREE.Group(), tex = envelopeTextures(), m = Math.min(6, n);
+        for (let i = 0; i < m; i++) {
+          const col = i % 3, row = Math.floor(i / 3) % 2, f = tex[(i + 1) % 3];
+          const e = envelope(0.004, 0.2, 0.15, f);
+          e.position.set(-0.11 + col * 0.11 + ((i * 7) % 3 - 1) * 0.012, 0.106, (row ? 1 : -1) * 0.095); e.rotation.set(((i * 5) % 3 - 1) * 0.05, 0, ((i * 3) % 5 - 2) * 0.06);
+          g.add(e);
+        }
+        return bakeStatic(g);
+      }
+      const g = make(); g.position.y = 0.19; return g;                                  // encomendas em cima do engradado
+    }
+    const g = k === 'carta' ? flattenLetters(make()) : make();                           // mala: por dentro, apoiada no que já está lá
+    g.position.y = k === 'carta' ? 0.07 : k === 'leite' ? 0.035 : 0.06;
+    if (k !== 'carta') g.position.x = -0.02;
+    return g;
+  }
+  /** Troca a cesta (0 vime, 1 Leiteira, 2 Mala de carteiro): constrói na 1ª vez, no mesmo lugar e preso à direção. */
+  function setBasket(i) {
+    if (i === basketI) return;
+    const cur = Vm.baskets[basketI];
+    if (!basketXf) { const b0 = Vm.baskets[0]; basketXf = { p: b0.position.clone(), q: b0.quaternion.clone() }; }
+    if (!Vm.baskets[i]) {
+      const r = i === 1 ? buildCrateBasket() : buildMailBasket();
+      const g = dynamic(r.group); g.userData.flap = r.flap || null;
+      g.position.copy(basketXf.p); g.quaternion.copy(basketXf.q);
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      Vm.steer.add(g); Vm.baskets[i] = g;
+    }
+    if (cur) cur.visible = false;
+    Vm.baskets[i].visible = true;
+    basketI = i; flap = flapGoal = 0.12;
+    if (Vm.baskets[i].userData.flap) Vm.baskets[i].userData.flap.rotation.z = flap;
+    cargoKey = ''; setCargo(lastCargo);
+    if (Vm.baskets[i].userData.flap) { flap = flapGoal; Vm.baskets[i].userData.flap.rotation.z = flap; }
+  }
+  /** Troca a mochila da moto (0 BiteHop, 1 Pizzaria, 2 Lanchonete retrô): a tampa e os pedidos continuam funcionando. */
+  function setBag(i) {
+    if (i === bagI) return;
+    const old = Vm.bag;
+    for (const o of [...old.food.children]) { old.food.remove(o); o.traverse(x => { if (x.isMesh && x.geometry) x.geometry.dispose(); }); }
+    if (!bags[i]) {
+      const b = i === 1 ? buildBagPizza() : buildBagRetro();
+      b.group.position.copy(old.group.position); dynamic(b.group); bags[i] = b;
+    }
+    Vm.object.remove(old.group); Vm.object.add(bags[i].group);
+    if (tag) { tag.parent && tag.parent.remove(tag); tag = null; }
+    Vm.bag = bags[i]; Vm.cargo = bags[i].food; bagI = i;
+    Vm.bag.hinge.rotation.z = ss(lid) * 1.75; Vm.bag.group.rotation.z = old.group.rotation.z;
+    cargoKey = ''; setCargo(lastCargo);
+    setTag(plateId, true);
+  }
+  /** Plaquinha da moto = etiqueta na traseira da mochila. */
+  function setTag(id, force = false) {
+    id = id || null;
+    if (id === plateId && !force) return;
+    plateId = id;
+    if (tag) { tag.parent && tag.parent.remove(tag); tag.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); tag = null; }
+    if (id) { tag = buildTag(id, Vm.bag.back); Vm.bag.group.add(tag); }
+  }
+  /** Visual salvo (Shop por veículo). bike: { paint, detail, basket }; moto: { paint, detail, bag, plate }. null = original. */
+  function setLook(lv) {
+    lv = lv || {};
+    if (bike) {
+      unlinkColor(mats.frame);
+      mats.frame.color.set(lv.paint || VAN_PAINT_DEFAULT);
+      mats.cream.color.set(lv.detail || '#f3e6c8');
+      setBasket(Number.isInteger(lv.basket) && lv.basket >= 0 && lv.basket <= 2 ? lv.basket : 0);
+    } else {
+      mats.body.color.set(lv.paint || BITEHOP);
+      mats.cream.color.set(lv.detail || BITEHOP_CREAM);
+      setBag(Number.isInteger(lv.bag) && lv.bag >= 0 && lv.bag <= 2 ? lv.bag : 0);
+      setTag(lv.plate || null);
+    }
   }
 
   reset(true);
@@ -767,7 +1114,7 @@ export function createRide(kind) {
     tick, reset,
     setRider(on) { riderOn = !!on; Rd.group.visible = riderOn; },
     get riderOn() { return riderOn; },
-    setCargo,
+    setCargo, setLook,
     /** Ponto (mundo) de onde sai a carga entregue: o meio da cesta ou o topo da bag. */
     cargoWorld(out) {
       const o = bike ? Vm.cargo : Vm.bag.group;
@@ -777,5 +1124,6 @@ export function createRide(kind) {
     jolt(k = 1) { leanV -= 0.6 * k; },
     get lean() { return lean; }, get stand() { return stand; }, get park() { return park; }, get crank() { return crank; }, get steer() { return steer; }, get lid() { return lid; },
     get _rig() { return Rd.rig; }, get _model() { return Vm; },
+    get _look() { return { basket: basketI, bag: bagI, plate: plateId, flap, tag, mats }; },
   };
 }

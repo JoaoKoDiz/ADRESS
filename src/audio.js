@@ -102,6 +102,76 @@ export function createAudio() {
 
   const safe = fn => (...args) => { if (!ac) return; try { fn(...args); } catch (e) { /* som é opcional */ } };
 
+  // ---- buzinas (Shop por veículo): sons procedurais, pelo volume dos efeitos ----
+  // Originais: van "bi-bi" elétrico, bicicleta trim-trim, moto bip curto, caminhonete buzina grave, trenó guizos, lancha apito de
+  // navio, carruagem sininho de mão, van pairando bip "espacial"; o helicóptero usa o da van. Compartilhados: trim-trim (campainha
+  // de bicicleta), fom-fom (corneta antiga de pera) e chegou! (campainha de duas notas).
+  let hornAt = -1, hornCount = 0, hornNodes = 0, hornLast = null;
+  const HORN_GAP = 0.35;
+  /** Voz sustentada (buzina): osciladores somados → filtro → envelope (ataque, sustentação, soltura). */
+  function hv({ at = 0, dur, f, types, vol, a = 0.012, r = 0.06, lp = 3000, bp = 0, q = 1, slide = null, vib = 0 }) {
+    const t0 = ac.currentTime + at, g = ac.createGain(), flt = ac.createBiquadFilter();
+    flt.type = bp ? 'bandpass' : 'lowpass'; flt.frequency.value = bp || lp; flt.Q.value = q;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + a);
+    g.gain.setValueAtTime(vol, t0 + Math.max(a, dur - r)); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    flt.connect(g); g.connect(master); hornNodes += 2;
+    const oscs = f.map((fr, i) => {
+      const o = ac.createOscillator(); o.type = types[i] || types[0];
+      o.frequency.setValueAtTime(fr * (slide ? slide[0] : 1), t0);
+      if (slide) { o.frequency.linearRampToValueAtTime(fr, t0 + slide[1]); o.frequency.setValueAtTime(fr, t0 + dur - slide[3]); o.frequency.linearRampToValueAtTime(fr * slide[2], t0 + dur); }
+      if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vib[0]; lg.gain.value = fr * vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t0); l.stop(t0 + dur + 0.05); hornNodes += 2; }
+      o.connect(flt); o.start(t0); o.stop(t0 + dur + 0.05); hornNodes++;
+      return o;
+    });
+    oscs[0].onended = () => { try { oscs.forEach(o => o.disconnect()); flt.disconnect(); g.disconnect(); } catch (e) { /* ignora */ } };
+  }
+  /** Sino metálico (campainha, guizo, sininho): parciais inarmônicas com decaimento. */
+  function ding(at, base, vol, decay, partials = [[1, 1], [2.76, 0.45], [5.4, 0.22], [8.9, 0.1]]) {
+    for (const [m, k] of partials) { tone(base * m, at, decay * (1.2 - Math.min(0.7, m * 0.06)), 'sine', vol * k); hornNodes += 2; }
+  }
+  /** Ruído curto filtrado (pera de borracha, guizos chacoalhando). */
+  function hiss(at, dur, vol, type, hz, q = 1) {
+    const t0 = ac.currentTime + at, len = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const sN = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    sN.buffer = buf; fl.type = type; fl.frequency.value = hz; fl.Q.value = q; g.gain.value = vol;
+    sN.connect(fl); fl.connect(g); g.connect(master); sN.start(t0); hornNodes += 3;
+    sN.onended = () => { try { sN.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { /* ignora */ } };
+  }
+  const HORNS = {
+    // van: "bi-bi" elétrico (duas notas juntas, quadradas, filtradas), duas vezes
+    van: () => { for (const at of [0, 0.22]) hv({ at, dur: 0.15, f: [415, 523], types: ['square', 'sawtooth'], vol: 0.085, lp: 2100, q: 0.9 }); },
+    // moto: bip curto e fino
+    moto: () => hv({ dur: 0.2, f: [622, 740], types: ['square'], vol: 0.07, lp: 3200, a: 0.006, r: 0.04 }),
+    // caminhonete: buzina grave e longa
+    pickup: () => hv({ dur: 0.62, f: [233, 294, 117], types: ['sawtooth', 'sawtooth', 'square'], vol: 0.07, lp: 900, q: 1.2, a: 0.03, r: 0.09 }),
+    // lancha: apito de navio (grave, ataque lento, leve vibrato)
+    boat: () => { hv({ dur: 1.35, f: [98, 147, 196], types: ['sawtooth', 'sawtooth', 'triangle'], vol: 0.11, lp: 560, q: 1.4, a: 0.18, r: 0.35, vib: [4.5, 0.006] }); hiss(0, 0.25, 0.05, 'lowpass', 500); },
+    // carruagem: sininho de mão de latão, balançado 3 vezes
+    cart: () => { [0, 0.2, 0.4].forEach((at, i) => ding(at, 1180 - i * 18, 0.08, 0.55, [[1, 1], [2.02, 0.4], [2.92, 0.3], [4.1, 0.12]])); },
+    // van pairando: bip "espacial" (duas notas que deslizam, com vibrato rápido)
+    hover: () => { hv({ dur: 0.16, f: [660, 1320], types: ['sine', 'triangle'], vol: 0.08, lp: 5000, slide: [0.7, 0.05, 1.25, 0.05], vib: [22, 0.02] }); hv({ at: 0.2, dur: 0.26, f: [990, 1980], types: ['sine', 'triangle'], vol: 0.08, lp: 5000, slide: [1.3, 0.06, 0.8, 0.08], vib: [22, 0.02] }); },
+    // trenó: guizos (vários sininhos agudos aleatórios + chacoalhar)
+    sled: () => { for (let i = 0; i < 14; i++) ding(Math.random() * 0.7, 2600 + Math.random() * 1500, 0.035, 0.28, [[1, 1], [2.4, 0.4], [3.9, 0.2]]); hiss(0, 0.75, 0.05, 'highpass', 5200, 0.7); },
+    // compartilhados
+    trim: () => { for (const at0 of [0, 0.32]) for (let k = 0; k < 4; k++) ding(at0 + k * 0.045, 2150, k ? 0.045 : 0.07, 0.42); },
+    fom: () => { for (const at of [0, 0.3]) { hv({ at, dur: 0.24, f: [330, 336], types: ['sawtooth'], vol: 0.12, bp: 1050, q: 2.2, a: 0.02, r: 0.07, slide: [0.82, 0.05, 0.86, 0.06] }); hiss(at, 0.24, 0.035, 'bandpass', 900, 1.5); } },
+    chegou: () => { ding(0, 784, 0.12, 0.7, [[1, 1], [2, 0.3], [3, 0.12]]); ding(0.34, 622, 0.12, 1.0, [[1, 1], [2, 0.3], [3, 0.12]]); },
+  };
+  HORNS.bike = HORNS.trim; HORNS.heli = HORNS.van;
+  /** Toca a buzina: sound 'orig' (a original do veículo) | 'trim' | 'fom' | 'chegou'. Intervalo mínimo de 0,35 s. */
+  function playHorn(sound, vehicle) {
+    if (!ac) return false;
+    const now = ac.currentTime;
+    if (hornAt >= 0 && now - hornAt < HORN_GAP) return false;
+    const fn = sound && sound !== 'orig' ? HORNS[sound] : HORNS[vehicle] || HORNS.van;
+    if (!fn) return false;
+    const n0 = hornNodes;
+    try { fn(); } catch (e) { return false; }
+    hornAt = now; hornCount++; hornLast = { sound: sound || 'orig', vehicle: vehicle || 'van', nodes: hornNodes - n0 };
+    return true;
+  }
+
   // ---- Ursa Menor (Modo Livre): sons exagerados num barramento próprio (compressor evita estourar; end() corta tudo) ----
   let ub = null;
   function uT(freq, at, dur, type = 'sine', vol = 0.1, glide = 1) {
@@ -287,6 +357,16 @@ export function createAudio() {
       musicVol = music; sfxVol = sfx;
       try { if (master) master.gain.setTargetAtTime(fxHold ? 0 : MASTER * sfxVol, ac.currentTime, 0.02); if (musicBus) musicBus.gain.setTargetAtTime(musicVol, ac.currentTime, 0.02); } catch (e) { /* ignora */ }
     },
+    /** Buzina do veículo (dirigindo): sound 'orig' | 'trim' | 'fom' | 'chegou'; vehicle = 'van' | 'bike' | 'moto' | 'pickup' |
+     *  'sled' | 'boat' | 'cart' | 'hover' | 'heli'. Devolve true se tocou (intervalo mínimo de 0,35 s). */
+    horn(sound, vehicle) { return playHorn(sound, vehicle); },
+    /** Shop → "Ouvir": a mesma buzina (cria/retoma o áudio, que já pode estar liberado pelo clique). */
+    hornPreview(sound, vehicle) {
+      if (!broken) { if (ac) resume(); else { try { build(); resume(); } catch (e) { ac = master = eng = null; broken = true; } } }
+      return playHorn(sound, vehicle);
+    },
+    /** (testes) buzinas tocadas, nós de áudio criados no total e a última ({ sound, vehicle, nodes }). */
+    get hornStats() { return { count: hornCount, nodes: hornNodes, last: hornLast }; },
     /** Cria/retoma o AudioContext. Idempotente; chamar no primeiro evento de teclado/ponteiro. */
     unlock() {
       if (broken) return;

@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { SOLIDS, BOUNDS, VAN_START, TERRAIN } from './layout.js';
 import { mat, mesh, box, cyl, at, group, dynamic, bakeStatic } from './models/kit.js';
-import { buildWheel, WHEEL_R, WHEEL_W } from './models/wheels.js';
+import { buildWheel, wheelMaterials, WHEEL_R, WHEEL_W, WHEEL_DEFAULT } from './models/wheels.js';
 import { buildRack, tickRack } from './models/racks.js';
 import { registerVan } from './models/vanLook.js';
-import { PAINT, setVanPaint, getVanPaint, VAN_PAINT_DEFAULT } from './models/paint.js';
-import { decalTexture } from './models/decals.js';
+import { PAINT, setVanPaint, getVanPaint, VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, paintMaterial, detailMaterial, plateTexture } from './models/paint.js';
+import { decalTexture, DECAL_CHECK_DEFAULT } from './models/decals.js';
 import { buildBody, BODY } from './models/driver.js';
 import { createRide } from './models/twoWheel.js';
 import { createLocal } from './models/localVehicles.js';
@@ -311,19 +311,24 @@ function buildModel(opts = {}) {
   const root = new THREE.Group();
   const body = new THREE.Group();            // tudo que balança sobre a suspensão
   root.add(body);
+  // pintura, detalhe (teto e faixa creme) e frisos desta van: materiais só dela. Até receber um visual (setLooks), a pintura segue
+  // a cor global de PAINT (setVanPaint: pré-visualização do Shop, vans antigas) — mesma cor, mesmo sombreamento de antes.
+  const paintM = paintMaterial(); paintM.color = PAINT.color;
+  const detailM = detailMaterial(), seamM = detailMaterial(ORANGE_DARK);
+  const wheelM = wheelMaterials(true);
 
   // carroceria laranja
   // carroceria e chapa do teto são objetos separados (fora do merge) para poder trocar por versões com uma cavidade (Bagageiro "Caixa pesada demais")
   const bodyGeoDefault = withWindows(bodyGeometry());
-  const bodyMesh = dynamic(mesh(bodyGeoDefault, PAINT));
+  const bodyMesh = dynamic(mesh(bodyGeoDefault, paintM));
   body.add(bodyMesh);
 
   // teto creme (deixa uma borda laranja à vista)
-  const roofMesh = dynamic(at(box(3.0, 0.08, 1.95, CREAM), -0.85, 2.26, 0));
+  const roofMesh = dynamic(at(box(3.0, 0.08, 1.95, detailM), -0.85, 2.26, 0));
   const roofGeoDefault = roofMesh.geometry;
   body.add(roofMesh);
   // faixa creme na base das laterais e para-choques
-  body.add(at(box(4.5, 0.16, BODY_W + 0.02, CREAM), -0.05, 0.62, 0));
+  body.add(at(box(4.5, 0.16, BODY_W + 0.02, detailM), -0.05, 0.62, 0));
   body.add(at(box(0.3, 0.3, BODY_W - 0.1, DARK), 2.42, 0.56, 0));
   body.add(at(box(0.26, 0.28, BODY_W - 0.1, DARK), -2.42, 0.56, 0));
 
@@ -368,11 +373,11 @@ function buildModel(opts = {}) {
   }
   // linha da porta e maçaneta
   for (const s of [1, -1]) {
-    body.add(at(box(0.05, 1.5, 0.02, ORANGE_DARK), 0.42, 1.3, s * (SIDE_Z + 0.005)));
+    body.add(at(box(0.05, 1.5, 0.02, seamM), 0.42, 1.3, s * (SIDE_Z + 0.005)));
     body.add(at(box(0.22, 0.07, 0.04, DARK), 0.2, 1.3, s * (SIDE_Z + 0.01)));
   }
   // porta traseira dupla
-  body.add(at(box(0.02, 1.45, 0.05, ORANGE_DARK), -2.405, 1.4, 0));
+  body.add(at(box(0.02, 1.45, 0.05, seamM), -2.405, 1.4, 0));
 
   // faróis, lanternas, grade
   const headMat = mat('#fff7b0', { emissive: '#fff2a0', emissiveIntensity: 0.55 });
@@ -386,7 +391,7 @@ function buildModel(opts = {}) {
   // retrovisores
   for (const s of [1, -1]) {
     body.add(at(box(0.08, 0.06, 0.2, DARK), 1.45, 1.52, s * (SIDE_Z + 0.08)));
-    body.add(at(mesh(new THREE.BoxGeometry(0.16, 0.34, 0.12), PAINT), 1.42, 1.62, s * (SIDE_Z + 0.2)));
+    body.add(at(mesh(new THREE.BoxGeometry(0.16, 0.34, 0.12), paintM), 1.42, 1.62, s * (SIDE_Z + 0.2)));
     body.add(at(box(0.04, 0.26, 0.09, GLASS_HI), 1.34, 1.62, s * (SIDE_Z + 0.2)));
   }
 
@@ -398,7 +403,8 @@ function buildModel(opts = {}) {
   // carga do teto (Shop → Bagageiro): grupo próprio, fora do merge do corpo, para poder trocar de modelo
   const rack = dynamic(new THREE.Group());
   body.add(rack);
-  const setRack = i => { while (rack.children.length) rack.remove(rack.children[0]); const m = buildRack(i); m.name = 'rack-model'; rack.add(m); bakeStatic(rack); };
+  // i = modelo de racks.js (0 = Caixas, a carga original) ou null = sem carga; a mini van usa a pintura e o detalhe desta van
+  const setRack = i => { while (rack.children.length) rack.remove(rack.children[0]); if (i === null) return; const m = buildRack(i, { paint: paintM, detail: detailM }); m.name = 'rack-model'; rack.add(m); bakeStatic(rack); };
   setRack(0);
 
   // logotipo nas laterais (textura: fica fora do merge para manter as UVs)
@@ -424,16 +430,16 @@ function buildModel(opts = {}) {
   for (const [x, s] of WHEELS) {
     const pivot = new THREE.Group();
     pivot.position.set(x, WHEEL_R, s * (SIDE_Z - WHEEL_W / 2 + 0.07));
-    pivot.add(buildWheel(0));
+    pivot.add(buildWheel(0, wheelM));
     root.add(pivot);
     wheels.push(pivot);
   }
-  return { root, body, wheels, setRack, decals, bodyMesh, roofMesh, bodyGeoDefault, roofGeoDefault, cab, cabHead };
+  return { root, body, wheels, setRack, decals, bodyMesh, roofMesh, bodyGeoDefault, roofGeoDefault, cab, cabHead, paintM, detailM, seamM, wheelM };
 }
 
 // ---------- API ----------
 export function createVan(scene, opts) {
-  const { root, body, wheels, setRack, decals, bodyMesh, roofMesh, bodyGeoDefault, roofGeoDefault, cab, cabHead } = buildModel(opts || {});
+  const { root, body, wheels, setRack, decals, bodyMesh, roofMesh, bodyGeoDefault, roofGeoDefault, cab, cabHead, paintM, detailM, seamM, wheelM } = buildModel(opts || {});
   let headYaw = 0;
   let decalModel = 0;
   root.name = 'van';
@@ -491,7 +497,11 @@ export function createVan(scene, opts) {
     if (vkind === 'hover') {                                     // pairando: a carroceria sobe e oscila devagar; a sombra fica no chão
       const bob = 0.045 * Math.sin(vt * 2.1) + 0.014 * Math.sin(vt * 5.3 + 1);
       body.position.y = -squat + sus + HOVER_LIFT + bob;
-      if (hov) { hov.shadow.material.opacity = 0.5 - bob * 1.6; hov.shadow.scale.setScalar(1 + bob * 0.5); hov.glow.forEach((m, i) => { m.material.opacity = 0.32 + 0.1 * Math.sin(vt * 7 + i * 1.7); }); }
+      if (hov) {
+        hov.shadow.material.opacity = 0.5 - bob * 1.6; hov.shadow.scale.setScalar(1 + bob * 0.5);
+        if (curFloat === 0) hov.glow.forEach((m, i) => { m.material.opacity = 0.32 + 0.1 * Math.sin(vt * 7 + i * 1.7); });
+        else if (hov.anim[curFloat]) hov.anim[curFloat](vt);
+      }
     } else body.position.y = -squat + sus;
     body.rotation.set(roll, 0, pitch);
     for (let i = 0; i < wheels.length; i++) wheels[i].rotation.z = spin;
@@ -703,12 +713,13 @@ export function createVan(scene, opts) {
   /** Van pairando (Bairro 20): 4 propulsores no lugar das rodas (brilho fraco embaixo) e uma sombra macia logo abaixo. */
   function buildHover() {
     const pods = new THREE.Group(); pods.name = 'hover-pods'; body.add(pods);
+    const f0 = new THREE.Group(); f0.name = 'float-0'; pods.add(f0);           // flutuador 0 (original): os 4 propulsores redondos
     const shell = new THREE.MeshStandardMaterial({ color: '#3a3d44', roughness: 0.45, metalness: 0.35 });
     const ringM = new THREE.MeshStandardMaterial({ color: '#bff4ff', emissive: '#7fe6ff', emissiveIntensity: 1.1, roughness: 0.3 });
     const glowTex = softTex([[0, 'rgba(180,245,255,1)'], [0.35, 'rgba(120,225,255,0.55)'], [1, 'rgba(120,225,255,0)']]);
     const glow = [];
     for (const [wx, s] of WHEELS) {
-      const g = new THREE.Group(); g.position.set(wx, 0.36, s * (SIDE_Z - 0.42)); pods.add(g);
+      const g = new THREE.Group(); g.position.set(wx, 0.36, s * (SIDE_Z - 0.42)); f0.add(g);
       g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.14, 28), shell), 0, 0, 0));
       g.add(at(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 24), shell), 0, -0.075, 0));
       g.add(at(mesh(new THREE.TorusGeometry(0.26, 0.026, 8, 32), ringM), 0, -0.075, 0, Math.PI / 2, 0, 0));
@@ -718,7 +729,85 @@ export function createVan(scene, opts) {
     pods.traverse(o => { if (o.isMesh && o.material !== glow[0].material) o.castShadow = false; });
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.1), new THREE.MeshBasicMaterial({ map: softTex([[0, 'rgba(0,0,0,0.95)'], [0.55, 'rgba(0,0,0,0.55)'], [1, 'rgba(0,0,0,0)']], true), transparent: true, depthWrite: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.075; sh.renderOrder = 1; sh.name = 'hover-shadow'; root.add(sh);   // (acima das faixas e plataformas pintadas no chão)
-    hov = { pods, shadow: sh, glow };
+    hov = { pods, shadow: sh, glow, floats: [f0, null, null], anim: [null, null, null] };
+    setFloat(curFloat);
+  }
+  // ---- flutuadores da van pairando (Shop → Van pairando): cabem no mesmo vão embaixo da carroceria (entre o chão e a base, y 0,42) ----
+  /** 1 — Anéis de órbita: dois anéis luminosos girando sob os eixos, com contas que orbitam e um brilho no chão. */
+  function buildOrbitRings() {
+    const g = new THREE.Group(); g.name = 'float-1';
+    const mount = new THREE.MeshStandardMaterial({ color: '#2f3238', roughness: 0.4, metalness: 0.5 });
+    const glowTex = softTex([[0, 'rgba(200,190,255,1)'], [0.4, 'rgba(150,170,255,0.5)'], [1, 'rgba(150,170,255,0)']]);
+    const cols = [['#c9f7ff', '#5fe0ff'], ['#e4d6ff', '#a98bff']];
+    const rings = [], glows = [];
+    for (const [wx, k] of [[1.5, 0], [-1.45, 1]]) {
+      const r = new THREE.Group(); r.position.set(wx, 0.26, 0); g.add(r);
+      r.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.17, 16), mount), 0, 0.09, 0));                   // haste presa à base
+      r.add(at(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 20), mount), 0, 0.0, 0));
+      const [c1, c2] = cols[k];
+      const outerM = new THREE.MeshStandardMaterial({ color: c1, emissive: c2, emissiveIntensity: 1.25, roughness: 0.3 });
+      const innerM = new THREE.MeshStandardMaterial({ color: c2, emissive: c1, emissiveIntensity: 0.9, roughness: 0.3 });
+      const spin = new THREE.Group(); r.add(spin);
+      const outer = mesh(new THREE.TorusGeometry(0.78, 0.034, 10, 64), outerM); outer.rotation.x = Math.PI / 2; outer.scale.set(1, 1.42, 1); spin.add(outer);   // oval: mais largo de lado
+      const inner = new THREE.Group(); r.add(inner);
+      const im = mesh(new THREE.TorusGeometry(0.46, 0.022, 8, 48), innerM); im.rotation.x = Math.PI / 2; inner.add(im);
+      for (let i = 0; i < 6; i++) {                                                                       // raios finos do anel de dentro
+        const a = i * Math.PI / 3; inner.add(at(mesh(new THREE.BoxGeometry(0.3, 0.012, 0.012), innerM), Math.cos(a) * 0.29, 0, Math.sin(a) * 0.29, 0, -a, 0));
+      }
+      const beads = new THREE.Group(); spin.add(beads);
+      const bm = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; beads.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), bm), Math.cos(a) * 0.78, 0, Math.sin(a) * 0.78 * 1.42)); }
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 }));
+      gl.rotation.x = Math.PI / 2; gl.scale.set(0.95, 1.3, 1); gl.position.y = -0.12; gl.renderOrder = 2; r.add(gl);
+      rings.push({ r, spin, inner }); glows.push(gl);
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const anim = t => rings.forEach((q, i) => {
+      q.spin.rotation.y = t * (i ? -0.9 : 0.9); q.inner.rotation.y = t * (i ? 1.6 : -1.6);
+      q.r.rotation.x = 0.06 * Math.sin(t * 1.7 + i); q.r.rotation.z = 0.05 * Math.sin(t * 1.3 + i * 2);
+      glows[i].material.opacity = 0.36 + 0.1 * Math.sin(t * 5 + i * 1.9);
+    });
+    return { g, anim };
+  }
+  /** 2 — Propulsores de bolso: 4 bocais pequenos apontando para baixo, com a chama azulada tremulando. */
+  function buildPocketJets() {
+    const g = new THREE.Group(); g.name = 'float-2';
+    const metal = new THREE.MeshStandardMaterial({ color: '#9aa3ad', roughness: 0.32, metalness: 0.75 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#25272c', roughness: 0.6, metalness: 0.3 });
+    const brass = new THREE.MeshStandardMaterial({ color: '#d9a441', roughness: 0.35, metalness: 0.7 });
+    const jetTex = canvasTexture(32, 128, (c, W, H) => {
+      const lg = c.createLinearGradient(0, 0, 0, H);
+      lg.addColorStop(0, 'rgba(120,190,255,0)'); lg.addColorStop(0.45, 'rgba(110,190,255,0.55)'); lg.addColorStop(0.85, 'rgba(210,240,255,0.95)'); lg.addColorStop(1, 'rgba(255,255,255,1)');
+      c.fillStyle = lg; c.fillRect(0, 0, W, H);
+    });
+    const glowTex = softTex([[0, 'rgba(180,225,255,1)'], [0.35, 'rgba(120,190,255,0.5)'], [1, 'rgba(120,190,255,0)']]);
+    const jets = [], glows = [];
+    for (const [wx, s] of WHEELS) {
+      const n = new THREE.Group(); n.position.set(wx, 0, s * (SIDE_Z - 0.38)); g.add(n);
+      n.add(at(mesh(new THREE.BoxGeometry(0.34, 0.04, 0.3), dark), 0, 0.405, 0));                          // placa presa embaixo da base
+      n.add(at(mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.08, 18), dark), 0, 0.35, 0));
+      n.add(at(mesh(new THREE.CylinderGeometry(0.085, 0.13, 0.15, 20, 1, true), metal), 0, 0.235, 0));       // bocal (abre para baixo)
+      n.add(at(mesh(new THREE.TorusGeometry(0.128, 0.014, 8, 24), brass), 0, 0.16, 0, Math.PI / 2, 0, 0));    // aro do bocal
+      n.add(at(mesh(new THREE.CircleGeometry(0.115, 20), dark), 0, 0.3, 0, Math.PI / 2, 0, 0));               // fundo escuro lá dentro
+      const jet = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 18, 1, true), new THREE.MeshBasicMaterial({ map: jetTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      jet.rotation.x = Math.PI; jet.position.y = 0.16 - 0.15; jet.renderOrder = 2; n.add(jet); jets.push(jet);
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 }));
+      gl.rotation.x = Math.PI / 2; gl.position.y = -0.08; gl.renderOrder = 2; n.add(gl); glows.push(gl);
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const anim = t => jets.forEach((j, i) => {
+      const f = 0.86 + 0.1 * Math.sin(t * 31 + i * 2.3) + 0.06 * Math.sin(t * 57 + i);
+      j.scale.set(1, f, 1); j.position.y = 0.16 - 0.15 * f;
+      glows[i].material.opacity = 0.26 + 0.08 * Math.sin(t * 23 + i * 1.3);
+    });
+    return { g, anim };
+  }
+  /** Flutuador da van pairando: 0 original, 1 anéis de órbita, 2 propulsores de bolso (criado na 1ª vez). */
+  function setFloat(f) {
+    curFloat = f === 1 || f === 2 ? f : 0;
+    if (!hov) return;
+    if (!hov.floats[curFloat]) { const b = curFloat === 1 ? buildOrbitRings() : buildPocketJets(); hov.pods.add(b.g); hov.floats[curFloat] = b.g; hov.anim[curFloat] = b.anim; }
+    hov.floats.forEach((g, i) => { if (g) g.visible = i === curFloat; });
   }
   /** Poeira leve (Bairro 21): por cima da pintura, embaixo das laterais (soleiras, em volta e atrás das rodas), na parte de baixo
    *  da traseira, nos para-choques e nos pneus. Transparente: a cor, as estampas e o ADRESS continuam à vista. */
@@ -762,6 +851,7 @@ export function createVan(scene, opts) {
     if (kind !== 'van' && kind !== 'hover') {
       ride = rides[kind] || (rides[kind] = makeRide(kind));
       root.add(ride.object); ride.setCargo(cargo);
+      if (looks && ride.setLook) ride.setLook(looks[kind] || null);   // (o visual salvo daquele veículo, se o modelo souber aplicar)
     }
     if (kind === 'hover' && !hov) buildHover();
     hovG = TERRAIN.h(x, z); hovV = 0;
@@ -771,6 +861,74 @@ export function createVan(scene, opts) {
     applyVis();
     if (ride) ride.reset(cabOn);
     tiltX = NaN; sync();
+  }
+
+  // ---------------------------------------------------------------- visual salvo (Shop por veículo)
+  // looks = { van, heli, hover, bike, moto, pickup, sled, boat, cart } (vehicleLooks.js). A van (e a van pairando) usa looks.van
+  // (+ looks.hover.float); os outros veículos recebem o deles em ride.setLook. Sem setLooks, a van segue as cores globais de antes.
+  let looks = null, onLooksFn = null, linked = true, audioRef = null;
+  let curWheel = 0, curCargo = 'orig', curFloat = 0, curPlate = null, plateSign = null, decalKey = '0', curChecks = null;
+  const _hsl = { h: 0, s: 0, l: 0 };
+  function unlink() {                                   // a partir do 1º visual recebido, as cores são só desta van
+    if (!linked) return;
+    paintM.color = paintM.color.clone(); wheelM.tire.color = wheelM.tire.color.clone(); wheelM.hub.color = wheelM.hub.color.clone();
+    linked = false;
+  }
+  function setWheels(m) {
+    curWheel = m;
+    wheels.forEach(p => { while (p.children.length) p.remove(p.children[0]); p.add(buildWheel(m, wheelM)); });
+    if (dust) { dustWheels(); applyVis(); }
+  }
+  function drawDecals(m) {
+    decalModel = m;
+    decals.forEach((p, k) => {
+      const t = decalTexture(m, k === 0 ? 1 : -1, curChecks), mt = p.material;
+      if (mt.map) mt.map.dispose();
+      mt.map = t; mt.needsUpdate = true; p.visible = !!t;
+    });
+  }
+  /** Placa metálica (FOI MAL / É AQUI? / JÁ VOU) num suporte na ponta de trás do teto, inclinada para quem vem atrás (câmera). */
+  function buildPlateSign() {
+    const g = dynamic(new THREE.Group()); g.name = 'plate-sign'; body.add(g);
+    const W = 1.5, H = 0.47, TILT = 0.6;
+    const frame = new THREE.MeshStandardMaterial({ color: '#4c5259', roughness: 0.45, metalness: 0.6 });
+    const pole = new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.6, metalness: 0.4 });
+    const piv = new THREE.Group(); piv.position.set(-2.33, 2.4, 0); piv.rotation.z = -TILT; g.add(piv);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.35 }));
+    face.position.set(-0.018, H / 2 + 0.03, 0); face.rotation.y = -Math.PI / 2; face.receiveShadow = true; piv.add(face);
+    const back = mesh(new THREE.BoxGeometry(0.03, H + 0.05, W + 0.05), frame); back.position.set(0, H / 2 + 0.03, 0); piv.add(back);
+    piv.add(at(mesh(new THREE.BoxGeometry(0.06, 0.05, W - 0.1), pole), 0.02, 0.02, 0));                    // travessa de baixo
+    for (const z of [-0.5, 0.5]) {                                                                         // pés presos ao teto
+      g.add(at(mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), pole), -2.2, 2.42, z, 0, 0, -0.42));
+      g.add(at(mesh(new THREE.BoxGeometry(0.16, 0.03, 0.12), pole), -2.16, 2.315, z));
+    }
+    g.userData.face = face;
+    return g;
+  }
+  function setPlate(id) {
+    curPlate = id || null;
+    if (!curPlate) { if (plateSign) plateSign.visible = false; return; }
+    if (!plateSign) plateSign = buildPlateSign();
+    const mt = plateSign.userData.face.material; if (mt.map) mt.map.dispose();
+    mt.map = plateTexture(curPlate, 'metal'); mt.needsUpdate = true; plateSign.visible = true;
+  }
+  /** Aplica o visual da van (pintura, detalhe, roda e cores, carga, estampa, plaquinha). Só refaz o que mudou. */
+  function applyVanLook(lv) {
+    lv = lv || {};
+    unlink();
+    paintM.color.set(lv.paint || VAN_PAINT_DEFAULT);
+    if (lv.paint) { seamM.color.set(lv.paint); seamM.color.getHSL(_hsl); seamM.color.setHSL(_hsl.h, _hsl.s, _hsl.l * 0.8); }   // friso: a pintura um pouco mais escura
+    else seamM.color.set(ORANGE_DARK);
+    detailM.color.set(lv.detail || VAN_DETAIL_DEFAULT);
+    wheelM.tire.color.set(lv.wheelTire || WHEEL_DEFAULT.tire); wheelM.hub.color.set(lv.wheelHub || WHEEL_DEFAULT.hub);
+    const w = Number.isInteger(lv.wheel) ? lv.wheel : 0;
+    if (w !== curWheel) setWheels(w);
+    const c = lv.cargo === undefined ? 'orig' : lv.cargo;
+    if (c !== curCargo) { curCargo = c; setRack(c === 'none' ? null : c === 'orig' ? 0 : c); findSway(); }
+    curChecks = { a: lv.checkA || DECAL_CHECK_DEFAULT.a, b: lv.checkB || DECAL_CHECK_DEFAULT.b };
+    const d = Number.isInteger(lv.decal) ? lv.decal : 0, key = d + (d ? '|' + curChecks.a + curChecks.b : '');
+    if (key !== decalKey) { decalKey = key; drawDecals(d); }
+    if ((lv.plate || null) !== curPlate) setPlate(lv.plate);
   }
 
   teleport(VAN_START.x, VAN_START.z, VAN_START.heading);
@@ -896,12 +1054,12 @@ export function createVan(scene, opts) {
     setGhost(v, list = null) { ghost = !!v; ghostList = ghost ? list : null; },
     /** Troca o modelo das rodas (Shop): 0 = padrão. */
     /** Troca a carga do teto (Shop): 0 = caixas. */
-    setRackModel(m) { setRack(m); findSway(); },
+    setRackModel(m) { curCargo = m ? m : 'orig'; setRack(m); findSway(); },
     /** Estampa da lateral (Shop): 0 = sem estampa. */
     setDecalModel(m) {
-      decalModel = m;
+      decalModel = m; decalKey = m + (m && curChecks ? '|' + curChecks.a + curChecks.b : '');
       decals.forEach((p, k) => {
-        const t = decalTexture(m, k === 0 ? 1 : -1), mt = p.material;
+        const t = decalTexture(m, k === 0 ? 1 : -1, curChecks), mt = p.material;
         if (mt.map) mt.map.dispose();
         mt.map = t; mt.needsUpdate = true; p.visible = !!t;
       });
@@ -918,13 +1076,41 @@ export function createVan(scene, opts) {
       sway.rotation.set(swR, 0, swP);
     },
     swayDemo(t) { tickRack(rackModel, t); if (sway) sway.rotation.set(Math.sin(t * 2.1) * 0.13, 0, Math.sin(t * 1.5) * 0.09); },
-    setWheelModel(m) { wheels.forEach(p => { while (p.children.length) p.remove(p.children[0]); p.add(buildWheel(m)); }); if (dust) { dustWheels(); applyVis(); } },
+    setWheelModel(m) { setWheels(m); },
     /** Gira a van (usado no voo de helicóptero, que vira mesmo parado). */
     turn(d) { heading = angleDiff(heading + d, 0); sync(); },
     teleport,
     update,
     /** (testes) a bicicleta/moto em uso. */
     get _ride() { return ride; },
+    // ---- visual salvo (Shop por veículo) ----
+    /** Recebe todos os visuais ({ van, heli, hover, bike, moto, pickup, sled, boat, cart }) e aplica ao veículo atual; os outros
+     *  recebem o deles ao entrar em uso (setVehicle). A van recebe sempre o dela (fica pronta para a próxima troca). */
+    setLooks(all) {
+      looks = all || null;
+      if (!looks) return;
+      applyVanLook(looks.van);
+      setFloat(looks.hover ? looks.hover.float : 0);
+      if (ride && ride.setLook) ride.setLook(looks[vkind] || null);
+      if (onLooksFn) { try { onLooksFn(looks); } catch (e) { console.error(e); } }
+    },
+    /** O último objeto de visuais recebido (null = ainda nenhum). */
+    get looks() { return looks; },
+    /** Avisado a cada setLooks (ex.: main.js reaplica o visual da lancha). */
+    set onLooks(fn) { onLooksFn = fn; },
+    /** Material de pintura desta van (o helicóptero pinta a cauda com ele). */
+    get paintMaterial() { return paintM; },
+    /** Saída de som (main.js passa o audio): usada pela buzina. */
+    set audio(a) { audioRef = a; },
+    /** Buzina do veículo atual (kind força outro: 'heli' no ar, 'boat' na lancha). Toca o som equipado; devolve true se tocou. */
+    horn(kind) {
+      if (!audioRef || !audioRef.horn) return false;
+      const k = kind || vkind, L = looks || {};
+      const own = k === 'van' || k === 'heli' || k === 'hover' ? L.van : L[k];   // (helicóptero e van pairando herdam a buzina da van)
+      return audioRef.horn((own && own.sound) || 'orig', k);
+    },
+    /** (testes) o que está aplicado na van. */
+    get _look() { return { wheel: curWheel, cargo: curCargo, decal: decalModel, plate: curPlate, float: curFloat, paint: '#' + paintM.color.getHexString(), detail: '#' + detailM.color.getHexString(), linked }; },
   };
   if (!(opts && opts.look === false)) registerVan(api);   // recebe o visual salvo no Shop (a van de pré-visualização do Shop não)
   return api;

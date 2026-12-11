@@ -40,6 +40,7 @@ export function createInput(onFirstKey) {
     /** Helicóptero: Espaço sobe (+1), Shift desce (−1). */
     lift: () => (any('Space') ? 1 : 0) - (any('ShiftLeft', 'ShiftRight') ? 1 : 0),
     fire: () => pressed.has('KeyF'),
+    horn: () => pressed.has('KeyB'),          // buzina (dirigindo qualquer veículo)
     missions: () => pressed.has('KeyM'),
     /** Carreira (lotes do BiteHop): troca o pedido selecionado. */
     order: () => pressed.has('KeyQ'),

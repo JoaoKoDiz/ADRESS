@@ -50,6 +50,7 @@ export const ICONS = {
   tap: svg(S('M8.4 6.4a4.4 4.4 0 0 1 7.2 0', 1.7) + F('M10.6 22l-3.5-4.6a1.5 1.5 0 0 1 2.3-1.9l1.4 1.4V10a1.5 1.5 0 0 1 3 0v4.6l3.9.7a2 2 0 0 1 1.6 2.3L18.6 22z')),
   drag: svg(F('M10.6 22l-3.5-4.6a1.5 1.5 0 0 1 2.3-1.9l1.4 1.4V10a1.5 1.5 0 0 1 3 0v4.6l3.9.7a2 2 0 0 1 1.6 2.3L18.6 22z') + S('M3.5 6.5h17M6.5 3.5l-3 3 3 3M17.5 3.5l3 3-3 3', 1.8)),
   joystick: svg(`<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".75"/><circle cx="13.6" cy="10.4" r="4.4" fill="currentColor"/>`),
+  horn: svg(`<circle cx="5.4" cy="12" r="3.6" fill="currentColor"/>` + F('M8.6 10.4h3.6l6.6-4.6v12.4l-6.6-4.6H8.6z') + S('M20.6 9.2c.9 1.7.9 3.9 0 5.6', 1.7)),   // buzina de corneta (pera + campana)
   swap: svg(S('M4 8h14.5M14.8 4.3L18.5 8l-3.7 3.7M20 16H5.5M9.2 12.3L5.5 16l3.7 3.7', 2.3)),   // trocar o pedido selecionado (lotes da Carreira)
 };
 const ACT_ICON = { Bloquear: 'shield', Refletir: 'reflect', Atrair: 'magnet', Puxar: 'pull' };
@@ -73,13 +74,14 @@ const CTRL = {
   puxar:   { name: 'Puxar', icon: 'pull', word: 'Puxar', slot: [0, 1] },
   robo:    { name: 'Robô', icon: 'robot', word: 'Robô', slot: [0, 0] },
   pedido:  { name: 'Trocar pedido', icon: 'swap', word: 'Trocar', slot: [1, 0] },
+  buzina:  { name: 'Buzina', icon: 'horn', slot: [1, 2.5] },
 };
 // Modos mostrados no editor (só para a prévia: as posições são por controle). hidden = só depois de aparecer no jogo.
 const CONTEXTS = [
-  { id: 'van', name: 'Van', ids: ['cam', 'sair', 'heli', 'missil', 'pedido'], note: 'Vale também para a lancha, a bicicleta e a moto. Helicóptero e Míssil só no Modo Livre; Trocar pedido só nos lotes da Carreira.' },
+  { id: 'van', name: 'Van', ids: ['cam', 'sair', 'heli', 'missil', 'pedido', 'buzina'], note: 'Vale também para a lancha, a bicicleta e a moto. Helicóptero e Míssil só no Modo Livre; Trocar pedido só nos lotes da Carreira.' },
   { id: 'pe', name: 'A pé', ids: ['cam'] },
-  { id: 'heli', name: 'Helicóptero', ids: ['cam', 'altura', 'pousar', 'missil'] },
-  { id: 'pousado', name: 'Pousado', ids: ['cam', 'sair', 'decolar', 'missil'], note: 'Pousado no terraço de um prédio.' },
+  { id: 'heli', name: 'Helicóptero', ids: ['cam', 'altura', 'pousar', 'missil', 'buzina'] },
+  { id: 'pousado', name: 'Pousado', ids: ['cam', 'sair', 'decolar', 'missil', 'buzina'], note: 'Pousado no terraço de um prédio.' },
   { id: 'mapa', name: 'Mapa', ids: ['jogar', 'missoes'], note: 'Mapa da Carreira.' },
   { id: 'batalha', name: 'Batalha', ids: ['acao', 'puxar'], hidden: true },
   { id: 'robo', name: 'Robô', ids: ['robo'], hidden: true },
@@ -653,5 +655,6 @@ export const TOUCH_HELP = [
   ['overview', 'Câmera', 'Alterna entre a câmera atrás da van e o bairro inteiro.'],
   ['heli', 'Helicóptero', 'Decolar (só no Modo Livre). No ar, ▲ sobe e ▼ desce; o helicóptero com a seta para baixo pousa.'],
   ['missile', 'Míssil', 'Só no Modo Livre.'],
+  ['horn', 'Buzina', 'Toca a buzina do veículo (no teclado, B).'],
   ['list', 'Missões', 'Lista de missões do bairro (Carreira).'],
 ];
