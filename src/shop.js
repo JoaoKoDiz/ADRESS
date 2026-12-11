@@ -847,6 +847,7 @@ export function createShop(opts = {}) {
 
   // ---------------------------------------------------------------- seletor de veículo
   function openPicker() {
+    toastEl.classList.remove('on'); clearTimeout(toastT);              // (o aviso da compra não fica por cima do seletor)
     pickEl.classList.add('on'); othersOpen = false;
     renderPicker();
   }

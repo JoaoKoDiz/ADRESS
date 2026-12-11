@@ -149,6 +149,8 @@ export function createHeli(van, audio) {
     setTerrain(fn) { terrain = fn; },
     reset() { on = false; airborne = false; alt = 0; spin = 0; floor = 0; form = 0; climbTo = 0; parts.visible = false; parts.scale.setScalar(0.01); van.object.position.y = 0; },
     get on() { return on; },
+    /** (testes) esquis montados agora (0 originais, 1 Resgate, 2 Expedição) e se a forma de voo está à vista. */
+    get _skids() { return { skids, shown: parts.visible }; },
     get altitude() { return alt; },
     get flying() { return on || (airborne && alt > ter + 0.3); },
     /** Pousado no topo de um prédio (motor desligado): a van fica parada até decolar (H). */
