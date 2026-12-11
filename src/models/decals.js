@@ -203,12 +203,20 @@ const LOW = { x0: -2.3, x1: 2.3, y0: 0.5, y1: 1.0 };          // faixa de baixo,
 const UP = { x0: -2.3, x1: 0.42, y0: 1.84, y1: 2.1 };         // faixa acima do logotipo
 const DOOR = { x0: 0.58, x1: 2.28, y0: 0.76, y1: 1.4 };       // porta/capô, abaixo da janela
 const inWheel = (x, y) => Math.hypot(x - 1.5, y - 0.44) < 0.5 || Math.hypot(x + 1.45, y - 0.44) < 0.5;
-/** Sorteia n pontos nas zonas, longe das rodas e uns dos outros; chama fn(x, y, i). */
-function scatter(p, zones, n, fn, minD = 0.3, wheels = true) {
+// Faixa creme do logotipo da van (van.js, logoTexture: roundRect(10, 58, 492, 140, 52) num plano 2,62 × 1,31 centrado em x −0,93, y 1,42),
+// em coordenadas de mundo. Nos dois lados ela ocupa o mesmo x; a caixinha fica atrás no lado direito (+Z) e na frente no esquerdo (−Z).
+const LOGO = { x0: -2.189, x1: 0.329, y0: 1.062, y1: 1.778, r: 0.266, split: { 1: -1.513, '-1': -0.347 } };
+// avoid: desenhando para a van (desvia do logotipo). Para a lancha (outro logotipo, recorte do desenho) fica desligado e o desenho é o de sempre.
+let avoid = true;
+/** O desenho de tamanho ext = { x (meia largura), d (abaixo do ponto), u (acima) } em (x, y) encostaria no logotipo? */
+const onLogo = (x, y, e, m = 0.03) => avoid && x + e.x > LOGO.x0 - m && x - e.x < LOGO.x1 + m && y + e.u > LOGO.y0 - m && y - e.d < LOGO.y1 + m;
+/** Sorteia n pontos nas zonas, longe das rodas e uns dos outros; chama fn(x, y, i). ext: tamanho do desenho (fica fora do logotipo). */
+function scatter(p, zones, n, fn, minD = 0.3, wheels = true, ext = null) {
   const pts = []; let tries = 0;
   while (pts.length < n && tries++ < 400) {
     const z = zones[Math.floor(p.r() * zones.length)], x = p.rand(z.x0, z.x1), y = p.rand(z.y0, z.y1);
     if (wheels && inWheel(x, y)) continue;
+    if (ext && (typeof ext === 'function' ? ext(x, y, pts.length) : onLogo(x, y, ext))) continue;
     if (pts.some(([a, b]) => Math.hypot(a - x, (b - y) * 1.3) < minD)) continue;
     pts.push([x, y]);
   }
@@ -253,7 +261,7 @@ export const DECALS = [
       } else {                                                           // esquerdo: zigue-zague pela frente, com uma laçada, até o marcador na traseira
         const pts = [[2.2, 0.75], [1.7, 0.94], [1.2, 0.62], [0.6, 0.85], [0.1, 0.6], [-0.5, 0.82], [-1.1, 0.6], [-1.6, 0.88], [-2.0, 0.7]];
         p.w(() => p.line(pts, { w: 0.05, color: C.blue, dash: [0.07, 0.08] }));
-        p.w(() => p.circ(2.2, 0.75, 0.07, C.white, { w: 0.025 })); p.pin(-2.05, 0.95, 0.3, 0.15);
+        p.w(() => p.circ(2.2, 0.75, 0.07, C.white, { w: 0.025 })); p.pin(-2.05, avoid ? 0.87 : 0.95, 0.3, 0.15);
         p.w(() => { p.star(-0.9, 1.0, 0.04, C.yellow); p.star(0.9, 1.0, 0.035, C.yellow); }); p.text('x', 0.7, 1.1, 0.1, { color: C.red });
       }
     } },
@@ -288,7 +296,7 @@ export const DECALS = [
         else if (k === 1) p.barcode(x, y, 0.27, rot);
         else if (k === 2) p.postmark(x, y, 0.26, rot, pick(p, ['ADRESS', 'CORREIO', 'ENTREGA']));
         else { p.at(x, y, 0.26, rot, () => { p.poly([[-0.55, -0.2], [0.55, -0.2], [0.55, 0.2], [-0.55, 0.2]], C.white, { w: 0.03, smooth: false }); for (let b = -0.5; b < 0.5; b += 0.2) p.line([[b, -0.2], [b + 0.12, 0.2]], { w: 0.07, color: b % 0.4 < 0.1 ? C.red : C.blue }); }); p.text('AIR MAIL', x, y, 0.06, { color: INK, rot }); }
-      }, 0.4);
+      }, 0.4, true, { x: 0.36, d: 0.2, u: 0.2 });
     } },
 
   { name: 'Símbolos de embalagem', desc: '“Frágil”, “Este lado para cima” e “Manter seco”, com seus respectivos ícones.',
@@ -303,8 +311,8 @@ export const DECALS = [
         const open = i % 3 === 0, s = p.rand(0.28, 0.38), rot = p.rand(-0.35, 0.35);
         p.box(x, y, s, rot, { open, color: pick(p, [C.brown, '#d9a066', '#b98150']) });
         if (open) { p.w(() => { p.star(x + 0.02, y + s * 0.62, 0.05, C.yellow, { w: 0.012 }); p.sparkle(x - 0.1, y + s * 0.7, 0.04, C.orange); }); }
-      }, 0.46);
-      scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.yellow)), 0.3);
+      }, 0.46, true, { x: 0.36, d: 0.21, u: 0.31 });
+      scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.yellow)), 0.3, true, { x: 0.05, d: 0.05, u: 0.05 });
     } },
 
   { name: 'Quadrinhos', desc: 'Desenhos de pacotes com efeitos como “VROOM!” e “BONK!”.',
@@ -337,8 +345,12 @@ export const DECALS = [
         arrow: () => { p.line([[-0.2, 0.08], [-0.05, -0.1], [0.1, 0.02], [0.2, -0.1]], o); p.line([[0.1, -0.12], [0.2, -0.1], [0.18, 0.0]], o); },
         van: () => { p.line([[-0.22, 0.08], [-0.22, -0.08], [0.08, -0.08], [0.2, 0.0], [0.22, 0.08], [-0.22, 0.08]], o); p.circ(-0.12, 0.1, 0.04, null, o); p.circ(0.12, 0.1, 0.04, null, o); },
       };
-      const names = Object.keys(doodles);
-      scatter(p, [LOW, UP, DOOR, LOW], 10, (x, y, i) => { const k = names[(i + (p.side > 0 ? 0 : 3)) % names.length]; p.at(x, y, 1.4, p.rand(-0.25, 0.25), doodles[k]); }, 0.42);
+      const names = Object.keys(doodles), kind = i => names[(i + (p.side > 0 ? 0 : 3)) % names.length];
+      // tamanho de cada rabisco (meia largura, acima e abaixo do ponto, em unidades locais); na faixa fina acima do logotipo, menores
+      const EXT = { house: [0.2, 0.28, 0.1], cup: [0.24, 0.28, 0.12], box: [0.22, 0.17, 0.17], face: [0.18, 0.18, 0.18], heart: [0.17, 0.15, 0.14], star: [0.17, 0.17, 0.16], arrow: [0.2, 0.12, 0.08], van: [0.22, 0.08, 0.14] };
+      const sc = y => (avoid && y > 1.8 ? 0.85 : 1.4);
+      const fits = (x, y, i) => { const [w, u, d] = EXT[kind(i)], s = sc(y); return onLogo(x, y, { x: w * s + 0.03, u: u * s + 0.03, d: d * s + 0.02 }) || (avoid && y + u * s > 2.12); };
+      scatter(p, [LOW, UP, DOOR, LOW], 10, (x, y, i) => p.at(x, y, sc(y), p.rand(-0.25, 0.25), doodles[kind(i)]), 0.42, true, fits);
     } },
 
   { name: 'Marcas de pneu', desc: 'Rastros diagonais concentrados na parte inferior.',
@@ -399,21 +411,31 @@ export const DECALS = [
   { name: 'Entrega na chuva', desc: 'Nuvens, gotas e pequenos guarda-chuvas.',
     draw(p) {
       const cl = [[-1.9, 1.97], [-0.9, 1.95], [-0.15, 2.0]].map(([x, y]) => [x + p.rand(-0.15, 0.15), y]);
-      cl.forEach(([x, y]) => { p.cloud(x, y, 0.38, '#dfe6ee'); scatter(p, [{ x0: x - 0.18, x1: x + 0.18, y0: 1.8, y1: 1.88 }], 3, (a, b) => p.drop(a, b, 0.09), 0.09, false); });
+      cl.forEach(([x, y]) => { p.cloud(x, y, 0.38, '#dfe6ee'); scatter(p, [{ x0: x - 0.18, x1: x + 0.18, y0: avoid ? 1.83 : 1.8, y1: 1.88 }], 3, (a, b) => p.drop(a, b, 0.09), 0.09, false); });
       p.cloud(1.2 + p.rand(-0.1, 0.1), 1.3, 0.34, '#dfe6ee');
       scatter(p, [DOOR], 4, (x, y) => p.drop(x, y, 0.1), 0.22);
-      scatter(p, [LOW, DOOR, LOW], 4, (x, y) => p.umbrella(x, y + 0.04, 0.34, pick(p, [C.red, C.yellow, C.pink, C.blue, C.purple]), p.rand(-0.2, 0.2)), 0.5);
+      scatter(p, [LOW, DOOR, LOW], 4, (x, y) => p.umbrella(x, y + 0.04, 0.34, pick(p, [C.red, C.yellow, C.pink, C.blue, C.purple]), p.rand(-0.2, 0.2)), 0.5, true, { x: 0.22, d: 0.18, u: 0.24 });
       scatter(p, [LOW], 4, x => { p.at(x, 0.52, 1, 0, () => { p.g.save(); p.g.fillStyle = 'rgba(110,190,235,.8)'; p.g.strokeStyle = INK; p.g.lineWidth = 0.012; p.g.beginPath(); p.g.ellipse(0, 0, 0.2, 0.05, 0, 0, 7); p.g.fill(); p.g.stroke(); p.g.restore(); }); }, 0.5);
     } },
 
   { name: 'Encomenda aérea', desc: 'Pequenos paraquedas carregando caixas.',
     draw(p) {
       const cols = [C.red, C.yellow, C.blue, C.green, C.pink, C.purple, C.orange];
-      scatter(p, [LOW, UP, DOOR, DOOR, LOW], 6, (x, y, i) => p.parachute(x, y + 0.14, p.rand(0.42, 0.55), cols[(i + (p.side > 0 ? 0 : 3)) % cols.length], p.rand(-0.3, 0.3)), 0.5);
-      scatter(p, [UP, DOOR], 3, (x, y) => p.cloud(x, y, 0.2, '#eef3f8'), 0.4, false);
+      if (!avoid) {                                                     // lancha: o desenho de sempre (só um recorte dele aparece no casco)
+        scatter(p, [LOW, UP, DOOR, DOOR, LOW], 6, (x, y, i) => p.parachute(x, y + 0.14, p.rand(0.42, 0.55), cols[(i + (p.side > 0 ? 0 : 3)) % cols.length], p.rand(-0.3, 0.3)), 0.5);
+      } else {
+        // van: na frente (porta, capô e faixa de baixo) no tamanho normal; embaixo do logotipo, menores (a caixinha ainda aparece e o
+        // paraquedas não chega à faixa creme). Nenhum fica atrás de uma roda.
+        let k = 0; const col = () => cols[(k++ + (p.side > 0 ? 0 : 3)) % cols.length];
+        const wheel = (x, y0, y1) => [y0, (y0 + y1) / 2, y1].some(y => inWheel(x, y));
+        scatter(p, [DOOR, DOOR, { x0: 0.45, x1: 2.25, y0: 0.62, y1: 1.0 }], 4, (x, y) => p.parachute(x, y + 0.14, p.rand(0.42, 0.55), col(), p.rand(-0.3, 0.3)), 0.5, true,
+          (x, y) => onLogo(x, y, { x: 0.3, d: 0.3, u: 0.44 }) || wheel(x, y - 0.27, y + 0.4));
+        scatter(p, [{ x0: -2.05, x1: 0.15, y0: 0.8, y1: 0.82 }], 3, (x, y) => p.parachute(x, y, 0.36, col(), p.rand(-0.3, 0.3)), 0.55, false, (x, y) => wheel(x, y - 0.28, y + 0.18));
+      }
+      scatter(p, [UP, DOOR], 3, (x, y) => p.cloud(x, y, 0.2, '#eef3f8'), 0.4, false, { x: 0.12, d: 0.05, u: 0.08 });
     } },
 
-  { name: 'Asas de entrega', desc: 'Asas desenhadas nas laterais, uma de cada lado de “ADRESS”.',
+  { name: 'Asas de entrega', desc: 'Asas desenhadas nas laterais, uma de cada lado de “ADRESS”.', wings: true,
     draw(p) {
       const wing = (x, y, dir, s) => {                                    // dir = +1: aponta para a frente da van; −1: para trás
         for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 6; i++) {
@@ -447,15 +469,16 @@ export const DECALS = [
         p.ghost(x, y, s, r);
         p.box(x + d * 0.17 * s * 1.2, y - 0.12 * s, s * 0.34, r + 0.2, { open: i % 2 === 0 });
         p.w(() => p.line([[x + d * 0.08, y - 0.02], [x + d * 0.17 * s * 1.5, y - 0.1 * s]], { w: 0.014 }));
-      }, 0.65);
-      scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.purple)), 0.25);
+      }, 0.65, true, { x: 0.32, d: 0.3, u: 0.32 });
+      scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.purple)), 0.25, true, { x: 0.05, d: 0.05, u: 0.05 });
     } },
 
   { name: 'Tentáculos', desc: 'Braços de polvo saindo da parte inferior segurando pequenos pacotes.',
     draw(p) {
       const xs = p.side > 0 ? [-1.9, -1.0, -0.2, 0.75, 1.95] : [-2.1, -1.2, -0.45, 0.6, 1.3];
       const cols = [C.purple, C.pink, '#7fd1c4', C.purple, C.pink];
-      xs.forEach((x, i) => p.tentacle(x, 0.47, p.rand(0.4, 0.8) + (i === 4 ? 0.3 : 0), p.rand(-1, 1) * (p.side > 0 ? 1 : -1) * 1.5, cols[(i + (p.side > 0 ? 0 : 2)) % cols.length], p.rand(-0.4, 0.4)));
+      const under = x => avoid && x + 0.3 > LOGO.x0 && x - 0.3 < LOGO.x1, top = LOGO.y0 - 0.04 - 0.47 - 0.28;   // (caixinha: até 0,28 acima da ponta)
+      xs.forEach((x, i) => { const len = p.rand(0.4, 0.8) + (i === 4 ? 0.3 : 0); p.tentacle(x, 0.47, under(x) ? Math.min(len, top) : len, p.rand(-1, 1) * (p.side > 0 ? 1 : -1) * 1.5, cols[(i + (p.side > 0 ? 0 : 2)) % cols.length], p.rand(-0.4, 0.4)); });
     } },
 
   { name: 'Entrega real', desc: 'Coroas, arabescos dourados e pequenos selos de cera.',
@@ -477,13 +500,30 @@ export const DECALS = [
 // ------------------------------------------------------------------ texturas e miniaturas
 /** Canvas transparente com a estampa `i` para o lado `side` (+1 direito, −1 esquerdo); null se for "Sem estampa".
  *  checks = { a, b }: cores do xadrez só deste desenho (cada veículo tem as suas); sem ele, as globais (setDecalChecks). */
-export function drawDecal(i, side, checks) {
+export function drawDecal(i, side, checks, raw = false) {
   const d = DECALS[i]; if (!d || !d.draw) return null;
   const keep = { ...check };
   if (checks) { if (checks.a) check.a = checks.a; if (checks.b) check.b = checks.b; }
   const p = new Pen(side, i + 1);
-  try { p.g.save(); p.clipBody(); d.draw(p); p.g.restore(); } finally { check.a = keep.a; check.b = keep.b; }
+  avoid = !raw;
+  try { p.g.save(); p.clipBody(); d.draw(p); p.g.restore(); } finally { check.a = keep.a; check.b = keep.b; avoid = true; }
+  if (!raw) keepLogo(p, d.wings);
   return p.c;
+}
+/** O logotipo fica sempre por cima: apaga a tinta da estampa onde está a faixa creme (o desenho parece passar por trás dela).
+ *  As asas podem cobrir a caixinha, mas nunca as letras (só a parte do texto é apagada). */
+function keepLogo(p, textOnly) {
+  const L = LOGO, g = p.g;
+  let x0 = L.x0, x1 = L.x1, r0 = L.r, r1 = L.r;
+  if (textOnly) { if (p.side > 0) { x0 = L.split[1]; r0 = 0; } else { x1 = L.split[-1]; r1 = 0; } }
+  p.w(() => {                                                      // (mundo: y para cima; cantos arredondados só nas pontas da faixa)
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath();
+    g.moveTo(x0 + r0, L.y0); g.lineTo(x1 - r1, L.y0);
+    if (r1) g.arcTo(x1, L.y0, x1, L.y0 + r1, r1); g.lineTo(x1, L.y1 - r1); if (r1) g.arcTo(x1, L.y1, x1 - r1, L.y1, r1);
+    g.lineTo(x0 + r0, L.y1);
+    if (r0) g.arcTo(x0, L.y1, x0, L.y1 - r0, r0); g.lineTo(x0, L.y0 + r0); if (r0) g.arcTo(x0, L.y0, x0 + r0, L.y0, r0);
+    g.closePath(); g.fill(); g.restore();
+  });
 }
 export const decalTexture = (i, side, checks) => { const c = drawDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
@@ -495,7 +535,7 @@ export const BOAT_DECAL = { x0: -2.62, x1: 1.8, y0: -0.12, y1: 0.53, W: 1536, H:
 const BOAT_CY = { 6: 0.9, 12: 0.84, 13: 1.02, 14: 1.38, 15: 0.86, 16: 0.92, 3: 0.86, 4: 0.88 };
 /** Canvas transparente da estampa `i` no costado da lancha (lado `side`); null se for "Sem estampa". */
 export function drawBoatDecal(i, side, checks) {
-  const src = drawDecal(i, side, checks); if (!src) return null;
+  const src = drawDecal(i, side, checks, true); if (!src) return null;                 // (a lancha tem outro logotipo: recorte sem apagar nada)
   const B = BOAT_DECAL, c = document.createElement('canvas'); c.width = B.W; c.height = B.H;
   const g = c.getContext('2d'), k = (B.x1 - B.x0) / 4.8;                        // escala da van → casco (igual em x e y)
   const cy = BOAT_CY[i] || 0.8, hy = (B.y1 - B.y0) / k;                           // altura do recorte na van

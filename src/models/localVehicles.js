@@ -646,7 +646,7 @@ function buildRunnersSteel(paint) {
   return g;
 }
 /** Área de carga do trenó: assoalho atrás do assento, dentro da grade baixa e sem passar dos patins. */
-const SLED_AREA = { x0: -1.8, x1: -0.14, zw: 0.58, y: SL.DECK + 0.025, s: 0.7, sMin: 0.5 };
+const SLED_AREA = { x0: -1.8, x1: -0.14, zw: 0.58, y: SL.DECK + 0.025, s: 0.7, sMin: 0.5, turn: { 11: true } };   // (11: a antena fica atrás, longe do personagem)
 const blanketTex = new Map();
 /** Manta do assento com as listras na cor do detalhe (null = a original). */
 function blanketMap(hex) {

@@ -65,6 +65,12 @@ const CSS = `
   .st-card.wide .st-ctrl { columns: 2; column-gap: 22px; }
   .st-card.wide .st-ctrl li { break-inside: avoid; }
 }
+/* computador com tela até 800 de altura: a lista (com a linha da buzina) passa a 2 colunas para o Voltar caber sem rolar */
+@media (max-height: 800px) and (min-width: 700px) {
+  .st-card.wide { width: min(820px, calc(100vw - 32px)); }
+  .st-card.wide .st-ctrl { columns: 2; column-gap: 26px; }
+  .st-card.wide .st-ctrl li { break-inside: avoid; }
+}
 `;
 
 const CONTROLS = [

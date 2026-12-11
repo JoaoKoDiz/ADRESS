@@ -552,7 +552,7 @@ function buildBagRetro() {
 // A moto aparece pequena na câmera normal (~65 px por metro a 1280×720): a etiqueta ocupa a traseira da mochila inteira e
 // desce um pouco abaixo dela (sem tocar a lanterna), com as letras no maior tamanho que cabe (sem espaço sobrando).
 const TAG_LINES = { foimal: ['FOI', 'MAL'], eaqui: ['É', 'AQUI?'], javou: ['JÁ', 'VOU'] };
-const TAG_W = 0.6, TAG_H = 0.52;                                             // tamanho da etiqueta (m)
+const TAG_W = 0.6, TAG_H = 0.5;                                              // tamanho da etiqueta (m; a borda de baixo fica acima da lanterna)
 const tagTexCache = new Map();
 function tagTexture(id) {
   if (tagTexCache.has(id)) return tagTexCache.get(id);
@@ -561,18 +561,18 @@ function tagTexture(id) {
     const rr = (x, y, ww, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh); };
     g.fillStyle = '#fff6df'; rr(4, 4, w - 8, h - 8, 40); g.fill();
     g.lineWidth = 14; g.strokeStyle = '#e8661a'; rr(17, 17, w - 34, h - 34, 30); g.stroke();
-    // duas linhas no mesmo corpo de letra, o maior que cabe na altura; a largura só é condensada se precisar
+    // cada linha no maior corpo de letra que cabe na sua metade (a linha com acento fica um pouco menor); a largura só é
+    // condensada se precisar
     const FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
-    const top = 30, bot = h - 30, gap = 14, boxH = (bot - top - gap) / 2, boxW = w - 64;
-    let px = 400;
-    const met = () => lines.map(ln => { g.font = FONT(px); const m = g.measureText(ln); return { ln, w: m.width, a: m.actualBoundingBoxAscent || px * 0.74, d: m.actualBoundingBoxDescent || 0 }; });
-    let M = met();
-    const tall = Math.max(...M.map(m => m.a + m.d));
-    px = Math.floor(px * boxH / tall); M = met();
-    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = FONT(px);
-    M.forEach((m, i) => {
-      const k = Math.min(1, boxW / m.w), y0 = top + i * (boxH + gap) + (boxH - (m.a + m.d)) / 2 + m.a;
-      g.save(); g.translate(w / 2, y0); g.scale(k, 1); g.fillText(m.ln, 0, 0); g.restore();
+    const top = 26, bot = h - 26, gap = 8, boxH = (bot - top - gap) / 2, boxW = w - 60;
+    g.fillStyle = '#2b1f17'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    lines.forEach((ln, i) => {
+      g.font = FONT(400); let m = g.measureText(ln);
+      const px = Math.floor(400 * boxH / ((m.actualBoundingBoxAscent || 296) + (m.actualBoundingBoxDescent || 0)));
+      g.font = FONT(px); m = g.measureText(ln);
+      const a = m.actualBoundingBoxAscent || px * 0.74, d = m.actualBoundingBoxDescent || 0;
+      const k = Math.min(1, boxW / m.width), y0 = top + i * (boxH + gap) + (boxH - (a + d)) / 2 + a;
+      g.save(); g.translate(w / 2, y0); g.scale(k, 1); g.fillText(ln, 0, 0); g.restore();
     });
   });
   t.anisotropy = 8; tagTexCache.set(id, t); return t;

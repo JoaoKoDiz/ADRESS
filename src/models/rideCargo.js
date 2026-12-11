@@ -71,7 +71,8 @@ function tieRails(rack) {
 
 /**
  * Monta a carga `i` (1..16) numa área de carga. area: { x0, x1, zw, y (piso), s (escala do veículo), sMin, ok(x, y, z),
- * check?(x, y, z), checkWhy? }. ok = restrição por vértice que pode encolher a carga (caixas de roda). check = restrição que NÃO
+ * check?(x, y, z), checkWhy?, turn? }. turn = { [i]: true }: a carga i entra girada meia-volta (o que é alto fica longe do
+ * personagem; ex.: a antena do Equipamento científico no trenó). ok = restrição por vértice que pode encolher a carga (caixas de roda). check = restrição que NÃO
  * encolhe: a carga fica na escala achada sem ela e, se a violar, não cabe (ex.: a lona da Feira livre — a carga não muda de
  * tamanho conforme a estrutura da caçamba). mats = { paint, detail } para a mini van (carga 13).
  * Retorna { group, rack, scale, fits, reason, min, max (espaço do veículo), squat, sway }.
@@ -79,7 +80,10 @@ function tieRails(rack) {
 export function placeCargo(i, area, mats = {}) {
   const rack = buildRack(i, mats); rack.name = 'ride-cargo-rack';
   if (i === 16) tieRails(rack);
-  const P = cargoPoints(rack), b = bounds(P);
+  const turn = !!(area.turn && area.turn[i]);
+  const P = cargoPoints(rack);
+  if (turn) for (let k = 0; k < P.length; k += 3) { P[k] = -P[k]; P[k + 2] = -P[k + 2]; }   // (meia-volta em y: x → −x, z → −z)
+  const b = bounds(P);
   const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, by = b.min[1];
   const ax = (area.x0 + area.x1) / 2;
   const fitsAt = s => {
@@ -104,6 +108,7 @@ export function placeCargo(i, area, mats = {}) {
   // brilho no chão da carga alienígena: fica rente ao piso novo
   rack.traverse(o => { if (o.isMesh && !o.isSprite && o.material && o.material.blending === THREE.AdditiveBlending && o.geometry.type === 'PlaneGeometry') o.position.y = by + 0.012; });
   const group = dynamic(new THREE.Group()); group.name = 'ride-cargo';
+  if (turn) rack.rotation.y = Math.PI;
   rack.position.set(-cx, -by, -cz); group.add(rack);
   group.scale.setScalar(s); group.position.set(ax, area.y, 0);
   bakeStatic(group);

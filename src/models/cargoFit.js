@@ -11,6 +11,8 @@
 //     cabeça bloqueados na caminhonete, no trenó e na carroceria) e, na Feira livre, também passa da lona;
 //   Feira livre (caminhonete, estrutura 2), passam da lona no tamanho de sempre: 2 Mudança (luminária), 6 Entrega de
 //     brinquedos (urso), 7 Jardim portátil (árvore), 11 Equipamento científico (antena), 12 Entrega medieval (trono).
+// No trenó a 11 (Equipamento científico) entra girada meia-volta (SLED_AREA.turn): a antena fica na traseira e não cobre o
+// personagem na câmera do jogo (0 % dos raios bloqueados; antes 12 %).
 // 'orig' (a carga de hoje do veículo) e 'none' (sem carga) sempre cabem; se a carga original não couber numa estrutura,
 // liste a estrutura em origBlocked (ex.: origBlocked: { pickup: [2] }). A original cabe sob a lona (topo a 1,77; lona ≥ 2,05).
 const ALL = Array.from({ length: 16 }, (_, i) => i + 1);

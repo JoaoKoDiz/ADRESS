@@ -2,7 +2,7 @@
 // Só a roda PADRÃO tem as duas cores editáveis (aro/pneu e centro); as outras têm cores próprias, fixas — cada uma é única.
 // As cores da padrão são materiais da VAN (cada van tem os seus: wheelMaterials()); sem eles, os compartilhados de antes (setWheelColors).
 import * as THREE from 'three';
-import { mat, box, cyl, sphere, torus, at } from './kit.js';
+import { mat, box, cyl, sphere, torus, at, bakeStatic } from './kit.js';
 
 export const WHEEL_R = 0.44, WHEEL_W = 0.36;
 export const WHEEL_DEFAULT = { tire: '#1f2023', hub: '#c9ced6' };
@@ -134,7 +134,7 @@ function tapeRoll() {
   const tg = new THREE.Group(); tg.position.set(WHEEL_R + 0.006, 0.02, 0); tg.rotation.z = 0.3;
   const flap = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.2, 0.3), M.tab); flap.position.y = 0.1; tg.add(flap);
   tw.add(tg); g.add(tw);
-  return g;
+  return bakeStatic(g);                                   // (peças fixas na roda: uma malha por material, 18 → 8 por roda)
 }
 
 /** Roda `i` (0 = padrão), pronta para colocar num pivô. `mats` = materiais próprios da roda padrão (wheelMaterials()). */
