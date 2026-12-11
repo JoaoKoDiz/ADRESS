@@ -475,26 +475,49 @@ export const DECALS = [
 ];
 
 // ------------------------------------------------------------------ texturas e miniaturas
-/** Canvas transparente com a estampa `i` para o lado `side` (+1 direito, −1 esquerdo); null se for "Sem estampa". */
-export function drawDecal(i, side) {
+/** Canvas transparente com a estampa `i` para o lado `side` (+1 direito, −1 esquerdo); null se for "Sem estampa".
+ *  checks = { a, b }: cores do xadrez só deste desenho (cada veículo tem as suas); sem ele, as globais (setDecalChecks). */
+export function drawDecal(i, side, checks) {
   const d = DECALS[i]; if (!d || !d.draw) return null;
+  const keep = { ...check };
+  if (checks) { if (checks.a) check.a = checks.a; if (checks.b) check.b = checks.b; }
   const p = new Pen(side, i + 1);
-  p.g.save(); p.clipBody(); d.draw(p); p.g.restore();
+  try { p.g.save(); p.clipBody(); d.draw(p); p.g.restore(); } finally { check.a = keep.a; check.b = keep.b; }
   return p.c;
 }
-export const decalTexture = (i, side) => { const c = drawDecal(i, side); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const decalTexture = (i, side, checks) => { const c = drawDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
-/** A lateral da van (silhueta, logotipo, rodas) com a estampa por cima — para miniaturas e para o item "sozinho". 1536 × 704. */
-export function decalSheet(i, side, w = DECAL_W) {
+// ------------------------------------------------------------------ estampa no casco da lancha (Veneza)
+// O MESMO desenho da van, ajustado ao casco: a faixa visível do costado (acima da linha d'água até a faixa creme, x de −2,6 a 1,8
+// no modelo da lancha) recebe um recorte da lateral da van na mesma escala nos dois eixos (sem esticar), centrado na altura onde
+// cada estampa tem mais desenho (BOAT_CY: centro do recorte em y da van). O recorte segue a borda do casco (sem passar da faixa creme).
+export const BOAT_DECAL = { x0: -2.62, x1: 1.8, y0: -0.12, y1: 0.53, W: 1536, H: 226 };
+const BOAT_CY = { 6: 0.9, 12: 0.84, 13: 1.02, 14: 1.38, 15: 0.86, 16: 0.92, 3: 0.86, 4: 0.88 };
+/** Canvas transparente da estampa `i` no costado da lancha (lado `side`); null se for "Sem estampa". */
+export function drawBoatDecal(i, side, checks) {
+  const src = drawDecal(i, side, checks); if (!src) return null;
+  const B = BOAT_DECAL, c = document.createElement('canvas'); c.width = B.W; c.height = B.H;
+  const g = c.getContext('2d'), k = (B.x1 - B.x0) / 4.8;                        // escala da van → casco (igual em x e y)
+  const cy = BOAT_CY[i] || 0.8, hy = (B.y1 - B.y0) / k;                           // altura do recorte na van
+  const vy0 = cy - hy * 0.5 - 0.04, vy1 = vy0 + hy;                               // (y da van)
+  const sy = (2.2 - vy1) * U, sh = (vy1 - vy0) * U;                               // no canvas da van (y para baixo)
+  g.drawImage(src, 0, sy, DECAL_W, sh, 0, 0, B.W, B.H);
+  return c;
+}
+export const boatDecalTexture = (i, side, checks) => { const c = drawBoatDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+
+/** A lateral da van (silhueta, logotipo, rodas) com a estampa por cima — para miniaturas e para o item "sozinho". 1536 × 704.
+ *  opts = { paint, detail, checks }: cores de um visual (sem elas, a pintura global e o creme de sempre). */
+export function decalSheet(i, side, w = DECAL_W, opts = {}) {
   const c = document.createElement('canvas'); c.width = DECAL_W; c.height = Math.round(2.2 * U);
   const g = c.getContext('2d'), flip = side < 0, X = x => (flip ? 2.4 - x : x + 2.4) * U, Y = y => (2.2 - y) * U;
   const path = pts => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); };
-  g.fillStyle = '#' + PAINT.color.getHexString(); path([[-2.4, 0.42], [2.4, 0.42], [2.4, 1.16], [2.2, 1.34], [1.55, 1.44], [0.85, 2.22], [-2.4, 2.22]]); g.fill();
-  g.fillStyle = '#fff3dc'; path([[-2.3, 0.54], [2.2, 0.54], [2.2, 0.7], [-2.3, 0.7]]); g.fill();
+  g.fillStyle = opts.paint || '#' + PAINT.color.getHexString(); path([[-2.4, 0.42], [2.4, 0.42], [2.4, 1.16], [2.2, 1.34], [1.55, 1.44], [0.85, 2.22], [-2.4, 2.22]]); g.fill();
+  g.fillStyle = opts.detail || '#fff3dc'; path([[-2.3, 0.54], [2.2, 0.54], [2.2, 0.7], [-2.3, 0.7]]); g.fill();
   g.fillStyle = '#2b4a6e'; path([[0.55, 1.5], [1.42, 1.5], [0.95, 2.06], [0.55, 2.06]]); g.fill();
   g.fillStyle = '#fff3dc'; path([[-2.2, 1.06], [0.34, 1.06], [0.34, 1.78], [-2.2, 1.78]]); g.fill();
   g.fillStyle = '#e8661a'; g.font = `bold ${0.5 * U}px "Trebuchet MS",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ADRESS', X(-0.55), Y(1.42));
-  const d = drawDecal(i, side); if (d) g.drawImage(d, 0, 0);
+  const d = drawDecal(i, side, opts.checks); if (d) g.drawImage(d, 0, 0);
   for (const wx of [1.5, -1.45]) { g.fillStyle = '#1f2023'; g.beginPath(); g.arc(X(wx), Y(0.44), 0.44 * U, 0, 7); g.fill(); g.fillStyle = '#c9ced6'; g.beginPath(); g.arc(X(wx), Y(0.44), 0.2 * U, 0, 7); g.fill(); }
   if (w === DECAL_W) return c;
   const o = document.createElement('canvas'); o.width = w; o.height = Math.round(w * c.height / c.width); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o;

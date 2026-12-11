@@ -1,4 +1,5 @@
-// Bagageiros da van (Shop → Bagageiro): o padrão (caixas de entrega) + 3 modelos. Nenhum tem cor editável.
+// Bagageiros da van (Shop → Bagageiro): o padrão (caixas de entrega) + 16 modelos (o 16, "Desta vez, amarraram", é o mais novo). Nenhum tem cor editável
+// (a mini van da "Van dentro da van" usa a pintura e o detalhe da própria van: buildRack(i, { paint, detail })).
 // Coordenadas no espaço do corpo da van (frente = +X); a carga fica sobre os trilhos do teto (y ≈ 2,47, x de −2,2 a 0,5, z de −0,85 a 0,85).
 import * as THREE from 'three';
 import { box, cyl, sphere, cone, torus, at, group, dynamic, textTexture, mesh } from './kit.js';
@@ -9,7 +10,7 @@ const YA = 2.47;                                   // altura dos trilhos (só a 
 const CARD = '#c98a4a', TAPE = '#f3d9a6';
 
 /** Luzes que piscam (Equipamento científico): materiais emissivos registrados aqui; `tickRackBlink(t)` os liga/desliga (t em segundos). */
-let curBlink = null, curAnims = null;                // registros do modelo que está sendo construído
+let curBlink = null, curAnims = null, curOpts = {};  // registros do modelo que está sendo construído (curOpts: pintura/detalhe da van)
 /** Anima a carga (luzes que piscam, objetos flutuando). `g` = modelo devolvido por buildRack; t em segundos. */
 export function tickRack(g, t) {
   if (!g) return;
@@ -46,7 +47,8 @@ function miniVan() {
   PROFILE.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); sh.closePath();
   const geo = new THREE.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelOffset: -0.14, bevelSegments: 2 });
   geo.translate(0, 0, -1.1);
-  const v = group(mesh(geo, PAINT), at(box(3.0, 0.08, 1.95, '#fff3dc'), -0.85, 2.26, 0), at(box(4.5, 0.16, 2.52, '#fff3dc'), -0.05, 0.62, 0),
+  const P = curOpts.paint || PAINT, DT = curOpts.detail || '#fff3dc';
+  const v = group(mesh(geo, P), at(box(3.0, 0.08, 1.95, DT), -0.85, 2.26, 0), at(box(4.5, 0.16, 2.52, DT), -0.05, 0.62, 0),
     at(box(0.3, 0.3, 2.4, '#3a3d44'), 2.42, 0.56, 0), at(box(0.26, 0.28, 2.4, '#3a3d44'), -2.42, 0.56, 0),
     at(box(0.9, 0.55, 2.3, '#2b4a6e'), 0.98, 1.78, 0));                                                         // vidros da cabine
   for (const [x, z] of [[1.5, 1.2], [1.5, -1.2], [-1.45, 1.2], [-1.45, -1.2]]) v.add(at(cyl(0.44, 0.44, 0.36, '#1f2023', 10), x, 0.44, z, Math.PI / 2, 0, 0), at(cyl(0.22, 0.22, 0.4, '#c9ced6', 6), x, 0.44, z, Math.PI / 2, 0, 0));
@@ -436,13 +438,131 @@ export const RACK_MODELS = [
       update(0); curAnims.push(update);
       return g;
     } },
+  { name: 'Desta vez, amarraram', desc: 'Um único envelope preso por quatro cintas enormes.',
+    build() { return strappedEnvelope(); } },
 ];
 
+// ---- "Desta vez, amarraram": um envelope pardo estufado, preso ao teto por quatro cintas de catraca exageradas ----
+const ENV = { x0: -2.04, x1: 0.28, hz: 0.72, t: 0.11, puff: 0.27 }, STRAPS = [-1.72, -1.15, -0.58, -0.02], STRAP_W = 0.3;
+let envTex = null, strapTex = null;
+function canvasT(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/** Verso do envelope visto de cima (largura do canvas = lateral da van, altura = comprimento; a frente da van fica em cima). */
+function envelopeTexture() {
+  if (envTex) return envTex;
+  envTex = canvasT(640, 1040, (g, W, H) => {
+    const lg = g.createLinearGradient(0, 0, W, H); lg.addColorStop(0, '#dcb985'); lg.addColorStop(1, '#cfa66c');
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '120,80,40' : '255,240,210'},${0.05 + r() * 0.08})`; g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2); }   // fibras do papel
+    // borda de correio aéreo (listras vermelhas e azuis em diagonal)
+    const band = 26; let k = 0;
+    const stripe = (x, y, w, h, horiz) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); for (let p = -H; p < W + H; p += 44, k++) { g.fillStyle = k % 2 ? '#2f5fa8' : '#c8322a'; g.beginPath(); if (horiz) { g.moveTo(p, y); g.lineTo(p + 22, y); g.lineTo(p + 22 - h, y + h); g.lineTo(p - h, y + h); } else { g.moveTo(x, p); g.lineTo(x + w, p - w); g.lineTo(x + w, p - w + 22); g.lineTo(x, p + 22); } g.fill(); } g.restore(); };
+    stripe(0, 0, W, band, true); stripe(0, H - band, W, band, true); stripe(0, 0, band, H, false); stripe(W - band, 0, band, H, false);
+    // dobras do verso: as duas abas laterais (triângulos mais escuros) e a aba de cima com a ponta no meio
+    const cx = W / 2, cy = H * 0.56;
+    g.fillStyle = 'rgba(120,78,34,.16)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(cx, cy); g.lineTo(0, H); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(W, 0); g.lineTo(cx, cy); g.lineTo(W, H); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,236,200,.18)'; g.beginPath(); g.moveTo(0, H); g.lineTo(cx, cy); g.lineTo(W, H); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(150,100,48,.22)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(cx, cy + 18); g.closePath(); g.fill();   // sombra da aba
+    g.fillStyle = '#d7b07a'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, 0); g.lineTo(cx, cy); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(96,60,24,.55)'; g.lineWidth = 4; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(4, 4); g.lineTo(cx, cy); g.lineTo(W - 4, 4); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.moveTo(4, H - 4); g.lineTo(cx - 40, cy + 70); g.moveTo(W - 4, H - 4); g.lineTo(cx + 40, cy + 70); g.stroke();
+    // lacre de cera vermelho na ponta da aba
+    g.fillStyle = '#a3201b'; g.beginPath();
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.2) { const rr = 52 + Math.sin(a * 5) * 6 + (r() - 0.5) * 4; const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; a ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.fill(); g.fillStyle = '#c42d25'; g.beginPath(); g.arc(cx, cy, 38, 0, 7); g.fill();
+    g.strokeStyle = '#7d1612'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 28, 0, 7); g.stroke();
+    g.fillStyle = '#7d1612'; g.font = '900 34px "Trebuchet MS", "DejaVu Sans", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', cx, cy + 2);
+    // carimbos: NÃO DOBRAR (vermelho) e URGENTE (azul), tortos
+    const stamp = (txt, x, y, rot, col, px) => {
+      g.save(); g.translate(x, y); g.rotate(rot); g.globalAlpha = 0.82; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 6;
+      g.font = `900 ${px}px "Trebuchet MS", "DejaVu Sans", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(txt).width + 34; g.strokeRect(-w / 2, -px * 0.75, w, px * 1.5); g.fillText(txt, 0, 3); g.restore();
+    };
+    stamp('NÃO DOBRAR', W * 0.5, H * 0.84, -0.12, '#c0281e', 60);
+    stamp('URGENTE', W * 0.32, H * 0.22, 0.16, '#24508f', 46);
+  });
+  return envTex;
+}
+function strapTexture() {
+  if (strapTex) return strapTex;
+  strapTex = canvasT(64, 256, (g, W, H) => {
+    g.fillStyle = '#ffcc1c'; g.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 6) { g.fillStyle = 'rgba(170,105,0,.13)'; g.fillRect(0, y, W, 2); }                // trama da fita
+    g.fillStyle = '#c97a00'; g.fillRect(0, 0, 6, H); g.fillRect(W - 6, 0, 6, H);
+    g.strokeStyle = 'rgba(90,50,0,.6)'; g.lineWidth = 2; g.setLineDash([7, 5]);
+    for (const x of [10, W - 10]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }                    // costura
+  });
+  strapTex.wrapT = THREE.RepeatWrapping;
+  return strapTex;
+}
+/** Altura do topo estufado do envelope em (x, z) (as cintas apertam). */
+function envTop(x, z) {
+  const L = ENV.x1 - ENV.x0, u = (x - (ENV.x0 + ENV.x1) / 2) / (L / 2), w = z / ENV.hz;
+  const edge = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 5)) * Math.max(0, 1 - Math.pow(Math.abs(w), 3.2)));   // (almofadado: cheio no meio, fecha nas bordas)
+  let pinch = 0; for (const xs of STRAPS) pinch = Math.max(pinch, Math.exp(-Math.pow((x - xs) / 0.2, 2)));
+  return Y + ENV.t + ENV.puff * edge * (1 - 0.62 * pinch);
+}
+function strappedEnvelope() {
+  const g = group(), L = ENV.x1 - ENV.x0, xc = (ENV.x0 + ENV.x1) / 2;
+  // base (bordas do envelope) e o topo estufado em malha, com o verso desenhado
+  g.add(at(box(L, ENV.t - 0.004, 2 * ENV.hz, '#c9a066'), xc, Y + (ENV.t - 0.004) / 2, 0));
+  const NX = 60, NZ = 28, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
+    const x = ENV.x0 + L * i / NX, z = -ENV.hz + 2 * ENV.hz * j / NZ;
+    pos.push(x, envTop(x, z), z); uv.push(j / NZ, i / NX);
+  }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = i * (NZ + 1) + j, b = a + NZ + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); tg.setIndex(idx); tg.computeVertexNormals();
+  g.add(dynamic(new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: envelopeTexture(), roughness: 0.92 }))));
+  // as quatro cintas: passam por cima do envelope (seguindo o estufado), descem até o trilho e prendem nele com um gancho
+  const sm = new THREE.MeshStandardMaterial({ map: strapTexture(), roughness: 0.7 }), RZ = 0.8, RY = 2.44;
+  const METAL = '#8d949c', DARKM = '#3a3d44';
+  STRAPS.forEach((xs, k) => {
+    const pts = [];
+    pts.push([RZ + 0.05, RY - 0.02]);                                                              // por fora do trilho (gancho)
+    pts.push([RZ - 0.02, RY + 0.045]);
+    for (let j = 0; j <= 24; j++) { const z = ENV.hz - 2 * ENV.hz * j / 24; pts.push([z, envTop(xs, z) + 0.022]); }
+    pts.push([-RZ + 0.02, RY + 0.045]); pts.push([-RZ - 0.05, RY - 0.02]);
+    const P = [], U = [], I = []; let acc = 0;
+    pts.forEach(([z, y], j) => {
+      if (j) acc += Math.hypot(z - pts[j - 1][0], y - pts[j - 1][1]);
+      for (const sx of [-1, 1]) { P.push(xs + sx * STRAP_W / 2, y, z); U.push(sx < 0 ? 0 : 1, acc * 2.2); }
+      if (j) { const a = (j - 1) * 2, b = j * 2; I.push(a, b, a + 1, a + 1, b, b + 1); }
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
+    const st = dynamic(new THREE.Mesh(geo, sm)); g.add(st);
+    const under = st.clone(); under.material = new THREE.MeshStandardMaterial({ color: '#b97f0c', roughness: 0.8, side: THREE.BackSide }); g.add(dynamic(under));
+    for (const sz of [-1, 1]) {                                                                    // gancho em J abraçando o trilho
+      g.add(at(box(STRAP_W * 0.7, 0.05, 0.09, METAL), xs, RY + 0.055, sz * (RZ + 0.0)));
+      g.add(at(box(STRAP_W * 0.7, 0.12, 0.035, METAL), xs, RY - 0.005, sz * (RZ + 0.06)));
+      g.add(at(box(STRAP_W * 0.7, 0.035, 0.08, METAL), xs, RY - 0.06, sz * (RZ + 0.03)));
+    }
+    // catraca enorme em cima (alternando o lado) com a alavanca e o punho vermelho
+    const bz = k % 2 ? -0.4 : 0.4, by = envTop(xs, bz) + 0.014;
+    const rk = group(at(box(STRAP_W + 0.08, 0.06, 0.3, DARKM), 0, 0.03, 0), at(cyl(0.055, 0.055, STRAP_W + 0.14, METAL, 12), 0, 0.075, -0.07, 0, 0, Math.PI / 2),
+      at(box(0.045, 0.045, 0.36, METAL), -STRAP_W / 2 - 0.02, 0.1, 0.05, -0.18, 0, 0), at(box(0.045, 0.045, 0.36, METAL), STRAP_W / 2 + 0.02, 0.1, 0.05, -0.18, 0, 0),
+      at(box(STRAP_W + 0.08, 0.06, 0.08, '#d8312a'), 0, 0.135, 0.22));
+    const slope = Math.atan2(envTop(xs, bz + 0.05) - envTop(xs, bz - 0.05), 0.1);                   // acompanha a curva do envelope
+    rk.position.set(xs, by, bz); rk.rotation.set(k % 2 ? slope : -slope, k % 2 ? Math.PI : 0, 0, 'YXZ'); g.add(rk);
+    // a sobra da cinta enrolada ao lado da catraca
+    g.add(at(cyl(0.07, 0.07, STRAP_W * 0.92, '#e0a215', 14), xs + (k % 2 ? 0.0 : 0.0), envTop(xs, bz * 1.38) + 0.03, bz * 1.38, 0, 0, Math.PI / 2));
+  });
+  // etiqueta de endereço pendurada na última cinta
+
+  return g;
+}
+
 /** Bagageiro `i` (0 = padrão): grupo no espaço do corpo da van. Traz userData.blink / anims (usados por tickRack), pit e squat quando o modelo pede. */
-export function buildRack(i = 0) {
-  curBlink = []; curAnims = [];
-  const g = RACK_MODELS[i].build();
-  g.userData.blink = curBlink; g.userData.anims = curAnims; curBlink = null; curAnims = null;
+export function buildRack(i = 0, opts = {}) {
+  curBlink = []; curAnims = []; curOpts = opts || {};
+  const g = (RACK_MODELS[i] || RACK_MODELS[0]).build();
+  g.userData.blink = curBlink; g.userData.anims = curAnims; curBlink = null; curAnims = null; curOpts = {};
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }

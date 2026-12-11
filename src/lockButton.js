@@ -142,7 +142,7 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
         <div class="dev-row"><label class="dev-all"><input type="checkbox" data-k="devall"${dev.devOpen() ? ' checked' : ''}> Todos os bairros liberados para teste (não conclui missões nem serviços)</label>
           <button type="button" data-k="apply">Aplicar seleção</button></div>
         <div class="msg ok" data-m="miss"></div>
-        <div class="dev-confirm"><div><p>Reiniciar as missões e os serviços de todos os bairros? Tudo voltará a ficar incompleto e a carteira será zerada. O progresso da história secundária será mantido.</p>
+        <div class="dev-confirm"><div><p>Reiniciar as missões e os serviços de todos os bairros? Tudo voltará a ficar incompleto e a carteira será zerada. As compras do Shop e o progresso da história secundária serão mantidos.</p>
           <div class="row"><button type="button" class="ghost" data-k="no">Cancelar</button><button type="button" data-k="yes">Reiniciar</button></div></div></div>
       </section>` : '';
     card.classList.add('dev');
@@ -178,7 +178,7 @@ export function createLockButton(stageEl, onUnlock, isUnlockedAll, cp = null, de
       dev.resetAll(); confirmBox.classList.remove('on'); refreshChecks();
       const all = card.querySelector('[data-k="devall"]'); if (all) all.checked = dev.devOpen();
       paint(); paintNote();
-      say(missMsg, 'Missões, serviços e carteira reiniciados: só o Bairro 1 está desbloqueado.'); return;
+      say(missMsg, 'Missões, serviços e carteira reiniciados: só o Bairro 1 está desbloqueado. As compras do Shop foram mantidas.'); return;
     }
     if (k === 'apply' && dev) {
       const sel = new Set([...card.querySelectorAll('[data-lv]')].filter(x => x.checked && !x.disabled).map(x => +x.dataset.lv));

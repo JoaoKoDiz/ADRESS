@@ -7,7 +7,7 @@ import { box, cone, sphere, cyl, torus, at, mat, textTexture, bakeStatic } from 
 import { ROOF_COL, WALL_COL } from './data.js';
 import { LEVEL_NAMES, MISSIONS } from './missions.js';
 import { MINI_MODULES } from './minis/index.js';
-import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney } from './jobs.js';
+import { createJobs, onJobsChange, JOB_LAST, ROLE_NAME, formatMoney, formatCoins } from './jobs.js';
 import { buildFigure, animatePerson } from './models/resident.js';
 import { createRide, BITEHOP, BITEHOP_CREAM } from './models/twoWheel.js';
 
@@ -33,7 +33,8 @@ body.on-map .cmap-wallet.on { display: flex; }
 .cmap-wallet .ic { width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; background: #ffe2b8; font-size: 1.15em; }
 .cmap-wallet .tx { display: flex; flex-direction: column; line-height: 1.15; }
 .cmap-wallet .tx small { font-size: .78em; font-weight: 800; color: #8a6a44; letter-spacing: .02em; }
-.cmap-wallet .tx b { font-size: 1.3em; font-weight: 900; color: #2e8048; }
+.cmap-wallet .tx b { font-size: 1.3em; font-weight: 900; color: #2e8048; white-space: nowrap; }
+.cmap-wallet .tx b small { font-size: .62em; font-weight: 800; color: #4f8a5f; }
 @media (max-width: 600px) { .cmap-wallet { font-size: 12px; } .cmap-wallet .tx small { max-width: 14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 `;
 
@@ -824,7 +825,9 @@ export function createCareerMap(stageEl, audio) {
     walletKey = key;
     wallet.querySelector('.ic').textContent = ROLE_ICON[r];
     wallet.querySelector('small').textContent = ROLE_NAME[r];
-    wallet.querySelector('b').textContent = formatMoney(jobs.wallet);
+    const wb = wallet.querySelector('b');
+    wb.innerHTML = `${formatCoins(jobs.wallet)} <small>${jobs.wallet === 1 ? 'moeda' : 'moedas'}</small>`;
+    wb.title = formatMoney(jobs.wallet);
   }
 
   const scene = new THREE.Scene();

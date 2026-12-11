@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, mesh, at, dynamic, bakeStatic } from './kit.js';
-import { PAINT } from './paint.js';
+import { PAINT, VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT } from './paint.js';
+import { linkedPaint, unlinkColor, cargoSlot, cargoShown } from './rideCargo.js';
 import { buildBody } from './driver.js';
 import { solveLeg } from '../gait.js';
 import { solveArm } from './twoWheel.js';
@@ -262,7 +263,8 @@ function pickupWheel() {
   bakeStatic(g); return g;
 }
 
-function buildPickupModel() {
+function buildPickupModel(mats = { paint: PAINT_S, cream: mCream }) {
+  const pm = mats.paint, dm = mats.cream;                                                    // (pintura e detalhe desta caminhonete)
   const root = new THREE.Group(); root.name = 'pickup';
   const bodyG = new THREE.Group(); root.add(bodyG);                                       // tudo que balança nas molas
   const { WR, XF, XR, HW, BELT, ROOF } = PK;
@@ -271,21 +273,21 @@ function buildPickupModel() {
   bodyG.add(sideShape(s => {
     s.moveTo(-0.46, 0.6); archPts(s, XF, 0.6); s.lineTo(2.42, 0.6); s.quadraticCurveTo(2.52, 0.6, 2.52, 0.72); s.lineTo(2.52, 1.17);
     s.quadraticCurveTo(2.5, 1.3, 2.36, 1.31); s.lineTo(0.92, BELT); s.lineTo(-0.46, BELT); s.lineTo(-0.46, 0.6);
-  }, 2 * HW, 0.07, PAINT_S));
-  bodyG.add(rbox(1.3, 0.05, 1.1, 0.02, PAINT_S, 1.7, 1.335, 0, 0, 0, 0.035));             // vinco do capô
+  }, 2 * HW, 0.07, pm));
+  bodyG.add(rbox(1.3, 0.05, 1.1, 0.02, pm, 1.7, 1.335, 0, 0, 0, 0.035));             // vinco do capô
   for (const s of [-1, 1]) bodyG.add(cbox(1.45, 0.012, 0.012, mPlastic, 1.66, 1.338, s * 0.6, 0, 0, 0.035));
   // ---- caçamba (laterais com o vão da roda de trás, piso, tampa) ----
   for (const sd of [-1, 1]) {
-    const w = sideShape(s => { s.moveTo(-2.52, 0.6); archPts(s, XR, 0.6); s.lineTo(-0.52, 0.6); s.lineTo(-0.52, 1.36); s.lineTo(-2.52, 1.36); s.lineTo(-2.52, 0.6); }, 0.08, 0.025, PAINT_S);
+    const w = sideShape(s => { s.moveTo(-2.52, 0.6); archPts(s, XR, 0.6); s.lineTo(-0.52, 0.6); s.lineTo(-0.52, 1.36); s.lineTo(-2.52, 1.36); s.lineTo(-2.52, 0.6); }, 0.08, 0.025, pm);
     w.position.z = sd * (HW - 0.04); bodyG.add(w);
-    bodyG.add(rbox(2.02, 0.05, 0.13, 0.02, mCream, -1.52, 1.385, sd * (HW - 0.045)));          // friso creme na borda
-    bodyG.add(rbox(1.08, 0.22, 0.3, 0.05, PAINT_S, XR, 1.0, sd * (HW - 0.22)));               // caixa da roda (por dentro)
+    bodyG.add(rbox(2.02, 0.05, 0.13, 0.02, dm, -1.52, 1.385, sd * (HW - 0.045)));          // friso creme na borda
+    bodyG.add(rbox(1.08, 0.22, 0.3, 0.05, pm, XR, 1.0, sd * (HW - 0.22)));               // caixa da roda (por dentro)
     bodyG.add(at(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 16), mBlack), -0.85, 1.15, sd * (HW + 0.002), Math.PI / 2, 0, 0));   // tampa do tanque
   }
   bodyG.add(cbox(2.0, 0.06, 1.92, mBedLiner, -1.52, 0.9, 0));                                 // piso
   for (let i = -3; i <= 3; i++) bodyG.add(cbox(1.96, 0.025, 0.05, mBedLiner, -1.52, 0.94, i * 0.24));   // nervuras
-  bodyG.add(cbox(0.08, 0.76, 2 * HW - 0.02, PAINT_S, -0.5, 0.98, 0));                         // parede da frente da caçamba
-  bodyG.add(rbox(0.08, 0.76, 2 * HW, 0.025, PAINT_S, -2.5, 0.98, 0));                         // tampa traseira
+  bodyG.add(cbox(0.08, 0.76, 2 * HW - 0.02, pm, -0.5, 0.98, 0));                         // parede da frente da caçamba
+  bodyG.add(rbox(0.08, 0.76, 2 * HW, 0.025, pm, -2.5, 0.98, 0));                         // tampa traseira
   bodyG.add(rbox(0.04, 0.05, 0.36, 0.015, mBlack, -2.545, 1.24, 0));                          // puxador
   bodyG.add(decal(adressLogo(), 0.98, 0.37, -2.545, 0.94, 0, 1).rotateY(-Math.PI / 2));
   for (const s of [-1, 1]) bodyG.add(rbox(0.06, 0.34, 0.12, 0.02, mTail, -2.53, 1.14, s * (HW - 0.08)));   // lanternas
@@ -298,18 +300,18 @@ function buildPickupModel() {
     const cabIn = new THREE.Mesh(g, CAB_IN); cabIn.receiveShadow = true; bodyG.add(dynamic(cabIn));
     const wg = new THREE.ShapeGeometry(s);
     for (const sd of [-1, 1]) { const p = new THREE.Mesh(wg, GLASS); p.position.z = sd * (HW - 0.035); p.renderOrder = 1; bodyG.add(dynamic(p)); } }
-  bodyG.add(rbox(1.02, 0.09, 2 * HW + 0.02, 0.04, mCream, 0.06, ROOF + 0.02, 0));            // teto creme (como o da van)
-  bodyG.add(rbox(0.9, 0.04, 2 * HW - 0.2, 0.015, PAINT_S, 0.06, ROOF - 0.03, 0));
+  bodyG.add(rbox(1.02, 0.09, 2 * HW + 0.02, 0.04, dm, 0.06, ROOF + 0.02, 0));            // teto creme (como o da van)
+  bodyG.add(rbox(0.9, 0.04, 2 * HW - 0.2, 0.015, pm, 0.06, ROOF - 0.03, 0));
   for (const sd of [-1, 1]) {
-    bodyG.add(rod(V(0.9, BELT, sd * (HW - 0.05)), V(0.5, ROOF - 0.02, sd * (HW - 0.06)), 0.05, PAINT_S, 10));   // coluna A
-    bodyG.add(rbox(0.12, ROOF - BELT + 0.02, 0.08, 0.025, PAINT_S, -0.4, (ROOF + BELT) / 2, sd * (HW - 0.045)));   // coluna B
+    bodyG.add(rod(V(0.9, BELT, sd * (HW - 0.05)), V(0.5, ROOF - 0.02, sd * (HW - 0.06)), 0.05, pm, 10));   // coluna A
+    bodyG.add(rbox(0.12, ROOF - BELT + 0.02, 0.08, 0.025, pm, -0.4, (ROOF + BELT) / 2, sd * (HW - 0.045)));   // coluna B
     bodyG.add(cbox(0.015, BELT - 0.62, 0.01, mPlastic, -0.38, (BELT + 0.62) / 2, sd * (HW + 0.004)));   // vincos da porta
     bodyG.add(cbox(0.015, BELT - 0.66, 0.01, mPlastic, 0.9, (BELT + 0.66) / 2, sd * (HW + 0.004)));
     bodyG.add(rbox(0.2, 0.05, 0.04, 0.015, mBlack, -0.12, 1.24, sd * (HW + 0.012)));          // maçaneta
     bodyG.add(decal(adressLogo(), 0.86, 0.32, 0.26, 0.98, sd * (HW + 0.006), sd));            // logotipo na porta
     bodyG.add(decal(mudMat(), 5.12, 0.56, 0, 0.84, sd * (HW + 0.009), sd));                     // barro
     bodyG.add(cbox(0.06, 0.05, 0.2, mBlack, 0.76, 1.5, sd * (HW + 0.08)));                    // retrovisor
-    bodyG.add(rbox(0.14, 0.26, 0.11, 0.03, PAINT_S, 0.74, 1.6, sd * (HW + 0.2)));
+    bodyG.add(rbox(0.14, 0.26, 0.11, 0.03, pm, 0.74, 1.6, sd * (HW + 0.2)));
     bodyG.add(cbox(0.02, 0.2, 0.08, GLASS_DK, 0.665, 1.6, sd * (HW + 0.2)));
     bodyG.add(rbox(1.25, 0.06, 0.2, 0.025, mSteel, 0.24, 0.54, sd * (HW + 0.08)));            // estribo
     // para-lamas de plástico (frente e trás)
@@ -317,7 +319,7 @@ function buildPickupModel() {
     // caixas de roda escuras (por dentro do vão)
     for (const ax of [XF, XR]) { const f = arcShell(0.6, 0.15, Math.PI - 0.15, 2 * HW - 0.5, mBlack, 22, 0.02); f.position.set(ax, WR, 0); bodyG.add(f); }
   }
-  bodyG.add(rbox(0.06, ROOF - BELT, 2 * HW - 0.02, 0.02, PAINT_S, -0.43, (ROOF + BELT) / 2 - 0.02, 0));   // traseira da cabine
+  bodyG.add(rbox(0.06, ROOF - BELT, 2 * HW - 0.02, 0.02, pm, -0.43, (ROOF + BELT) / 2 - 0.02, 0));   // traseira da cabine
   bodyG.add(cbox(0.012, 0.4, 1.3, GLASS_DK, -0.465, BELT + 0.29, 0));                         // vidro de trás
   // para-brisa
   { const a = V(0.9, BELT + 0.02), b = V(0.5, ROOF - 0.03), len = a.distanceTo(b), ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -345,7 +347,7 @@ function buildPickupModel() {
   for (const s of [-1, 1]) bodyG.add(cbox(4.7, 0.14, 0.1, mBlack, 0, 0.5, s * 0.52));
   bodyG.add(cbox(0.18, 0.12, 0.9, mBlack, -2.1, 0.46, 0.3)); bodyG.add(cylX(0.04, 1.3, mSteel, -1.6, 0.42, 0.62, 10));   // escapamento
   // ---- carga presa na caçamba (y do piso = 0.93) ----
-  const cargo = new THREE.Group(); cargo.name = 'cargo'; bodyG.add(cargo);
+  const cargo = dynamic(new THREE.Group()); cargo.name = 'cargo'; bodyG.add(cargo);   // (a carga original: fica escondida quando outra é equipada)
   const F = 0.93;
   const put = (o, x, z, ry = 0, y = F) => { o.position.set(x, y, z); o.rotation.y = ry; cargo.add(o); return o; };
   put(parcel(0.62, 0.5, 0.72), -2.02, -0.46, 0.04);
@@ -376,15 +378,108 @@ function buildPickupModel() {
     const spin = new THREE.Group(); piv.add(spin); spin.add(pickupWheel());
     wheels.push(spin); if (ax === XF) steer.push(piv);
   }
-  bakeStatic(bodyG);
+  bakeStatic(cargo); bakeStatic(bodyG);
   root.traverse(o => { if (o.isMesh && o.material !== GLASS && o.material !== CAB_IN) { o.castShadow = true; o.receiveShadow = true; } });
   return { root, bodyG, wheels, steer, cargo, drv, cabHead };
 }
 
+
+// ---- estruturas da caçamba (Shop → Caçamba) e a área de carga ----
+const mBedWood = M('#b08150', { roughness: 0.8 }), mBedWoodLt = M('#c8996a', { roughness: 0.78 }), mBedWoodDk = M('#7a5432', { roughness: 0.85 });
+const mFrameTube = M('#5d636b', { roughness: 0.4, metalness: 0.55 });
+/** 1 Madeira de sítio: laterais baixas de tábuas (2 por lado) em fueiros encaixados na borda, e a tábua da frente junto à cabine. */
+function buildBedWood() {
+  const g = new THREE.Group(); g.name = 'bed-1';
+  const y0 = 1.41, xs = [-2.43, -1.84, -1.2, -0.6], len = 1.98, xc = -1.515;
+  for (const sd of [-1, 1]) {
+    for (const x of xs) {
+      g.add(rbox(0.065, 0.42, 0.065, 0.012, mBedWoodDk, x, y0 + 0.17, sd * 0.995));                             // fueiro
+      g.add(cbox(0.1, 0.05, 0.1, mSteel, x, y0 - 0.005, sd * 0.995));                                          // encaixe na borda
+    }
+    for (const [k, y] of [[0, y0 + 0.09], [1, y0 + 0.25]]) {
+      g.add(rbox(len, 0.12, 0.035, 0.01, k ? mBedWoodLt : mBedWood, xc, y, sd * 0.955));
+      for (const x of xs) g.add(ball(0.012, mSteel, x, y, sd * 0.935));                                          // pregos
+    }
+  }
+  for (const [k, y] of [[0, y0 + 0.09], [1, y0 + 0.25]]) g.add(rbox(0.035, 0.12, 1.9, 0.01, k ? mBedWoodLt : mBedWood, -0.53, y, 0));   // frente
+  bakeStatic(g);
+  return g;
+}
+const FEIRA = { y0: 2.05, apex: 0.27, zr: 0.97, x0: -2.5, x1: -0.54 };
+/** Altura da lona da Feira livre na posição z (arco elíptico). */
+const feiraArch = z => FEIRA.y0 + FEIRA.apex * Math.sqrt(Math.max(0, 1 - (z / FEIRA.zr) ** 2));
+let STRIPES = null, VALANCE = null;
+const stripeMat = () => STRIPES || (STRIPES = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, map: canvasTex(256, 64, (g, w, h) => {
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff3dc' : '#e8661a'; g.fillRect(i * w / 8, 0, w / 8, h); }
+  g.fillStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+}) }));
+const valanceMat = () => VALANCE || (VALANCE = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(512, 64, (g, w, h) => {
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = i % 2 ? '#fff3dc' : '#e8661a';
+    g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 32, 0); g.lineTo(i * 32 + 32, h * 0.6); g.arc(i * 32 + 16, h * 0.6, 16, 0, Math.PI); g.closePath(); g.fill();
+  }
+}) }));
+/** 2 Feira livre: armação de tubos com lona listrada em arco por cima e o babado recortado nas bordas (laterais e traseira abertas). */
+function buildBedFeira() {
+  const g = new THREE.Group(); g.name = 'bed-2';
+  const { y0, zr, x0, x1 } = FEIRA, xs = [-2.43, -1.5, -0.58];
+  for (const x of xs) {
+    const pts = []; for (let i = 0; i <= 16; i++) { const z = -zr + 2 * zr * i / 16; pts.push(V(x, feiraArch(z) - 0.02, z)); }
+    g.add(tube(pts, 0.022, mFrameTube, 32, 8));                                                                 // arco
+    for (const sd of [-1, 1]) { g.add(rod(V(x, 1.4, sd * 0.955), V(x, y0 - 0.02, sd * zr), 0.024, mFrameTube, 8)); g.add(cbox(0.08, 0.05, 0.08, mSteel, x, 1.415, sd * 0.955)); }
+  }
+  g.add(rod(V(xs[0], y0 + FEIRA.apex - 0.02, 0), V(xs[2], y0 + FEIRA.apex - 0.02, 0), 0.02, mFrameTube, 8));      // cumeeira
+  for (const sd of [-1, 1]) g.add(rod(V(xs[0], y0 - 0.02, sd * zr), V(xs[2], y0 - 0.02, sd * zr), 0.018, mFrameTube, 8));
+  // lona: superfície em arco (listras ao longo do comprimento)
+  const NZ = 24, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= NZ; j++) {
+    const z = -zr - 0.03 + 2 * (zr + 0.03) * j / NZ, y = feiraArch(Math.min(zr, Math.abs(z)) * Math.sign(z)) + 0.012;
+    for (const [i, x] of [[0, x0], [1, x1]]) { pos.push(x, y, z); uv.push(j / NZ * 3, i); }
+  }
+  for (let j = 0; j < NZ; j++) { const a = j * 2, b = a + 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx); cg.computeVertexNormals();
+  const canvas = new THREE.Mesh(cg, stripeMat()); g.add(canvas);
+  // babado: nas laterais e na traseira
+  for (const sd of [-1, 1]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 0.16), valanceMat()); v.position.set((x0 + x1) / 2, y0 - 0.07, sd * (zr + 0.035)); g.add(v); }
+  { const v = new THREE.Mesh(new THREE.PlaneGeometry(2 * zr + 0.06, 0.16), valanceMat()); v.position.set(x0, y0 - 0.07, 0); v.rotation.y = Math.PI / 2; g.add(v); }
+  { const sh = new THREE.Shape(); sh.moveTo(-zr - 0.03, y0); for (let i = 0; i <= 16; i++) { const z = -zr + 2 * zr * i / 16; sh.lineTo(z, feiraArch(z) + 0.012); } sh.lineTo(zr + 0.03, y0); sh.lineTo(zr + 0.03, y0 - 0.02); sh.lineTo(-zr - 0.03, y0 - 0.02); sh.closePath();
+    const f = new THREE.Mesh(new THREE.ShapeGeometry(sh), stripeMat()); f.rotation.y = Math.PI / 2; f.position.x = x1 + 0.005; g.add(f); }   // fecha a frente (junto à cabine)
+  bakeStatic(g);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+/** Área de carga da caçamba (estrutura bed): piso das nervuras, entre a tampa e a parede da frente, sem entrar nas caixas de
+ *  roda e, na Feira livre, por baixo da lona (com folga). */
+function pickupArea(bed) {
+  return { x0: -2.44, x1: -0.56, zw: 0.92, y: 0.953, s: 0.8, sMin: 0.6,
+    ok: (x, y, z) => !(x > -2.01 && x < -0.89 && y < 1.13 && Math.abs(z) > 0.63) && (bed !== 2 || y <= feiraArch(Math.min(Math.abs(z), FEIRA.zr)) - 0.05) };
+}
+
 function createPickup() {
-  const Vm = buildPickupModel();
+  const mats = { paint: linkedPaint(PAINT_S), cream: mCream.clone() };   // (pintura e detalhe só desta caminhonete)
+  const Vm = buildPickupModel(mats);
   const root = Vm.root;
-  let spin = 0, steerA = 0, headYaw = 0, riderOn = true;
+  let spin = 0, steerA = 0, headYaw = 0, riderOn = true, bed = 0, sq = 0;
+  const beds = [null, null, null];
+  const slot = cargoSlot({ parent: Vm.bodyG, orig: Vm.cargo, area: () => pickupArea(bed), mats: () => ({ paint: mats.paint, detail: mats.cream }) });
+  function setBed(i) {
+    if (i === bed) return;
+    if (beds[bed]) beds[bed].visible = false;
+    if (i && !beds[i]) { beds[i] = dynamic(i === 1 ? buildBedWood() : buildBedFeira()); Vm.bodyG.add(beds[i]); }
+    if (beds[i]) beds[i].visible = true;
+    bed = i;
+  }
+  /** Visual salvo: { paint, detail, bed (0 original, 1 Madeira de sítio, 2 Feira livre), cargo ('orig' | 'none' | 1..16) }. */
+  function setLook(lv, o = {}) {
+    lv = lv || {};
+    unlinkColor(mats.paint);
+    mats.paint.color.set(lv.paint || VAN_PAINT_DEFAULT);
+    mats.cream.color.set(lv.detail || VAN_DETAIL_DEFAULT);
+    setBed(Number.isInteger(lv.bed) && lv.bed >= 0 && lv.bed <= 2 ? lv.bed : 0);
+    const c = o.force ? (lv.cargo === undefined ? 'orig' : lv.cargo) : cargoShown('pickup', lv.cargo, bed);
+    slot.set(c, 'b' + bed);
+    sq = slot.squat;
+  }
   function tick(dt, s) {
     if (!(dt > 0)) return;
     spin = (spin - (s.moved || 0) / PK.WR) % (Math.PI * 2);
@@ -392,23 +487,27 @@ function createPickup() {
     const goal = s.steer !== null && s.steer !== undefined ? clamp(s.steer, -1, 1) * 0.5 : clamp(1.6 * (s.turnRate || 0) / Math.max(Math.abs(s.speed || 0), 2), -0.5, 0.5);
     steerA += (goal - steerA) * (1 - Math.exp(-9 * dt));
     for (const p of Vm.steer) p.rotation.y = -steerA;
-    Vm.bodyG.rotation.set(s.roll || 0, 0, s.pitch || 0); Vm.bodyG.position.y = s.sus || 0;
+    Vm.bodyG.rotation.set(s.roll || 0, 0, (s.pitch || 0) + sq * 0.12); Vm.bodyG.position.y = (s.sus || 0) - sq * 0.45;   // (carga pesada demais: a traseira afunda)
+    slot.tick(dt, s);
     headYaw += (clamp(-(s.turnRate || 0) * 0.3, -0.45, 0.45) - headYaw) * (1 - Math.exp(-5 * dt));
     Vm.cabHead.rotation.y = headYaw;
   }
-  function reset(on = riderOn) { riderOn = on; spin = 0; steerA = 0; headYaw = 0; Vm.bodyG.rotation.set(0, 0, 0); Vm.bodyG.position.y = 0; for (const p of Vm.steer) p.rotation.y = 0; Vm.drv.group.visible = on; Vm.cabHead.rotation.y = 0; }
+  function reset(on = riderOn) { riderOn = on; spin = 0; steerA = 0; headYaw = 0; Vm.bodyG.rotation.set(0, 0, sq * 0.12); Vm.bodyG.position.y = -sq * 0.45; slot.reset(); for (const p of Vm.steer) p.rotation.y = 0; Vm.drv.group.visible = on; Vm.cabHead.rotation.y = 0; }
   reset(true);
   return {
     object: root, kind: 'pickup',
     tick, reset,
     setRider(on) { riderOn = !!on; Vm.drv.group.visible = riderOn; },
     get riderOn() { return riderOn; },
-    setCargo() {},
+    setCargo() {}, setLook,
     cargoWorld(out) { Vm.bodyG.updateWorldMatrix(true, false); return Vm.bodyG.localToWorld(out.set(-1.5, 1.55, 0)); },
     jolt() {},
     detach() {},
     get riderCap() { return Vm.drv.cap; },
     get _model() { return Vm; },
+    get _look() { return { bed, cargo: slot.current, info: slot.info, mats, beds }; },
+    /** (testes) área de carga da estrutura atual. */
+    get cargoArea() { return pickupArea(bed); },
   };
 }
 
@@ -425,17 +524,18 @@ const blanketMat = () => BLANKET || (BLANKET = new THREE.MeshStandardMaterial({ 
   g.fillStyle = 'rgba(160,70,20,0.35)'; for (const x of [22, 70, 106]) g.fillRect(x, 0, 6, h);
 }) }));
 
-function buildSledModel() {
+function buildSledModel(mats = { paint: PAINT_S, end: mBarEnd, blanket: blanketMat() }) {
   const root = new THREE.Group(); root.name = 'sled';
   const g = new THREE.Group(); root.add(g);
-  const RZ = SL.RZ;
-  // patins (madeira pintada com a tinta da van) com a ponta curva e a lâmina de aço por baixo
+  const RZ = SL.RZ, PAINT_S = mats.paint, mBarEnd = mats.end;              // (pintura e detalhe deste trenó)
+  // patins (madeira pintada com a tinta da van) com a ponta curva e a lâmina de aço por baixo (trocáveis: Shop → Patins)
+  const run0 = dynamic(new THREE.Group()); run0.name = 'runners-0'; g.add(run0);
   for (const sd of [-1, 1]) {
     const z = sd * RZ;
-    g.add(tube([V(-2.0, 0.17, z), V(-1.92, 0.075, z), V(-1.66, 0.06, z), V(0.6, 0.06, z), V(0.98, 0.08, z), V(1.2, 0.18, z), V(1.3, 0.36, z), V(1.24, 0.54, z), V(1.1, 0.6, z), V(0.99, 0.52, z)], 0.05, PAINT_S, 100, 10));
-    g.add(tube([V(-1.94, 0.07, z), V(-1.66, 0.03, z), V(0.6, 0.03, z), V(0.98, 0.05, z), V(1.18, 0.15, z), V(1.27, 0.3, z)], 0.025, mRunnerSteel, 80, 8));
-    for (const x of [-1.6, -0.9, -0.15, 0.6]) g.add(rod(V(x, 0.08, z), V(x, SL.DECK - 0.04, z * 0.95), 0.034, mSledWoodDk, 10));   // montantes
-    g.add(ball(0.05, mSledWoodDk, 0.99, 0.52, z));
+    run0.add(tube([V(-2.0, 0.17, z), V(-1.92, 0.075, z), V(-1.66, 0.06, z), V(0.6, 0.06, z), V(0.98, 0.08, z), V(1.2, 0.18, z), V(1.3, 0.36, z), V(1.24, 0.54, z), V(1.1, 0.6, z), V(0.99, 0.52, z)], 0.05, PAINT_S, 100, 10));
+    run0.add(tube([V(-1.94, 0.07, z), V(-1.66, 0.03, z), V(0.6, 0.03, z), V(0.98, 0.05, z), V(1.18, 0.15, z), V(1.27, 0.3, z)], 0.025, mRunnerSteel, 80, 8));
+    for (const x of [-1.6, -0.9, -0.15, 0.6]) run0.add(rod(V(x, 0.08, z), V(x, SL.DECK - 0.04, z * 0.95), 0.034, mSledWoodDk, 10));   // montantes
+    run0.add(ball(0.05, mSledWoodDk, 0.99, 0.52, z));
   }
   for (const x of [-1.6, -0.9, -0.15, 0.6]) g.add(rbox(0.09, 0.06, 2 * RZ + 0.1, 0.02, mSledWoodDk, x, SL.DECK - 0.05, 0));   // travessas
   for (let i = 0; i < 6; i++) { const z = -RZ + 0.03 + i * (2 * RZ - 0.06) / 5; g.add(rbox(2.82, 0.05, 0.19, 0.018, mSledWood, -0.45, SL.DECK, z)); }   // ripas do assoalho
@@ -446,10 +546,11 @@ function buildSledModel() {
   }
   g.add(rod(V(-1.84, SL.DECK + 0.3, -RZ - 0.02), V(-1.84, SL.DECK + 0.3, RZ + 0.02), 0.025, mSledWoodDk, 8));
   // travessa entre as pontas curvas, com a plaquinha ADRESS
-  g.add(rod(V(1.2, 0.5, -RZ), V(1.2, 0.5, RZ), 0.03, mSledWoodDk, 10));
-  g.add(decal(adressLogo(), 0.66, 0.25, 1.24, 0.5, 0, 1).rotateY(Math.PI / 2));
+  run0.add(rod(V(1.2, 0.5, -RZ), V(1.2, 0.5, RZ), 0.03, mSledWoodDk, 10));
+  run0.add(decal(adressLogo(), 0.66, 0.25, 1.24, 0.5, 0, 1).rotateY(Math.PI / 2));
+  bakeStatic(run0);
   // assento: manta dobrada (creme com listras laranja)
-  g.add(rbox(0.62, 0.11, 1.02, 0.05, blanketMat(), SL.HIP - 0.06, SL.DECK + 0.075, 0));
+  g.add(rbox(0.62, 0.11, 1.02, 0.05, mats.blanket, SL.HIP - 0.06, SL.DECK + 0.075, 0));
   // lampião (traseira esquerda) e flâmula (traseira direita)
   g.add(rod(V(-1.9, SL.DECK, -RZ), V(-1.9, 1.38, -RZ), 0.02, mSledWoodDk, 8));
   g.add(rod(V(-1.9, 1.36, -RZ), V(-1.78, 1.36, -RZ), 0.015, mSteel, 6));
@@ -465,7 +566,7 @@ function buildSledModel() {
   bar.add(cylX(0.035, 0.02, mSteel, 0, 0.07, 0, 12).rotateZ(Math.PI / 2));
   const barEnds = [new THREE.Object3D(), new THREE.Object3D()]; barEnds[0].position.set(0.02, 0.07, -0.44); barEnds[1].position.set(0.02, 0.07, 0.44); bar.add(...barEnds);
   // carga: caixas amarradas atrás do assento
-  const cargo = new THREE.Group(); cargo.name = 'cargo'; g.add(cargo);
+  const cargo = dynamic(new THREE.Group()); cargo.name = 'cargo'; g.add(cargo);   // (a carga original: fica escondida quando outra é equipada)
   const D = SL.DECK + 0.025;
   const put = (o, x, z, ry = 0, y = D) => { o.position.set(x, y, z); o.rotation.y = ry; cargo.add(o); return o; };
   put(parcel(0.56, 0.42, 0.52), -1.52, -0.28, -0.04);
@@ -486,10 +587,70 @@ function buildSledModel() {
   g.add(dynamic(rider.group));
   // corda de direção: das pontas da barra até as mãos (refeita a cada quadro)
   const ropes = [0, 1].map(() => { const m = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6, 1), mRope); m.castShadow = true; g.add(dynamic(m)); return m; });
-  bakeStatic(g);
+  bakeStatic(cargo); bakeStatic(g);
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   rider.group.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
-  return { root, g, bar, barEnds, flag, cargo, rider, ropes, lamp };
+  return { root, g, bar, barEnds, flag, cargo, rider, ropes, lamp, runners: [run0] };
+}
+// ---- patins alternativos (mesma bitola RZ: os rastros não mudam) ----
+const mBentWood = M('#c4925a', { roughness: 0.62 }), mBentWoodDk = M('#9a6a3a', { roughness: 0.7 }), mPolish = M('#eef2f6', { roughness: 0.12, metalness: 0.9 });
+/** 1 Madeira curvada: patins grossos de madeira natural com as pontas bem altas que enrolam para trás (voluta), sapata de ferro
+ *  por baixo e montantes pintados (a pintura do trenó). */
+function buildRunnersWood(paint) {
+  const g = new THREE.Group(); g.name = 'runners-1';
+  const RZ = SL.RZ;
+  for (const sd of [-1, 1]) {
+    const z = sd * RZ;
+    g.add(tube([V(-2.06, 0.3, z), V(-2.0, 0.16, z), V(-1.86, 0.08, z), V(-1.6, 0.065, z), V(0.6, 0.065, z), V(1.0, 0.1, z), V(1.28, 0.3, z), V(1.42, 0.62, z), V(1.4, 0.86, z), V(1.24, 0.98, z), V(1.07, 0.92, z), V(1.04, 0.79, z), V(1.14, 0.73, z), V(1.22, 0.8, z)], 0.058, mBentWood, 140, 12));
+    g.add(tube([V(-1.98, 0.13, z), V(-1.86, 0.035, z), V(-1.6, 0.022, z), V(0.6, 0.022, z), V(1.0, 0.055, z), V(1.26, 0.24, z)], 0.02, mSteel, 80, 8));   // sapata de ferro
+    g.add(ball(0.06, mBentWood, -2.06, 0.3, z));
+    for (const x of [-1.6, -0.9, -0.15, 0.6]) g.add(rod(V(x, 0.1, z), V(x, SL.DECK - 0.04, z * 0.95), 0.034, paint, 10));   // montantes pintados
+    for (const x of [-1.6, -0.9, -0.15, 0.6]) g.add(cbox(0.09, 0.03, 0.1, mBentWoodDk, x, 0.115, z));                 // calços
+  }
+  g.add(rod(V(1.4, 0.62, -RZ), V(1.4, 0.62, RZ), 0.032, paint, 10));                                                    // travessa da frente
+  g.add(decal(adressLogo(), 0.66, 0.25, 1.44, 0.62, 0, 1).rotateY(Math.PI / 2));
+  bakeStatic(g);
+  return g;
+}
+/** 2 Lâmina polida: patins de aço polido estreitos e altos (lâmina), com a ponta em gancho; trilho de cima e montantes pintados. */
+function buildRunnersSteel(paint) {
+  const g = new THREE.Group(); g.name = 'runners-2';
+  const RZ = SL.RZ;
+  const path = [[-1.96, 0.16], [-1.88, 0.06], [-1.7, 0.035], [0.6, 0.035], [0.95, 0.05], [1.17, 0.14], [1.29, 0.32], [1.28, 0.5], [1.18, 0.58], [1.08, 0.53]];
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, y]) => V(x, y, 0)), false, 'centripetal');
+  const N = 120, pts = curve.getSpacedPoints(N);
+  for (const sd of [-1, 1]) {
+    const z = sd * RZ, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {                                                                                       // lâmina: fita alta e fina (seção em losango)
+      const p = pts[i], q = pts[Math.min(N, i + 1)], r = pts[Math.max(0, i - 1)], tx = q.x - r.x, ty = q.y - r.y, L = Math.hypot(tx, ty) || 1, nx = -ty / L, ny = tx / L;
+      const h = 0.085;
+      pos.push(p.x - nx * 0.012, p.y - ny * 0.012, z, p.x + nx * h / 2, p.y + ny * h / 2, z - 0.011, p.x + nx * h, p.y + ny * h, z, p.x + nx * h / 2, p.y + ny * h / 2, z + 0.011);
+    }
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + (k + 1) % 4, c = a + 4, d = b + 4; idx.push(a, c, b, b, c, d); }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex(idx); bg.computeVertexNormals();
+    g.add(mesh(bg, mPolish));
+    g.add(tube(path.slice(0, 7).map(([x, y], i) => V(x, y + (i < 3 ? 0.1 : 0.095), z)), 0.022, paint, 90, 8));     // trilho pintado por cima da lâmina
+    for (const x of [-1.6, -0.9, -0.15, 0.6]) g.add(rod(V(x, 0.12, z), V(x, SL.DECK - 0.04, z * 0.95), 0.03, paint, 10));   // montantes
+    g.add(ball(0.035, mPolish, 1.08, 0.53, z));
+  }
+  g.add(rod(V(1.2, 0.5, -RZ), V(1.2, 0.5, RZ), 0.028, paint, 10));
+  g.add(decal(adressLogo(), 0.66, 0.25, 1.24, 0.5, 0, 1).rotateY(Math.PI / 2));
+  bakeStatic(g);
+  return g;
+}
+/** Área de carga do trenó: assoalho atrás do assento, dentro da grade baixa e sem passar dos patins. */
+const SLED_AREA = { x0: -1.8, x1: -0.14, zw: 0.58, y: SL.DECK + 0.025, s: 0.7, sMin: 0.5 };
+const blanketTex = new Map();
+/** Manta do assento com as listras na cor do detalhe (null = a original). */
+function blanketMap(hex) {
+  if (!hex) return blanketMat().map;
+  if (blanketTex.has(hex)) return blanketTex.get(hex);
+  const t = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#fff3dc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = hex; for (const y of [18, 54, 90]) g.fillRect(0, y, w, 12);
+    g.fillStyle = 'rgba(60,30,10,0.3)'; for (const x of [22, 70, 106]) g.fillRect(x, 0, 6, h);
+  });
+  blanketTex.set(hex, t); return t;
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -565,9 +726,27 @@ function createTrail() {
 }
 
 function createSled() {
-  const Vm = buildSledModel();
+  const mats = { paint: linkedPaint(PAINT_S), end: mBarEnd.clone(), blanket: blanketMat().clone() };   // (pintura e detalhe só deste trenó)
+  const Vm = buildSledModel(mats);
   const root = Vm.root, R = Vm.rider, trail = createTrail();
-  let steer = 0, riderOn = true, t = 0, lean = 0, leanV = 0, flap = 0, swing = 0, swingV = 0, push = 0;
+  let steer = 0, riderOn = true, t = 0, lean = 0, leanV = 0, flap = 0, swing = 0, swingV = 0, push = 0, runI = 0, sq = 0;
+  const slot = cargoSlot({ parent: Vm.g, orig: Vm.cargo, area: () => SLED_AREA, mats: () => ({ paint: mats.paint, detail: mats.end }) });
+  function setRunners(i) {
+    if (i === runI) return;
+    if (!Vm.runners[i]) { const r = dynamic(i === 1 ? buildRunnersWood(mats.paint) : buildRunnersSteel(mats.paint)); r.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); Vm.g.add(r); Vm.runners[i] = r; }
+    Vm.runners[runI].visible = false; Vm.runners[i].visible = true; runI = i;
+  }
+  /** Visual salvo: { paint, detail, runners (0 original, 1 Madeira curvada, 2 Lâmina polida), cargo }. */
+  function setLook(lv, o = {}) {
+    lv = lv || {};
+    unlinkColor(mats.paint);
+    mats.paint.color.set(lv.paint || VAN_PAINT_DEFAULT);
+    mats.end.color.set(lv.detail || '#d33a2c');
+    const map = blanketMap(lv.detail || null); if (mats.blanket.map !== map) { mats.blanket.map = map; mats.blanket.needsUpdate = true; }
+    setRunners(Number.isInteger(lv.runners) && lv.runners >= 0 && lv.runners <= 2 ? lv.runners : 0);
+    slot.set(o.force ? (lv.cargo === undefined ? 'orig' : lv.cargo) : cargoShown('sled', lv.cargo));
+    sq = slot.squat; Vm.g.position.y = -sq * 0.15;                                          // (carga pesada demais: afunda um pouco na neve)
+  }
   const feet = [V(0, 0, 0), V(0, 0, 0)], hands = [V(0, 0, 0), V(0, 0, 0)], pel = V(0.2, 0, 0), endW = [V(0, 0, 0), V(0, 0, 0)];
   const cp = [new THREE.Vector3(), new THREE.Vector3()], _q = new THREE.Vector3();
   function pose(dt) {
@@ -609,6 +788,7 @@ function createSled() {
     Vm.flag.rotation.x = 0.08 * Math.sin(flap * 1.7);
     swingV += (-(s.accel || 0) * 0.02 - swing * 40 - swingV * 4) * h; swing += swingV * h;
     Vm.lamp.rotation.z = clamp(swing, -0.4, 0.4);
+    slot.tick(dt, s);
     R.group.visible = riderOn; for (const m of Vm.ropes) m.visible = riderOn;   // (sem o personagem, a corda não fica no ar)
     if (riderOn) pose(dt);
     // rastros: pontos de contato dos patins (meio da parte reta), no mundo
@@ -623,7 +803,7 @@ function createSled() {
     }
   }
   function reset(on = riderOn) {
-    riderOn = on; steer = 0; lean = leanV = 0; swing = swingV = 0; push = 0; Vm.bar.rotation.y = 0; Vm.g.rotation.set(0, 0, 0);
+    riderOn = on; steer = 0; lean = leanV = 0; swing = swingV = 0; push = 0; Vm.bar.rotation.y = 0; Vm.g.rotation.set(0, 0, 0); slot.reset();
     R.group.visible = on; for (const m of Vm.ropes) m.visible = on; if (on) pose(0);
     trail.clear();
   }
@@ -633,8 +813,10 @@ function createSled() {
     tick, reset,
     setRider(on) { riderOn = !!on; R.group.visible = riderOn; for (const m of Vm.ropes) m.visible = riderOn; if (riderOn) pose(0); },
     get riderOn() { return riderOn; },
-    setCargo() {},
+    setCargo() {}, setLook,
     cargoWorld(out) { Vm.g.updateWorldMatrix(true, false); return Vm.g.localToWorld(out.set(-0.95, SL.DECK + 0.6, 0)); },
+    get _look() { return { runners: runI, cargo: slot.current, info: slot.info, mats }; },
+    get cargoArea() { return SLED_AREA; },
     jolt(k = 1) { leanV -= 0.5 * k; },
     detach() { if (trail.object.parent) trail.object.parent.remove(trail.object); trail.clear(); },
     get riderCap() { return R.cap; },

@@ -3,7 +3,8 @@
 // (aparência fixa, cores da van padrão), os barcos que circulam devagar pelos canais (com gente), a vida nas casas (sacada,
 // janela, pescador, gato) e o horizonte da laguna (ilhas e Alpes; para o cenário de Veneza).
 import * as THREE from 'three';
-import { box, cyl, cone, sphere, at, mat, bakeStatic, dynamic, textTexture, vcMerge } from './kit.js';
+import { box, cyl, cone, sphere, torus, at, mat, bakeStatic, dynamic, textTexture, vcMerge } from './kit.js';
+import { boatDecalTexture, BOAT_DECAL, DECAL_CHECK_DEFAULT } from './decals.js';
 import { buildFigure } from '../grillbyInside.js';
 import { horizonRing, hazeGeo } from './snow.js';
 import { LOT } from '../layout.js';
@@ -223,42 +224,185 @@ function veniceLife(root, h, cx, fz, W, xD) {
   return null;
 }
 
-/** Lancha de entregas (aparência fixa): casco laranja baixo com proa, faixa creme, cabine com vidros azul-escuros,
- *  caixas presas na área de carga e o ADRESS nas laterais. Local: frente = +X (como a van). */
+/** Lancha de entregas: casco laranja baixo com proa, faixa creme, cabine com vidros azul-escuros, caixas presas na área de carga
+ *  e o ADRESS nas laterais. Local: frente = +X (como a van). A pintura (casco, proa, teto da cabine) e o detalhe (faixa creme) são
+ *  materiais só desta lancha: applyBoatLook muda as cores, o convés (0 original, 1 envernizado, 2 de trabalho) e a estampa do casco. */
+const BOAT_PAINT = '#f07a1d', BOAT_CREAM = '#fff3d6';
 export function buildBoat() {
   const g = new THREE.Group(); g.name = 'boat';
-  const ORANGE = '#f07a1d', CREAM = '#fff3d6', GLASS = '#1f3550', DARK = '#3a2a1a';
+  const ORANGE = BOAT_PAINT, CREAM = BOAT_CREAM, GLASS = '#1f3550', DARK = '#3a2a1a';
+  const own = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0, flatShading: true });   // (= kit.mat, só deste barco)
+  const hullM = own(ORANGE), stripeM = own(CREAM);
   const add = (m, x, y, z, rx = 0, ry = 0, rz = 0) => g.add(at(m, x, y, z, rx, ry, rz));
-  add(box(4.4, 0.9, 2.4, ORANGE), -0.4, 0.15, 0);                                            // casco
+  add(box(4.4, 0.9, 2.4, hullM), -0.4, 0.15, 0);                                             // casco
   const bow = new THREE.Shape(); bow.moveTo(0, -1.2); bow.lineTo(1.9, 0); bow.lineTo(0, 1.2); bow.lineTo(0, -1.2);
   const bg = new THREE.ExtrudeGeometry(bow, { depth: 0.9, bevelEnabled: false }); bg.rotateX(-Math.PI / 2); bg.translate(1.8, -0.3, 0);
-  g.add(new THREE.Mesh(bg, mat(ORANGE)));
-  add(box(4.5, 0.18, 2.46, CREAM), -0.4, 0.62, 0);                                           // faixa creme
+  g.add(new THREE.Mesh(bg, hullM));
+  add(box(4.5, 0.18, 2.46, stripeM), -0.4, 0.62, 0);                                         // faixa creme
   const bs = new THREE.Shape(); bs.moveTo(0, -1.23); bs.lineTo(1.95, 0); bs.lineTo(0, 1.23); bs.lineTo(0, -1.23);
   const bsg = new THREE.ExtrudeGeometry(bs, { depth: 0.18, bevelEnabled: false }); bsg.rotateX(-Math.PI / 2); bsg.translate(1.8, 0.53, 0);
-  g.add(new THREE.Mesh(bsg, mat(CREAM)));
-  add(box(5.6, 0.06, 2.2, '#d9c7a4'), -0.1, 0.62, 0);                                        // convés
+  g.add(new THREE.Mesh(bsg, stripeM));
+  const deck0 = at(box(5.6, 0.06, 2.2, '#d9c7a4'), -0.1, 0.62, 0); g.add(deck0);              // convés
   add(box(1.5, 1.2, 1.9, CREAM), 0.6, 1.25, 0);                                               // cabine
   add(box(0.06, 0.6, 1.6, GLASS), 1.37, 1.45, 0);
   for (const s of [-1, 1]) add(box(1.1, 0.5, 0.06, GLASS), 0.6, 1.5, s * 0.96);
-  add(box(1.8, 0.14, 2.2, ORANGE), 0.6, 1.92, 0);
+  add(box(1.8, 0.14, 2.2, hullM), 0.6, 1.92, 0);
   [[-1.4, -0.45, 0.9], [-1.4, 0.5, 0.75], [-2.2, 0, 0.8], [-1.75, 0.05, 0.6]].forEach(([x, z, sz], k) => {   // caixas de entrega
     add(box(sz, sz, sz, k % 2 ? '#c9925a' : '#b8804a'), x, 0.65 + sz / 2 + (k === 3 ? 0.8 : 0), z);
     add(box(sz + 0.02, 0.1, 0.1, '#f2d9a8'), x, 0.65 + sz + (k === 3 ? 0.8 : 0) - 0.02, z);
   });
   add(box(1.9, 0.08, 0.06, DARK), -1.75, 1.5, 1.0); add(box(1.9, 0.08, 0.06, DARK), -1.75, 1.5, -1.0);   // amarras
   const tex = textTexture('ADRESS', { width: 512, height: 128, bg: '#f07a1d', fg: '#fff3d6' });
+  const labelM = new THREE.MeshLambertMaterial({ map: tex }), labels = [], decals = [];
   for (const s of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshLambertMaterial({ map: tex }));
-    m.position.set(-0.9, 0.2, s * 1.215); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), labelM);
+    m.position.set(-0.9, 0.2, s * 1.215); m.rotation.y = s > 0 ? 0 : Math.PI; m.renderOrder = 3; g.add(m); labels.push(m);
     add(box(0.5, 0.5, 0.04, '#c9925a'), 1.0, 0.2, s * 1.215);                                  // símbolo da encomenda
     add(box(0.5, 0.08, 0.05, CREAM), 1.0, 0.2, s * 1.22);
+    // estampa do costado (Shop → Lancha → Estampa): plano transparente rente ao casco, atrás do ADRESS e do símbolo
+    const B = BOAT_DECAL, dm = new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(B.x1 - B.x0, B.y1 - B.y0), dm);
+    d.position.set((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, s * 1.207); d.rotation.y = s > 0 ? 0 : Math.PI; d.visible = false; d.renderOrder = 2; g.add(d);
+    decals.push({ mesh: d, side: s });
   }
   // rastro na água (some com a lancha parada)
   const wake = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
   wake.rotation.x = -Math.PI / 2; wake.position.set(-4.6, 0.1, 0); wake.name = 'wake'; g.add(wake);
   g.userData.wake = wake;
+  g.userData.look = { mats: { hull: hullM, stripe: stripeM, label: labelM }, labelTex0: tex, labels, decals, decks: [deck0, null, null], deck: 0, decalKey: '0', labelKey: '' };
   return g;
+}
+
+// ------------------------------------------------------------------ visual da lancha (Shop → Lancha)
+function plankTexture(draw) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; draw(c.getContext('2d'), 1024, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function planks(g, W, H, base, seam, grain, seed, worn) {
+  let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const n = 8, ph = H / n;
+  for (let i = 0; i < n; i++) {
+    let x = -r() * 300;
+    while (x < W) {
+      const L = 260 + r() * 260, v = (r() - 0.5) * 18;
+      g.fillStyle = shadeHex(base, v); g.fillRect(x, i * ph, L, ph);
+      for (let k = 0; k < 5; k++) {                                                      // veios
+        g.strokeStyle = grain; g.globalAlpha = 0.18 + r() * 0.2; g.lineWidth = 1 + r() * 1.5;
+        const y = i * ph + 3 + r() * (ph - 6); g.beginPath(); g.moveTo(x, y);
+        for (let q = x; q < x + L; q += 40) g.lineTo(q, y + Math.sin(q * 0.03 + k) * 1.6);
+        g.stroke(); g.globalAlpha = 1;
+      }
+      if (worn) for (let k = 0; k < 3; k++) { g.fillStyle = worn; g.globalAlpha = 0.25 + r() * 0.35; g.beginPath(); g.ellipse(x + r() * L, i * ph + r() * ph, 10 + r() * 34, 3 + r() * 8, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+      g.fillStyle = seam; g.fillRect(x, i * ph, 3, ph);                                  // emenda das tábuas
+      x += L;
+    }
+    g.fillStyle = seam; g.fillRect(0, i * ph, W, 3);
+  }
+}
+function shadeHex(hex, v) {
+  const n = parseInt(hex.slice(1), 16), c = k => Math.max(0, Math.min(255, ((n >> k) & 255) + v));
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
+let varnishTex = null, paintedTex = null;
+/** 1 — Convés envernizado: tábuas escuras brilhantes, borda creme em volta e metais de latão. */
+/** Tampo do convés por cima da faixa creme (contorno do casco: retângulo + proa em ponta), com as tábuas do convés escolhido.
+ *  UV normalizado como a face de cima da caixa 5,6 × 2,2 (as mesmas tábuas que aparecem nas pontas). */
+function deckTop(material) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-2.55, -1.1); sh.lineTo(1.8, -1.1); sh.lineTo(3.5, 0); sh.lineTo(1.8, 1.1); sh.lineTo(-2.55, 1.1); sh.lineTo(-2.55, -1.1);
+  const geo = new THREE.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 2.9) / 5.6, (-pos.getZ(i) + 1.1) / 2.2);
+  uv.needsUpdate = true;
+  const m = new THREE.Mesh(geo, material); m.position.y = 0.722; m.receiveShadow = true;
+  return m;
+}
+function varnishedDeck() {
+  const g = new THREE.Group(); g.name = 'deck-1';
+  varnishTex = varnishTex || plankTexture((c, W, H) => planks(c, W, H, '#5b3219', '#1f0f06', '#9a6236', 21, null));
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: varnishTex, roughness: 0.3, metalness: 0.05 }));
+  deck.position.set(-0.1, 0.625, 0); deck.castShadow = deck.receiveShadow = true; g.add(deck);
+  g.add(deckTop(deck.material));
+  const CR = '#f6ead0', BRASS = mat('#c9a03e', { roughness: 0.3, metalness: 0.85 });
+  for (const s of [-1, 1]) {
+    g.add(at(box(4.5, 0.045, 0.13, CR), -0.4, 0.735, s * 1.17));                            // borda (amurada) creme
+    g.add(at(box(2.3, 0.045, 0.13, CR), 2.76, 0.735, s * 0.6, 0, s * 0.563, 0));
+    g.add(at(box(0.16, 0.05, 0.05, BRASS), 1.3, 0.785, s * 1.15));                          // cunho de latão (onde a amarra prende)
+    g.add(at(cyl(0.018, 0.018, 0.06, BRASS, 8), 1.24, 0.76, s * 1.15)); g.add(at(cyl(0.018, 0.018, 0.06, BRASS, 8), 1.36, 0.76, s * 1.15));
+    g.add(at(cyl(0.05, 0.06, 0.12, BRASS, 12), -2.35, 0.785, s * 0.85));                    // cabeços da popa
+    g.add(at(cyl(0.07, 0.07, 0.02, BRASS, 12), -2.35, 0.85, s * 0.85));
+    g.add(at(cyl(0.022, 0.022, 1.5, BRASS, 8), 0.6, 2.06, s * 0.98, 0, 0, Math.PI / 2));     // corrimão no teto da cabine
+    for (const x of [0.0, 1.2]) g.add(at(cyl(0.02, 0.02, 0.1, BRASS, 8), x, 2.02, s * 0.98));
+    g.add(at(box(1.16, 0.035, 0.07, BRASS), 0.6, 1.765, s * 0.98));                         // molduras das janelas
+    g.add(at(box(1.16, 0.035, 0.07, BRASS), 0.6, 1.235, s * 0.98));
+  }
+  g.add(at(box(0.13, 0.045, 2.46, CR), -2.6, 0.735, 0));
+  g.add(at(cyl(0.05, 0.06, 0.12, BRASS, 12), 3.0, 0.785, 0)); g.add(at(cyl(0.07, 0.07, 0.02, BRASS, 12), 3.0, 0.85, 0));   // cabeço da proa
+  g.add(at(box(0.04, 0.5, 1.66, BRASS), 1.39, 1.45, 0));                                     // moldura do para-brisa
+  return g;
+}
+/** 2 — Barco de trabalho: tábuas pintadas (gastas), rolo de corda na proa, balde e defensas penduradas nas laterais. */
+function workDeck() {
+  const g = new THREE.Group(); g.name = 'deck-2';
+  paintedTex = paintedTex || plankTexture((c, W, H) => planks(c, W, H, '#7d9584', '#3d4a41', '#5f7566', 33, '#a98457'));
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: paintedTex, roughness: 0.92 }));
+  deck.position.set(-0.1, 0.625, 0); deck.castShadow = deck.receiveShadow = true; g.add(deck);
+  g.add(deckTop(deck.material));
+  const ROPE = '#cdb27c', ROPE2 = '#b89a62';
+  [[0.25, 0.765], [0.19, 0.805], [0.13, 0.84]].forEach(([r, y], k) => g.add(at(torus(r, 0.04, k % 2 ? ROPE2 : ROPE, 8, 28), 2.35, y, 0, Math.PI / 2, 0, 0)));   // rolo de corda
+  g.add(at(cyl(0.035, 0.035, 0.7, ROPE, 8), 2.0, 0.765, 0.42, Math.PI / 2, 0.9, 0));        // ponta da corda solta
+  g.add(at(cyl(0.16, 0.13, 0.28, '#3f6f9a', 14), -2.2, 0.87, -0.75));                       // balde
+  g.add(at(torus(0.12, 0.012, '#8c939b', 6, 16), -2.2, 1.04, -0.75, 0, 0, 0.5));
+  for (const s of [-1, 1]) for (const x of [-2.36, 0.52, 1.52]) {                           // defensas penduradas na borda
+    g.add(at(cyl(0.11, 0.11, 0.36, '#1f4d78', 14), x, 0.3, s * 1.33));
+    g.add(at(cyl(0.085, 0.11, 0.05, '#f2efe8', 14), x, 0.505, s * 1.33)); g.add(at(cyl(0.11, 0.085, 0.05, '#f2efe8', 14), x, 0.095, s * 1.33));
+    g.add(at(cyl(0.014, 0.014, 0.26, ROPE, 6), x, 0.65, s * 1.28, s * 0.4, 0, 0));
+  }
+  return g;
+}
+const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+/** Letreiro ADRESS do costado: fundo da pintura (sem estampa) ou só as letras com uma borda da pintura (com estampa). */
+function labelTexture(paint, withDecal) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  const fg = lum(paint) > 0.72 ? '#3a2a22' : BOAT_CREAM;
+  if (!withDecal) { x.fillStyle = paint; x.fillRect(0, 0, 512, 128); }
+  x.font = 'bold 64px "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (withDecal) { x.lineJoin = 'round'; x.strokeStyle = paint; x.lineWidth = 22; x.strokeText('ADRESS', 256, 64); }
+  x.fillStyle = fg; x.fillText('ADRESS', 256, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** Aplica o visual salvo da lancha (look = { paint, detail, deck, decal, checkA, checkB }); null = original. Só refaz o que mudou.
+ *  O modelo, a corda da amarração e o ponto do cunho (1,3; 0,75; ±1,15) não mudam. */
+export function applyBoatLook(boat, look) {
+  const L = boat && boat.userData.look; if (!L) return;
+  look = look || {};
+  const paint = look.paint || BOAT_PAINT;
+  L.mats.hull.color.set(paint);
+  L.mats.stripe.color.set(look.detail || BOAT_CREAM);
+  const dk = look.deck === 1 || look.deck === 2 ? look.deck : 0;
+  if (dk !== L.deck) {
+    if (!L.decks[dk]) { L.decks[dk] = dk === 1 ? varnishedDeck() : workDeck(); boat.add(L.decks[dk]); }
+    L.decks.forEach((d, i) => { if (d) d.visible = i === dk; });
+    L.deck = dk;
+  }
+  const checks = { a: look.checkA || DECAL_CHECK_DEFAULT.a, b: look.checkB || DECAL_CHECK_DEFAULT.b };
+  const di = Number.isInteger(look.decal) ? look.decal : 0, dkey = di + (di ? '|' + checks.a + checks.b : '');
+  if (dkey !== L.decalKey) {
+    L.decalKey = dkey;
+    for (const d of L.decals) {
+      const mt = d.mesh.material; if (mt.map) mt.map.dispose();
+      mt.map = di ? boatDecalTexture(di, d.side, checks) : null; mt.needsUpdate = true; d.mesh.visible = !!mt.map;
+    }
+  }
+  const lkey = paint + '|' + (di ? 1 : 0);
+  if (lkey !== L.labelKey) {
+    L.labelKey = lkey;
+    const lm = L.mats.label;
+    if (lm.map && lm.map !== L.labelTex0) lm.map.dispose();
+    if (!look.paint && !di) { lm.map = L.labelTex0; lm.transparent = false; }          // original: a textura de sempre
+    else { lm.map = labelTexture(paint, !!di); lm.transparent = !!di; }
+    lm.needsUpdate = true;
+  }
 }
 
 /** Casco de barco (frente = +X), leve e legível: perfil lateral com a borda (amurada) subindo nas pontas e o fundo
