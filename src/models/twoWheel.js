@@ -455,7 +455,7 @@ function buildBagPizza() {
     const w = bagWalls(W, D, hs - 0.004, 0.012, t, i % 2 ? mPizzaKraft : mPizzaBox, 0.002); w.position.set(off[i][0], i * hs, off[i][1]); w.rotation.y = tw[i]; g.add(w);
     for (const [sx, sz, ry, len] of [[0, 1, 0, W], [0, -1, Math.PI, W], [-1, 0, -Math.PI / 2, D], [1, 0, Math.PI / 2, D]]) {      // "PIZZA" impresso em volta
       const p = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.92, hs * 0.78), printMat(pizzaSide()));
-      const lx = sx * (W / 2 + 0.002), lz = sz * (D / 2 + 0.002), c = Math.cos(tw[i]), sn = Math.sin(tw[i]);
+      const lx = sx * (W / 2 + 0.0095), lz = sz * (D / 2 + 0.0095), c = Math.cos(tw[i]), sn = Math.sin(tw[i]);
       p.position.set(off[i][0] + lx * c + lz * sn, i * hs + hs / 2, off[i][1] - lx * sn + lz * c); p.rotation.y = ry + tw[i]; g.add(p);
     }
   }
@@ -471,7 +471,7 @@ function buildBagPizza() {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.9, 0.05), printMat(pizzaSide())); p.position.set(sx * (W / 2 + 0.008), 0.03, sz * (D / 2 + 0.008)); p.rotation.y = ry; lid.add(p);
   }
   lid.add(ribbon(0.06, 0.25, Math.PI - 0.25, 0.03, mPizzaRed, 12, 0.01).translateY(0.04));
-  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.008)));   // tiras do bagageiro
+  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.018)));   // tiras do bagageiro
   g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.03, 0.012, D - 2 * t - 0.03), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));
   const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
   g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
@@ -495,17 +495,17 @@ function buildBagRetro() {
   g.add(at(mesh(new RoundedBoxGeometry(W - 0.02, 0.03, D - 0.02, 2, 0.012), mRetroRedDk), 0, 0.012, 0));
   g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.02, Hb - 0.03, D - 2 * t - 0.02), mLining), 0, Hb / 2 + 0.01, 0));
   for (const y of [0.13, Hb - 0.012]) {                                                                                   // frisos cromados
-    for (const s of [-1, 1]) { g.add(at(mesh(new THREE.BoxGeometry(W - 2 * rr + 0.02, 0.012, 0.012), mChrome), 0, y, s * (D / 2 + 0.003))); g.add(at(mesh(new THREE.BoxGeometry(0.012, 0.012, D - 2 * rr + 0.02), mChrome), s * (W / 2 + 0.003), y, 0)); }
+    for (const s of [-1, 1]) { g.add(at(mesh(new THREE.BoxGeometry(W - 2 * rr + 0.02, 0.012, 0.012), mChrome), 0, y, s * (D / 2 + 0.008))); g.add(at(mesh(new THREE.BoxGeometry(0.012, 0.012, D - 2 * rr + 0.02), mChrome), s * (W / 2 + 0.008), y, 0)); }
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(ball(0.03, mChrome, sx * (W / 2 - rr * 0.35), Hb - 0.02, sz * (D / 2 - rr * 0.35), 1, 0.7, 1));   // cantoneiras
   for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: retroBadge(), roughness: 0.4 })); p.position.set(0, 0.25, s * (D / 2 + 0.004)); if (s < 0) p.rotation.y = Math.PI; g.add(p);   // selo nas laterais
+    const p = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: retroBadge(), roughness: 0.4 })); p.position.set(0, 0.25, s * (D / 2 + 0.011)); if (s < 0) p.rotation.y = Math.PI; g.add(p);   // selo nas laterais (fora do chanfro da parede)
     for (const x of [-0.12, 0.12]) {                                                                                       // fechos de alavanca
-      g.add(at(mesh(new RoundedBoxGeometry(0.05, 0.07, 0.014, 2, 0.005), mChrome), x, Hb - 0.05, s * (D / 2 + 0.008)));
-      g.add(at(mesh(new RoundedBoxGeometry(0.035, 0.03, 0.012, 2, 0.004), mChrome), x, Hb + 0.012, s * (D / 2 + 0.009)));
+      g.add(at(mesh(new RoundedBoxGeometry(0.05, 0.07, 0.014, 2, 0.005), mChrome), x, Hb - 0.05, s * (D / 2 + 0.013)));
+      g.add(at(mesh(new RoundedBoxGeometry(0.035, 0.03, 0.012, 2, 0.004), mChrome), x, Hb + 0.012, s * (D / 2 + 0.014)));
     }
   }
-  { const p = decal(logoRed(), 0.4, 0.1); p.position.set(-W / 2 - 0.004, 0.24, 0); p.rotation.y = -Math.PI / 2; g.add(p); }   // nome atrás
+  { const p = decal(logoRed(), 0.4, 0.1); p.position.set(-W / 2 - 0.009, 0.24, 0); p.rotation.y = -Math.PI / 2; g.add(p); }   // nome atrás
   const hinge = dynamic(new THREE.Group()); hinge.position.set(-W / 2 + 0.005, Hb, 0); g.add(hinge);
   const lid = new THREE.Group(); lid.position.set(W / 2 - 0.005, 0, 0); hinge.add(lid);
   lid.add(at(mesh(new RoundedBoxGeometry(W + 0.016, 0.08, D + 0.016, 4, 0.035), mRetroRed), 0, 0.032, 0));
@@ -513,7 +513,7 @@ function buildBagRetro() {
   lid.add(at(mesh(new RoundedBoxGeometry(W - 0.06, 0.012, D - 0.06, 2, 0.02), mRetroCream), 0, 0.072, 0));                 // tampo creme
   { const p = decal(logoRed(), 0.32, 0.08); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.0795, 0); lid.add(p); }
   lid.add(ribbon(0.06, 0.25, Math.PI - 0.25, 0.022, mChrome, 12, 0.012).translateY(0.05));                               // alça cromada
-  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.006)));
+  for (const s of [-1, 1]) for (const x of [-0.13, 0.13]) g.add(at(mesh(new THREE.BoxGeometry(0.04, 0.1, 0.008), mBlack), x, 0.04, s * (D / 2 + 0.012)));
   g.add(at(mesh(new THREE.BoxGeometry(W - 2 * t - 0.01, 0.012, D - 2 * t - 0.01), M('#d4d9df', { roughness: 0.35, metalness: 0.5 })), 0, 0.17, 0));
   const food = dynamic(new THREE.Group()); food.name = 'cargo'; food.position.set(0, 0.176, 0); g.add(food);
   g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });

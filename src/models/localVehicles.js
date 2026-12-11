@@ -317,7 +317,11 @@ function buildPickupModel(mats = { paint: PAINT_S, cream: mCream }) {
     // para-lamas de plástico (frente e trás)
     for (const ax of [XF, XR]) { const f = arcShell(0.66, 0.12, Math.PI - 0.12, 0.26, mPlastic, 26, 0.05); f.position.set(ax, WR, sd * (HW + 0.02)); bodyG.add(f); }
     // caixas de roda escuras (por dentro do vão)
-    for (const ax of [XF, XR]) { const f = arcShell(0.6, 0.15, Math.PI - 0.15, 2 * HW - 0.5, mBlack, 22, 0.02); f.position.set(ax, WR, 0); bodyG.add(f); }
+    { const f = arcShell(0.6, 0.15, Math.PI - 0.15, 2 * HW - 0.5, mBlack, 22, 0.02); f.position.set(XF, WR, 0); bodyG.add(f); }
+    // (atrás, o arco inteiro só junto da roda, dentro da caixa da roda; no meio só as pontas baixas, para não furar o piso da
+    //  caçamba: antes uma lombada preta aparecia na caçamba vazia)
+    { const f = arcShell(0.6, 0.15, Math.PI - 0.15, 0.07, mBlack, 22, 0.02); f.position.set(XR, WR, sd * 0.735); bodyG.add(f); }
+    for (const [a0, a1] of [[0.15, 0.7], [Math.PI - 0.7, Math.PI - 0.15]]) { const f = arcShell(0.6, a0, a1, 0.7, mBlack, 5, 0.02); f.position.set(XR, WR, sd * 0.35); bodyG.add(f); }
   }
   bodyG.add(rbox(0.06, ROOF - BELT, 2 * HW - 0.02, 0.02, pm, -0.43, (ROOF + BELT) / 2 - 0.02, 0));   // traseira da cabine
   bodyG.add(cbox(0.012, 0.4, 1.3, GLASS_DK, -0.465, BELT + 0.29, 0));                         // vidro de trás
@@ -412,7 +416,7 @@ let STRIPES = null, VALANCE = null;
 const stripeMat = () => STRIPES || (STRIPES = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, map: canvasTex(256, 64, (g, w, h) => {
   for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff3dc' : '#e8661a'; g.fillRect(i * w / 8, 0, w / 8, h); }
   g.fillStyle = 'rgba(0,0,0,0.06)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
-}) }));
+}) }), STRIPES.map.wrapS = THREE.RepeatWrapping, STRIPES);   // (as listras se repetem por toda a lona: u vai de 0 a 3)
 const valanceMat = () => VALANCE || (VALANCE = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5, map: canvasTex(512, 64, (g, w, h) => {
   for (let i = 0; i < 16; i++) {
     g.fillStyle = i % 2 ? '#fff3dc' : '#e8661a';

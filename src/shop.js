@@ -117,12 +117,12 @@ const CSS = `
 .shop-wrow button.sel { border-color: #fff; box-shadow: 0 0 0 2px #8a55c4; }
 .shop-wrow input { width: 6.2em; font-size: 13px; padding: .3em .45em; border-radius: 8px; border-width: 2px; }
 /* barra de ação */
-.shop-act { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px clamp(12px, 1.4vw, 22px); background: rgba(38,26,52,.97); border-top: 3px solid rgba(255,243,214,.33); }
-.shop-act .ai { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.shop-act { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px clamp(12px, 1.4vw, 22px); background: rgba(38,26,52,.97); border-top: 3px solid rgba(255,243,214,.33); }
+.shop-act .ai { flex: 1 1 210px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .shop-act .ai b { font-size: clamp(14px, 1.2vw, 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-act .ai span { font-size: clamp(12px, 1vw, 14px); font-weight: 700; opacity: .86; line-height: 1.25; }
 .shop-act .ai span.warn { color: #ffc46b; opacity: 1; }
-.shop-act .ab { display: flex; gap: 8px; flex: none; }
+.shop-act .ab { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; margin-left: auto; max-width: 100%; }
 .shop-btn { padding: .5em 1em; border-radius: 12px; border: 3px solid #fff; background: #8a55c4; color: #fff; font-weight: 800; font-size: clamp(13px, 1.1vw, 16px); cursor: pointer; white-space: nowrap; }
 .shop-btn.ghost { background: rgba(0,0,0,.3); }
 .shop-btn.buy { background: #3c9d55; }
@@ -139,7 +139,7 @@ const CSS = `
 .shop-view small { font-weight: 700; opacity: .75; letter-spacing: .02em; }
 .shop-warn { position: absolute; left: 10px; right: 10px; bottom: 36px; z-index: 2; display: none; padding: .45em .75em; border-radius: 12px; background: rgba(54,32,8,.9); border: 2px solid #ffb56b; color: #ffe1a8; font-weight: 800; font-size: clamp(12px, 1vw, 14px); line-height: 1.3; text-align: center; pointer-events: none; }
 .shop-warn.on { display: block; }
-.shop-toast { position: absolute; left: 50%; top: 64px; z-index: 9; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+.shop-toast { position: absolute; left: 50%; top: 10px; z-index: 9; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
   padding: .55em 1.1em; border-radius: 14px; background: #fff3d6; color: #2e1d10; border: 3px solid #3c9d55; font-weight: 900; font-size: clamp(13px, 1.15vw, 17px); box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: calc(100% - 32px); text-align: center; }
 .shop-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .shop-toast.bad { border-color: #e3262e; }
@@ -163,7 +163,7 @@ const CSS = `
 .pk-card b { font-size: 15px; margin-top: 4px; }
 .pk-card small { font-size: 11.5px; font-weight: 700; opacity: .78; line-height: 1.25; }
 .pk-card .tg { position: absolute; top: 11px; left: 11px; font-size: 10.5px; font-weight: 900; letter-spacing: .05em; padding: .2em .55em; border-radius: 999px; background: #8a55c4; color: #fff; }
-.pk-card .tg.now { left: auto; right: 11px; background: #3c9d55; }
+.pk-card b .now { display: inline-block; margin-left: 6px; vertical-align: 2px; font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: .05em; padding: .15em .5em; border-radius: 999px; background: #3c9d55; color: #fff; }
 .pk-more { width: 100%; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: .65em 1em; border-radius: 12px; border: 2px solid rgba(255,243,214,.35);
   background: rgba(0,0,0,.25); color: #fff3d6; font-weight: 900; font-size: 15px; cursor: pointer; }
 .pk-more:hover { border-color: #fff; }
@@ -202,13 +202,14 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-act .ai span { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .shop-items, .shop-items.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .shop-card { padding: 6px 6px 8px; }
-  .shop-toast { top: 92px; }
+  .shop-toast { top: 58px; }
   .shop-warn { bottom: 30px; font-size: 12px; }
   .shop-view { font-size: 11.5px; bottom: 6px; }
   .shop-pick { padding: 56px 8px 8px; }
   .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.menu-snow .shop-side { padding-bottom: 0; }
-  body.menu-snow .shop-act { padding-left: 64px; }
+  body.menu-snow .shop-act .ai { flex-basis: 100%; }
+  body.menu-snow .shop-act .ab { max-width: calc(100% - 54px); }
 }
 @media (orientation: portrait) and (max-width: 340px) { .shop-items:not(.wide) { grid-template-columns: minmax(0, 1fr); } }
 /* ---------- celular deitado (tela baixa): prévia à esquerda; categorias, lista e ação à direita ---------- */
@@ -244,7 +245,7 @@ body.menu-snow .shop-side { padding-bottom: 66px; }
   .shop-card b { font-size: 12.5px; }
   .shop-card .pr { font-size: 11px; }
   .shop-desc { font-size: 12px; }
-  .shop-toast { top: 50px; }
+  .shop-toast { top: 52px; }
   .shop-warn { bottom: 28px; font-size: 11.5px; }
   .shop-view { font-size: 11px; bottom: 5px; }
   .shop-pick { padding: 50px 10px 8px; }
@@ -389,9 +390,8 @@ export function createShop(opts = {}) {
         <div class="shop-list"></div>
         <div class="shop-act"><div class="ai"><b></b><span></span></div><div class="ab"><button type="button" class="shop-btn ghost alt"></button><button type="button" class="shop-btn main"></button></div></div>
       </div>
-      <div class="shop-prev"><div class="shop-canvas"></div><div class="shop-warn"></div><div class="shop-view"></div></div>
+      <div class="shop-prev"><div class="shop-canvas"></div><div class="shop-warn"></div><div class="shop-view"></div><div class="shop-toast"></div></div>
     </div>
-    <div class="shop-toast"></div>
     <div class="shop-pick"><div class="pk-box">
       <div class="pk-head"><h3>Trocar veículo</h3><button type="button" class="shop-btn ghost pk-close">Fechar</button></div>
       <div class="pk-scroll">
@@ -529,7 +529,6 @@ export function createShop(opts = {}) {
     applyPreview();
     if (S.color) toast(`${S.name} salva: já vale no jogo.`);
     else toast(msg || `${(curOpt() || {}).name || S.name}: equipado.`);
-    if (pickEl.classList.contains('on') || pickDirty !== null) pickDirty = true;
   }
   mainBtn.addEventListener('click', doAct);
 
@@ -564,7 +563,7 @@ export function createShop(opts = {}) {
       if (S.color) tag = '<span class="tg free">GRÁTIS</span>';
       else {
         const paid = itemsFor(veh, s).filter(o => !o.free && o.price > 0);
-        tag = `<span class="tg" title="Compradas / à venda">${paid.filter(o => jobs.owns(o.id)).length}/${paid.length}</span>`;
+        tag = paid.length ? `<span class="tg" title="Compradas / à venda">${paid.filter(o => jobs.owns(o.id)).length}/${paid.length}</span>` : '';
       }
       b.innerHTML = `<span>${S.name}${slotDirty(veh, s) ? '<i class="dot" title="Experimentando (ainda não salvo)"></i>' : ''}</span>${tag}`;
       b.addEventListener('click', () => selectSlot(s));
@@ -576,16 +575,21 @@ export function createShop(opts = {}) {
     slot = s;
     renderAll();
     listEl.scrollTop = 0;                                                 // (só a lista de produtos rola; a tela fica onde está)
-    const b = catsEl.querySelector(`.shop-cat[data-id="${s}"]`);
-    if (b && catsEl.scrollWidth > catsEl.clientWidth) catsEl.scrollLeft = Math.max(0, b.offsetLeft - (catsEl.clientWidth - b.offsetWidth) / 2);
+    centerCat();
     aimSlot(false); applyPreview();
+  }
+  function centerCat() {
+    const b = catsEl.querySelector('.shop-cat.sel');
+    if (!b || catsEl.scrollWidth <= catsEl.clientWidth) return;
+    const br = b.getBoundingClientRect(), cr = catsEl.getBoundingClientRect();
+    catsEl.scrollLeft = Math.max(0, catsEl.scrollLeft + (br.left + br.width / 2) - (cr.left + cr.width / 2));
   }
   function setVehicle(v) {
     v = validVeh(v);
     draft = clone(saved);                                                 // trocar de veículo descarta o que não foi salvo
     veh = v; slot = firstItemSlot(v);
     applyPreview();                                                       // (monta o veículo antes da lista: ela sabe o que a prévia mostra)
-    renderAll(); listEl.scrollTop = 0; catsEl.scrollLeft = 0;
+    renderAll(); listEl.scrollTop = 0; catsEl.scrollLeft = 0; centerCat();
     aimSlot(true);
   }
   function renderAll() {
@@ -620,9 +624,14 @@ export function createShop(opts = {}) {
       listEl.appendChild(n);
     }
     if (S.color) { colorEditor(); return; }
+    if (slot === 'cargo' && !options().some(o => !o.free && o.price > 0)) {
+      const n = document.createElement('div'); n.className = 'shop-note';
+      n.textContent = `Por enquanto, só a carga original ou nenhuma carga ${veh === 'sled' ? 'cabem no trenó' : 'cabem na ' + (vehicleById(veh).name || '').toLowerCase()}.`;
+      listEl.appendChild(n);
+    }
     miniColors();
     const g = document.createElement('div');
-    g.className = 'shop-items' + (slot === 'decal' && veh !== 'boat' ? ' wide' : '');
+    g.className = 'shop-items' + (slot === 'decal' ? ' wide' : '');
     for (const o of options()) {
       const c = document.createElement('div'); c.className = 'shop-card'; c.dataset.v = String(o.value);
       const fits = fitsNow(o);
@@ -821,7 +830,6 @@ export function createShop(opts = {}) {
   }
 
   // ---------------------------------------------------------------- seletor de veículo
-  let pickDirty = null;                                                  // (miniaturas do seletor refeitas depois de equipar algo)
   function openPicker() {
     pickEl.classList.add('on'); othersOpen = false;
     renderPicker();
@@ -829,7 +837,7 @@ export function createShop(opts = {}) {
   function closePicker() { pickEl.classList.remove('on'); }
   function renderPicker() {
     const mine = knownVehicles();
-    const isMine = id => { const v = vehicleById(id); return mine.includes(id) || (v.variantOf && false); };
+    const isMine = id => mine.includes(id);
     const order = [];
     for (const v of VEHICLES) if (!v.variantOf) { order.push(v); for (const w of VEHICLES) if (w.variantOf === v.id) order.push(w); }
     pkMine.innerHTML = ''; pkOth.innerHTML = '';
@@ -838,7 +846,7 @@ export function createShop(opts = {}) {
       const m = isMine(v.id);
       const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.v = v.id;
       b.className = 'pk-card' + (m ? ' mine' : '') + (v.id === veh ? ' cur' : '');
-      b.innerHTML = `<span class="img load"><img alt=""></span><b>${esc(v.name)}</b><small>${esc(v.where || '')}</small>${v.variantOf ? '<i class="tg">VARIANTE DA VAN</i>' : ''}${v.id === veh ? '<i class="tg now">AGORA</i>' : ''}`;
+      b.innerHTML = `<span class="img load"><img alt=""></span><b>${esc(v.name)}${v.id === veh ? '<i class="now">AGORA</i>' : ''}</b><small>${esc(v.where || '')}</small>${v.variantOf ? '<i class="tg">VARIANTE DA VAN</i>' : ''}`;
       b.addEventListener('click', () => { closePicker(); if (v.id !== veh) setVehicle(v.id); });
       (m ? pkMine : pkOth).appendChild(b);
       if (!m) nOth++;
@@ -847,7 +855,6 @@ export function createShop(opts = {}) {
     pkMore.style.display = nOth ? '' : 'none';
     pkMore.innerHTML = `<span>Outros veículos (${nOth})</span><span>${othersOpen ? '▾ Recolher' : '▸ Mostrar'}</span>`;
     pkOthers.classList.toggle('on', othersOpen && nOth > 0);
-    pickDirty = false;
   }
   $('.v-swap').addEventListener('click', openPicker);
   $('.pk-close').addEventListener('click', closePicker);
@@ -934,6 +941,7 @@ export function createShop(opts = {}) {
       fixRoot(id);
     } else heliMode(false);
     if (boat) applyBoatLook(pv.boat, L.boat);
+    if (char) { pv.stageG.scale.set(2.1 / 4.7, 1, 2.1 / 4.7); pv.stageG.position.set(0, 0, 0); }
     if (pv.staged !== id) pv.boxT = 0;
     pv.staged = id; pv.boxDirty = true;
   }
@@ -980,14 +988,17 @@ export function createShop(opts = {}) {
     if (instant) { pv.cam.yaw = pv.tgt.yaw; pv.cam.tilt = pv.tgt.tilt; pv.cam.init = false; }
   }
   // caixa do que está visível (sem brilhos aditivos nem planos invisíveis)
-  const _b = new THREE.Box3();
+  const _b = new THREE.Box3(), _s = new THREE.Vector3();
   function visBox(root, box) {
     box.makeEmpty(); root.updateWorldMatrix(true, true);
     (function walk(o) {
       if (!o.visible) return;
       if ((o.isMesh || o.isInstancedMesh) && o.geometry) {
         const m = o.material, skip = m && (m.blending === THREE.AdditiveBlending || (m.transparent && m.opacity < 0.08) || m.depthWrite === false && m.transparent);
-        if (!skip) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(_b); }
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const gs = o.geometry.boundingBox.getSize(_s);                     // (pás do rotor: compridas e finas; ficam fora do enquadramento)
+        const blade = Math.max(gs.x, gs.y, gs.z) > 5.5 && Math.min(gs.x, gs.y, gs.z) < 0.1 && gs.y < 0.1;
+        if (!skip && !blade) { _b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(_b); }
       }
       for (const ch of o.children) walk(ch);
     })(root);
@@ -1000,6 +1011,8 @@ export function createShop(opts = {}) {
     const B = pv.box, r = THREE.MathUtils.clamp(0.6 * Math.hypot(B.max.x - B.min.x, B.max.z - B.min.z), 1.7, 4.7);
     pv.stageG.scale.set(r / 4.7, 1, r / 4.7);
     const rw = Math.max(r * 1.15, 3.2) / 5.2; pv.water.scale.set(rw, 1, rw);
+    const cx = (B.min.x + B.max.x) / 2, cz = (B.min.z + B.max.z) / 2;          // (o helicóptero tem a cauda comprida: o palco fica sob o conjunto)
+    pv.stageG.position.set(cx, 0, cz); pv.water.position.set(cx, 0, cz);
   }
   // enquadramento: distância para a caixa caber inteira, vista de (yaw, tilt); padT/padB = faixas cobertas por cima/embaixo (px)
   const _c = new THREE.Vector3(), _dir = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -1027,7 +1040,7 @@ export function createShop(opts = {}) {
   function measurePads() {
     const pr = canvasBox.getBoundingClientRect();
     let top = 0;
-    if (tab === 'veh') { const vr = $('.shop-veh').getBoundingClientRect(); if (vr.height && vr.bottom > pr.top && vr.top < pr.top + pr.height * 0.5) top = vr.bottom - pr.top + 4; }
+    if (tab === 'veh') { const vr = $('.shop-veh').getBoundingClientRect(); if (vr.height && vr.bottom > pr.top && vr.top < pr.top + pr.height * 0.5 && vr.right > pr.left + 8 && vr.left < pr.right - 8) top = vr.bottom - pr.top + 4; }
     let bot = viewLbl.offsetHeight + 12;
     if (warnEl.classList.contains('on')) bot = pr.bottom - warnEl.getBoundingClientRect().top + 6;
     pv.padT = Math.max(0, top); pv.padB = Math.max(0, bot);
@@ -1056,7 +1069,7 @@ export function createShop(opts = {}) {
     const k = 1 - Math.exp(-dt * 7), C = pv.cam;
     const sway = pv.drag || performance.now() < pv.holdUntil ? 0 : Math.sin(pv.t * 0.45) * 0.07;
     C.yaw += angDiff(pv.tgt.yaw + sway, C.yaw) * k; C.tilt += (pv.tgt.tilt - C.tilt) * k;
-    const d = fit(pv.box, C.yaw, C.tilt, cam.fov, cam.aspect, 0.9, padFrac);
+    const d = fit(pv.box, C.yaw, C.tilt, cam.fov, cam.aspect, H < 300 ? 0.88 : 0.8, padFrac);
     pv.box.getCenter(_c);
     if (!C.init) { C.d = d; C.c.copy(_c); C.init = true; }
     else { C.d += (d - C.d) * k; C.c.lerp(_c, k); }
@@ -1078,7 +1091,7 @@ export function createShop(opts = {}) {
   // ---------------------------------------------------------------- miniaturas (renderizadas uma vez, em fila, poucas por quadro)
   const TW = 256, TH = 192;
   const thumbs = new Map(), waiting = new Map();
-  let rt = null, pix = null, tCanvas = null, restage = false;
+  let restage = false;
   function wantThumb(key, job, img) {
     const box = img.parentElement;
     if (thumbs.has(key)) { img.src = thumbs.get(key); box.classList.remove('load'); return; }
@@ -1104,24 +1117,28 @@ export function createShop(opts = {}) {
     if (restage) { restage = false; if (tab === 'char') setCapModel(capSel); applyPreview(); }
   }
   /** Renderiza a cena com a câmera num quadro 256 × 192 e devolve a imagem (PNG). */
-  function snap(scene, cam) {
+  const rts = new Map();                                                  // (um alvo por tamanho de miniatura)
+  function snap(scene, cam, W = TW, H = TH) {
     const r = pv.renderer;
-    if (!rt) {
-      rt = new THREE.WebGLRenderTarget(TW, TH, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
-      pix = new Uint8Array(TW * TH * 4); tCanvas = document.createElement('canvas'); tCanvas.width = TW; tCanvas.height = TH;
+    let T = rts.get(W + 'x' + H);
+    if (!T) {
+      const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      T = { rt, pix: new Uint8Array(W * H * 4), c }; rts.set(W + 'x' + H, T);
     }
-    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, cam);
-    r.readRenderTargetPixels(rt, 0, 0, TW, TH, pix); r.setRenderTarget(null);
-    const g = tCanvas.getContext('2d'), img = g.createImageData(TW, TH), D = img.data;
-    for (let y = 0; y < TH; y++) {
-      const src = (TH - 1 - y) * TW * 4, dst = y * TW * 4;
-      for (let x = 0; x < TW * 4; x += 4) {
+    const pix = T.pix;
+    r.setRenderTarget(T.rt); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, cam);
+    r.readRenderTargetPixels(T.rt, 0, 0, W, H, pix); r.setRenderTarget(null);
+    const g = T.c.getContext('2d'), img = g.createImageData(W, H), D = img.data;
+    for (let y = 0; y < H; y++) {
+      const src = (H - 1 - y) * W * 4, dst = y * W * 4;
+      for (let x = 0; x < W * 4; x += 4) {
         const a = pix[src + x + 3], k = a ? 255 / a : 0;                   // (bordas suavizadas: tira o pré-multiplicado)
         D[dst + x] = Math.min(255, pix[src + x] * k); D[dst + x + 1] = Math.min(255, pix[src + x + 1] * k); D[dst + x + 2] = Math.min(255, pix[src + x + 2] * k); D[dst + x + 3] = a;
       }
     }
     g.putImageData(img, 0, 0);
-    return tCanvas.toDataURL('image/png');
+    return T.c.toDataURL('image/png');
   }
   const canvasUrl = c => c.toDataURL('image/png');
   /** Peça sozinha (roda, carga) na cena das miniaturas, vista de (yaw, tilt). */
@@ -1134,17 +1151,22 @@ export function createShop(opts = {}) {
     return url;
   }
   /** O veículo atual com a opção aplicada, visto do ângulo da categoria (palco escondido). */
-  function snapVehicle(id, L, view, margin = 0.92) {
+  function snapVehicle(id, L, view, margin = 0.92, W = TW, H = TH, noRider = false) {
     stage(id, L); restage = true;
+    const hid = [];                                                       // (peças: o veículo sem o piloto, a peça aparece melhor)
+    if (noRider) pv.van.object.traverse(o => { if (o.name === 'ride-rider' && o.visible) { o.visible = false; hid.push(o); } });
     if (id === 'heli') pv.heli.update(0.5, 0);
     fixRoot(id);
     const wasS = pv.stageG.visible, wasW = pv.water.visible; pv.stageG.visible = false; pv.water.visible = false;
     if (id === 'hover') { const sh = pv.van.object.getObjectByName('hover-shadow'); if (sh) sh.visible = true; }
     const box = visBox(stagedRoot(), pv.box3 || (pv.box3 = new THREE.Box3()));
-    const d = fit(box, view.yaw, view.tilt, pv.tCam.fov, TW / TH, margin, 0);
+    pv.tCam.aspect = W / H; pv.tCam.updateProjectionMatrix();
+    const d = fit(box, view.yaw, view.tilt, pv.tCam.fov, W / H, margin, 0);
     placeCam(pv.tCam, box.getCenter(new THREE.Vector3()), view.yaw, view.tilt, d, 0);
-    const url = snap(pv.scene, pv.tCam);
+    const url = snap(pv.scene, pv.tCam, W, H);
+    pv.tCam.aspect = TW / TH; pv.tCam.updateProjectionMatrix();
     pv.stageG.visible = wasS; pv.water.visible = wasW;
+    for (const o of hid) o.visible = true;
     return url;
   }
   function lookWith(v, s, val) { const L = previewLooks(), k = keyOf(v, s); L[k][s] = val; if (v === 'pickup' && !cargoFitsBed(L.pickup.bed, L.pickup.cargo)) L.pickup.cargo = 'none'; return L; }
@@ -1181,12 +1203,17 @@ export function createShop(opts = {}) {
       }, img);
       return;
     }
+    if (s === 'decal' && v === 'boat') {                                    // lancha: o casco de lado, largo (como a lateral da van)
+      const L = lookWith(v, s, o.value);
+      wantThumb(`bdecal|${o.value}|${JSON.stringify(L.boat)}`, () => (tab === 'veh' && veh === 'boat' ? snapVehicle('boat', L, { yaw: Math.PI / 2 - 0.06, tilt: 0.07 }, 0.97, 384, 176) : null), img);
+      return;
+    }
     // o próprio veículo com a opção aplicada
     const L = lookWith(v, s, o.value), vw = viewOf(v, s);
     const extraSig = s === 'decal' && o.value === CHECK ? `${L.boat.checkA}${L.boat.checkB}` : '';
     wantThumb(`veh|${v}|${s}|${o.value}|${JSON.stringify(L[keyOf(v, 'paint')])}|${JSON.stringify(L[v])}|${extraSig}|${rideLooks() ? 1 : 0}`, () => {
       if (tab !== 'veh' || veh !== v) return null;
-      return snapVehicle(v, L, vw.tilt < 0.1 ? { yaw: vw.yaw, tilt: 0.12 } : vw);
+      return snapVehicle(v, L, vw.tilt < 0.1 ? { yaw: vw.yaw, tilt: 0.12 } : vw, RIDES.includes(v) ? 1 : 0.92, TW, TH, RIDES.includes(v));
     }, img);
   }
   function snapPick(id) {
@@ -1239,7 +1266,7 @@ export function createShop(opts = {}) {
       el.classList.add('on');
       if (!pv) makePreview();
       applyPreview();
-      renderAll(); listEl.scrollTop = 0; catsEl.scrollLeft = 0;
+      renderAll(); listEl.scrollTop = 0; catsEl.scrollLeft = 0; centerCat();
       aimSlot(true);
       if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(frame); }
     },
