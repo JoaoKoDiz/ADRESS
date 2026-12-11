@@ -9,9 +9,9 @@
 //  · HIT (w): w = { casa: 'my house' | 'the building'…, no: 'on my roof' | 'on the roof', tel: 'my roof' | 'the roof', o: 'the roof' }.
 //  · LOT (x): x.o / x.w = item { N 'Pizza', n 'pizza', a 'the pizza', da = a, esse 'this pizza' | 'these fries', mine 'mine',
 //    meu 'my pizza', temp 'hot' | 'ice-cold' | 'fresh', chegou 'got here', ta / is 'is' | 'are', was 'was' | 'were',
-//    it 'it' | 'they', its "it's" | "they're", pl, f (sempre false), end '' }; x.who 'Ms. Cida', x.deWho "Ms. Cida's",
-//    x.praWho 'for Ms. Cida', x.list 'the two pizzas and the soda', x.n (número de pedidos).
-//  · LOT_EARLY (x): x.lot, x.where ('at the Snack Bar').
+//    it 'it' | 'they', its "it's" | "they're", pl, f (sempre false), end '' }; x.who 'Miss Cida', x.deWho "Miss Cida's",
+//    x.praWho 'for Miss Cida', x.list 'the two pizzas and the soda', x.n (número de pedidos).
+//  · LOT_EARLY (x): x.lot, x.where ('at the Diner').
 export { VOICE_EN, HIT_EN, HIT_TINY_EN, NARRATOR_EN } from './talkVoice.js';
 export { ACTS_EN } from './talkActs.js';
 export { FEAT_EN, REL_EN, TWIN_EN, LOT_EN, PICKUP_OPEN_EN, PICKUP_ONE_EN, PICKUP_WHO_EN, LOT_EARLY_EN, CARGO_SWAP_EN, CARGO_OK_DROP_EN, CARGO_OK_EN } from './talkMisc.js';

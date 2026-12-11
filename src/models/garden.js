@@ -7,6 +7,7 @@
 // 'garage' (com garagem ao lado).
 import * as THREE from 'three';
 import { box, cyl, cone, sphere, torus, at, mat, mesh, bakeStatic, dynamic, textTexture, vcMerge } from './kit.js';
+import { signTexture, loc } from './signText.js';   // placas em dois idiomas
 import { createCrowd, crowdWalkTo, crowdStand, crowdTurn, crowdFollow } from './medievalPeople.js';
 import { GARD_COL } from '../data.js';
 import { GARD } from '../gardenPlan.js';
@@ -332,11 +333,11 @@ export function buildGardenScene(g, V) {
   add(box(B.x1 - B.x0 + 2.2, 0.28, B.z1 - B.z0 + 2.2, '#5f646c'), bx - 0.4, 3.2, bz);          // laje com beiral
   add(box(B.x1 - B.x0 + 2.25, 0.4, 0.1, '#8a5a36'), bx - 0.4, 3.2, B.z0 - 1.12);
   const plate = (text, w, h, x, y, z, ry, bg = '#2f5a3a') => {
-    const H = Math.round(768 * h / w), px = Math.min(Math.round(H * 0.62), Math.floor(768 * 1.7 / text.length));   // (a letra cabe na placa)
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textTexture(text, { width: 768, height: H, bg, fg: '#fff3d6', font: `bold ${px}px "Trebuchet MS", sans-serif` }) }));
+    const H = Math.round(768 * h / w), font = s => `bold ${Math.min(Math.round(H * 0.62), Math.floor(768 * 1.7 / s.length))}px "Trebuchet MS", sans-serif`;   // (a letra cabe na placa)
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTexture(text, { width: 768, height: H, bg, fg: '#fff3d6', font }) }));
     m.position.set(x, y, z); m.rotation.y = ry; g.add(m);
   };
-  plate('PORTARIA', 4.4, 0.8, bx, 3.75, B.z0 - 0.2, Math.PI);
+  plate(loc('PORTARIA', 'GATEHOUSE'), 4.4, 0.8, bx, 3.75, B.z0 - 0.2, Math.PI);
   add(box(0.4, 0.5, 0.4, '#5f646c'), bx - 0.4, 3.55, B.z0 - 0.2);
   add(box(0.7, 1.25, 0.7, '#5f646c'), V.GATE.post, 0.62, V.GATE.z);                           // poste da cancela
   add(box(0.5, 0.18, 0.5, '#f2c23a'), V.GATE.post, 1.3, V.GATE.z);
@@ -345,12 +346,12 @@ export function buildGardenScene(g, V) {
   { const P = V.PED, cx = (P.x0 + P.x1) / 2;                       // passagem de pedestres: pilaretes e cobertura
     for (const x of [P.x0 - 0.45, P.x1 + 0.45]) add(box(0.9, 3.0, 1.8, CAP), x, 1.5, HD / 2);
     add(box(P.x1 - P.x0 + 2.2, 0.22, 2.6, '#5f646c'), cx, 3.1, HD / 2 + 0.3);
-    plate('PEDESTRES', 2.6, 0.45, cx, 2.75, -0.05, Math.PI, '#5f646c');
+    plate(loc('PEDESTRES', 'PEDESTRIANS'), 2.6, 0.45, cx, 2.75, -0.05, Math.PI, '#5f646c');
     for (const dx of [0.3, P.x1 - P.x0 - 0.3]) add(cyl(0.11, 0.11, 0.85, '#d8d2c4', 8), P.x0 + dx, 0.43, HD + 0.3);   // balizadores (só a van)
   }
   { const S = V.SIGN, cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2;   // muro baixo com o nome, do lado de fora
     add(box(S.x1 - S.x0, 1.6, S.z1 - S.z0, '#b9ab90'), cx, 0.8, cz); add(box(S.x1 - S.x0 + 0.3, 0.14, S.z1 - S.z0 + 0.3, CAP), cx, 1.67, cz);
-    plate('RESIDENCIAL JARDINS', 9.2, 1.0, cx, 0.95, S.z0 - 0.02, Math.PI);
+    plate(loc('RESIDENCIAL JARDINS', 'THE GARDENS'), 9.2, 1.0, cx, 0.95, S.z0 - 0.02, Math.PI);
     for (let k = 0; k < 14; k++) add(sphere(0.3, ['#e0402a', '#f2c23a', '#ff7ab0', '#9b5de5'][k % 4], 6, 4), S.x0 + 0.4 + k * 0.7, 0.3, S.z0 - 0.7);
     add(box(S.x1 - S.x0, 0.2, 1.0, '#7a5434'), cx, 0.1, S.z0 - 0.7);
   }
@@ -429,7 +430,7 @@ export function buildGardenScene(g, V) {
   for (let z = hall.z0 + 2; z < hall.z1 - 1; z += 3.2) add(box(0.08, 2.3, 2.4, HC.glass), hall.x1 + 0.02, 1.45, z);   // e para o estacionamento
   for (let x = hall.x0 + 1; x < hall.x1; x += 1.4) add(box(0.18, 0.18, 4.4, WOOD), x, 3.3, hall.z1 + 2.1);           // pergolado
   for (const x of [hall.x0 + 0.6, hall.x1 - 0.6]) add(box(0.25, 3.3, 0.25, WOOD), x, 1.65, hall.z1 + 4.1);
-  plate('CLUBE JARDINS', 7, 1.1, hall.x1 + 0.08, 3.05, hz, Math.PI / 2);
+  plate(loc('CLUBE JARDINS', 'GARDENS CLUB'), 7, 1.1, hall.x1 + 0.08, 3.05, hz, Math.PI / 2);
   const lot = CL.lot;
   add(box(lot.x1 - lot.x0, 0.06, lot.z1 - lot.z0, ASPH), (lot.x0 + lot.x1) / 2, 0.036, (lot.z0 + lot.z1) / 2);
   for (let z = lot.z0 + 2; z <= lot.z1 - 2; z += 3.2) add(box(5, 0.07, 0.14, '#f4f1ea'), lot.x0 + 3, 0.045, z);

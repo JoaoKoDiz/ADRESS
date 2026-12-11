@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { GRID, ROAD, roadCenter, FLUX, CANAL, GAS_LIST, WARE_LIST, SOLIDS, ensureSolid } from './layout.js';
 import { buildCar, CAR_COLORS } from './barriers.js';
-import { mat, box, cyl, at, bakeStatic, disposeTree } from './models/kit.js';
+import { mat, box, cyl, at, bakeStatic, disposeTree, relangTexture } from './models/kit.js';
+import { L } from './i18n.js';
 
 const hr = ROAD / 2, rc = roadCenter, CAR = 4.6, GAP = 2.2;
 const DIRS = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] };
@@ -59,7 +60,7 @@ function buildVehicle() {
   }
   if (kind === 'taxi') {
     const car = buildCar();                                                 // táxi: amarelo, faixa xadrez e luminoso no teto
-    if (!taxiTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#ffe9a0'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#1b1b1b'; x.font = 'bold 24px "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('TÁXI', 64, 17); taxiTex = new THREE.CanvasTexture(c); taxiTex.colorSpace = THREE.SRGBColorSpace; }
+    if (!taxiTex) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#ffe9a0'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#1b1b1b'; x.font = 'bold 24px "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(L('TÁXI', 'TAXI'), 64, 17); taxiTex = new THREE.CanvasTexture(c); relangTexture(taxiTex, cv => { const y = cv.getContext('2d'); y.fillStyle = '#ffe9a0'; y.fillRect(0, 0, 128, 32); y.fillStyle = '#1b1b1b'; y.font = 'bold 24px "Trebuchet MS", sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.fillText(L('TÁXI', 'TAXI'), 64, 17); }); taxiTex.colorSpace = THREE.SRGBColorSpace; }
     if (!taxiMat) { taxiMat = new THREE.MeshStandardMaterial({ map: taxiTex, emissive: '#ffd060', emissiveMap: taxiTex, emissiveIntensity: 0.5, roughness: 0.6 }); taxiMat.userData.keep = true; }
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.8), taxiMat);   // (um material só: uma chamada de desenho por táxi)
     sign.rotation.y = Math.PI / 2; sign.position.set(-0.3, 2.28, 0); car.add(sign);

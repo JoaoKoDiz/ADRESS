@@ -2,7 +2,9 @@
 // userData.setMood('door' | 'happy' | 'angry[:temperamento[:again]]') troca pose, rosto e balão; userData.update(t, dt) anima:
 // sai pela porta, recebe a encomenda com as duas mãos (entrega certa) ou reage conforme o temperamento (entrega errada).
 import * as THREE from 'three';
-import { box, cyl, sphere, cone, torus, at, mat, dynamic, bakeStatic, smoothCharacter } from './kit.js';
+import { box, cyl, sphere, cone, torus, at, mat, dynamic, bakeStatic, smoothCharacter, relangTexture } from './kit.js';
+import { fillFit } from './signText.js';   // placa OBRAS em dois idiomas
+import { isEN } from '../i18n.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SHIRTS, HAIRS, HOUSES, MOON_COL } from '../data.js';
 import { medLook, PEOPLE_MAT, animatePerson, reach } from './medievalPeople.js';
@@ -748,17 +750,22 @@ const texCache = {};
 function signTex(key, make) { if (!texCache[key]) { texCache[key] = make(); } return texCache[key]; }
 function obrasTexture() {                                             // placa de obra: losango preto de borda, "OBRAS" e um homenzinho cavando
   const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+  drawObras(c);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return relangTexture(t, drawObras);                                 // (redesenha na troca de idioma: OBRAS / ROAD WORK)
+}
+function drawObras(c) {
   const x = c.getContext('2d');
+  x.clearRect(0, 0, 256, 192);
   x.fillStyle = '#ff8a1a'; x.fillRect(0, 0, 256, 192);
   x.strokeStyle = '#1b1b1b'; x.lineWidth = 10; x.strokeRect(9, 9, 238, 174);
   x.fillStyle = '#1b1b1b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 62px "Trebuchet MS", "Segoe UI", Arial, sans-serif';
-  x.fillText('OBRAS', 128, 132);
+  if (isEN()) fillFit(x, 'ROAD WORK', 128, 132, 218, 0, x.font); else x.fillText('OBRAS', 128, 132);
   x.lineCap = 'round'; x.lineWidth = 9;                               // pictograma: operário com a pá e o montinho
   x.beginPath(); x.arc(112, 42, 9, 0, Math.PI * 2); x.fill();
   x.beginPath(); x.moveTo(110, 54); x.lineTo(100, 80); x.moveTo(100, 80); x.lineTo(90, 96); x.moveTo(100, 80); x.lineTo(114, 96);
   x.moveTo(107, 62); x.lineTo(126, 74); x.moveTo(126, 74); x.lineTo(142, 92); x.stroke();
   x.beginPath(); x.moveTo(132, 98); x.quadraticCurveTo(152, 76, 172, 98); x.closePath(); x.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function paperTexture() {                                             // jornal aberto: manchete, foto e colunas
   const c = document.createElement('canvas'); c.width = 256; c.height = 180;

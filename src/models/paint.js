@@ -4,6 +4,7 @@
 // Também aqui: as plaquinhas (FOI MAL / É AQUI? / JÁ VOU), desenhadas num canvas — placa metálica na van, etiqueta na mochila da
 // moto, tabuleta de madeira na carruagem (plateCanvas / plateTexture servem a todos).
 import * as THREE from 'three';
+import { loc, tx, onLangWeak } from '../i18n.js';
 
 export const VAN_PAINT_DEFAULT = '#ff7a1a';
 export const VAN_DETAIL_DEFAULT = '#fff3dc';            // creme da faixa e do teto da van (o "detalhe")
@@ -16,7 +17,10 @@ export const paintMaterial = (hex = VAN_PAINT_DEFAULT) => new THREE.MeshStandard
 export const detailMaterial = (hex = VAN_DETAIL_DEFAULT) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85, metalness: 0, flatShading: true });
 
 // ------------------------------------------------------------------ plaquinhas
-export const PLATE_TEXT = { foimal: 'FOI MAL', eaqui: 'É AQUI?', javou: 'JÁ VOU' };
+// (em inglês: curtas e em maiúsculas, como o original; a fonte se ajusta à largura)
+export const PLATE_TEXT = { foimal: loc('FOI MAL', 'MY BAD'), eaqui: loc('É AQUI?', 'THIS IT?'), javou: loc('JÁ VOU', 'ON IT!') };
+/** Texto da plaquinha `id` no idioma atual (ou o próprio texto, se não for um id conhecido). */
+export const plateText = id => (PLATE_TEXT[id] ? tx(PLATE_TEXT[id]) : String(id || ''));
 export const PLATE_IDS = Object.keys(PLATE_TEXT);
 const FONT = '"Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif';
 const rr = (g, x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
@@ -33,9 +37,10 @@ function fitText(g, text, cx, cy, maxW, px, weight = 900) {
  *  'wood'  — tabuleta de madeira com veios e letras pintadas (carruagem; 512 × 176).
  * As proporções do canvas são as do objeto: a placa da van tem 1,6 × 0,5; a etiqueta 1 × 0,375; a tabuleta 1 × 0,344.
  */
-export function plateCanvas(id, style = 'metal') {
-  const text = PLATE_TEXT[id] || String(id || '');
-  const c = document.createElement('canvas'), g = c.getContext('2d');
+export function plateCanvas(id, style = 'metal', into = null) {
+  const text = plateText(id);
+  const c = into || document.createElement('canvas'), g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
   if (style === 'tag') {
     c.width = 512; c.height = 192;
     g.fillStyle = '#fff6df'; rr(g, 6, 6, 500, 180, 30); g.fill();
@@ -74,5 +79,6 @@ export function plateCanvas(id, style = 'metal') {
 /** Textura (sRGB) da plaquinha. */
 export function plateTexture(id, style = 'metal') {
   const t = new THREE.CanvasTexture(plateCanvas(id, style)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (PLATE_TEXT[id]) onLangWeak(t, tt => { plateCanvas(id, style, tt.image); tt.needsUpdate = true; });   // (troca de idioma: redesenha na mesma textura)
   return t;
 }

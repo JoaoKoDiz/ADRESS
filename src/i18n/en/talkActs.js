@@ -16,10 +16,10 @@ const A = (first, back, ok) => [first, back, ok];
 export const ACTS_EN = {
   // ---- subúrbio (Bairros 1–5 e casas dos bairros de cidade) ----
   home: [
-    A(['I left my plate on the table to get the door.', "I'm in the middle of lunch, you know."], ['I was already back to my lunch.'], ['Made it before dessert!']),
+    A(['I left my plate on the table to get the door.', "I'm in the middle of lunch, you know."], ["I'd already gone back to my lunch."], ['Made it before dessert!']),
     A(['I paused my soap right at the big finale.', 'You rang right when my soap was on.'], ['Paused my soap again.'], ['And I can still catch the end of my soap!']),
     A(['You caught me napping on the couch.', 'The doorbell woke me up from my nap.'], ['I barely got my eyes closed.'], ['Worth the interrupted nap!']),
-    A(["I'm fixing the shower with duct tape.", 'I climbed off the ladder mid shower repair.'], ["The shower's still dripping, by the way."], ['Must be the part for the shower! About time.']),
+    A(["I'm fixing the shower with duct tape.", 'I left the shower half-fixed to get the door.'], ["The shower's still dripping, by the way."], ['Must be the part for the shower! About time.']),
     A(["I've got a cake in the oven and the timer's running.", 'Got the door with flour all over my hands.'], ["The cake's almost done."], ['Right as the cake came out of the oven!']),
     A(['I left my sister hanging on the phone.', 'Got the door with the phone in my other hand.'], ["My sister's still on the line."], ['Gotta tell my sister it came!']),
     A(["I'm building a dresser and there's a screw left over.", 'Left the dresser manual open to page twelve.'], ["The dresser's still crooked."], ['Must be the screw the dresser was missing!']),
@@ -42,8 +42,8 @@ export const ACTS_EN = {
     A(['I thought you were the paperboy.'], ["The paperboy hasn't come by yet either."], ['Better than the Sunday paper!']),
   ],
   praca: [    // Bairro 2: a praça no meio
-    A(['Just got back from my walk around the square.', 'I was counting my laps around the square.'], ['Was just heading back to the square.'], ["Great! I'll open it on a bench in the square."]),
-    A(['Ran to the door: I was playing checkers with the square crowd.'], ['The checkers crowd is waiting on me.'], ["It's here! Gotta show the folks at the square."]),
+    A(['Just got back from my walk around the plaza.', 'I was counting my laps around the plaza.'], ['Was just heading back to the plaza.'], ["Great! I'll open it on a bench in the plaza."]),
+    A(['Ran to the door: I was playing checkers with the plaza crowd.'], ['The checkers crowd is waiting on me.'], ["It's here! Gotta show the folks at the plaza."]),
   ],
   obra: [     // Bairro 3: cavaletes de obra
     A(['That roadwork started at seven in the morning.', 'With all the roadwork, I almost missed the doorbell.'], ["The roadwork's still going, and so are you."], ['Made it, even with the street full of barricades!']),
@@ -77,8 +77,8 @@ export const ACTS_EN = {
     A(['The wind off the canal took my hat.'], ['The hat never came back.'], ["Good! At least the wind didn't take this."]),
   ],
   bonde: [    // Bairro 12: bondinhos
-    A(['The tram went by and all my dishes rattled.', 'Heard the doorbell between one tram and the next.'], ['Here comes another tram.'], ['More on time than the tram!']),
-    A(['Missed the tram by a minute, again.'], ["The next tram still hasn't come."], ['Beat the next tram!']),
+    A(['The trolley went by and all my dishes rattled.', 'Heard the doorbell between one trolley and the next.'], ['Here comes another trolley.'], ['More on time than the trolley!']),
+    A(['Missed the trolley by a minute, again.'], ["The next trolley still hasn't come."], ['Beat the next trolley!']),
   ],
   avenida: [  // Bairro 14: a avenida
     A(["You can't hear a thing over the avenue.", 'I waited twenty minutes for the light to change.'], ["The avenue's as loud as ever."], ["Oh, it's here! And you dodged the avenue traffic?"]),
@@ -97,7 +97,7 @@ export const ACTS_EN = {
     A(['The squirrels stole my walnuts again.'], ['The squirrels are still on the loose.'], ["It's here, and the squirrels didn't get it!"]),
   ],
   apt: [
-    A(["Took the stairs down, the elevator's broken again.", 'I waited ten minutes for the elevator.'], ["The elevator's still out."], ['Finally! Now I get to carry this up the stairs.']),
+    A(["Took the stairs. The elevator's broken again.", 'I waited ten minutes for the elevator.'], ["The elevator's still out."], ['Finally! Now I get to carry this up the stairs.']),
     A(["The intercom's dead, I heard you through the window."], ["The intercom's still dead."], ['Made it, even without the intercom!']),
     A(['I stepped out of the condo board meeting for this.', 'The condo board is debating what to paint the hallway.'], ['The board still hasn\'t picked a color.'], ['Great, now I can skip the meeting!']),
     A(["I'm working from home and my boss is online.", 'Came down in my slippers, mid-workday.'], ['My boss already asked where I went.'], ['Made it before quitting time!']),
@@ -166,7 +166,7 @@ export const ACTS_EN = {
     A(["I'm following my nonna's recipe."], ["Nonna's recipe has one more step."], ["Nonna would be proud: it's here!"]),
     A(["Ran to the door: I was tuning my mandolin for Saturday's party."], ["The mandolin's out of tune again."], ['Must be the new mandolin string!']),
     A(["I'm painting masks for Carnevale."], ['The paint on the masks is still wet.'], ["Ah, it's here! Must be the glitter for the masks."]),
-    A(['I was chatting window to window, as usual.'], ['The window chat goes on.'], ['Off to tell the whole window it came!']),
+    A(['I was chatting window to window, as usual.'], ['The window chat goes on.'], ['Gotta spread the word, window to window!']),
   ],
   // ---- Morro ----
   fav: [
@@ -276,7 +276,7 @@ export const ACTS_EN = {
     A(['Sorry it took me a sec, I was calibrating my package radar.'], ["The radar's still out of whack."], ['My radar was right: it IS mine!']),
     A(['I was watching Earth through the porthole.'], ['Earth is still out there, gorgeous.'], ['Straight from Earth? How fancy!']),
     A(['Ran to the door: I was vacuuming moon dust out of the rug.'], ['The moon dust is all back.'], ['Not a speck of dust on it!']),
-    A(['I thought it was my anti-gravity socks.'], ["The anti-gravity socks still haven't come."], ['Finally! Must be the anti-gravity socks.']),
+    A(['I thought you were my anti-gravity socks.'], ["The anti-gravity socks still haven't come."], ['Finally! Must be the anti-gravity socks.']),
     A(['I was helping fuel a rocket.'], ["The rocket's still fueling."], ['Beat the rocket launch!']),
     A(['You caught me eating comet soup out of a tube.'], ['The comet soup floated off again.'], ['Finally! Better than soup in a tube.']),
     A(['I was trying to tune in an Earth soap opera.'], ['Lost the signal from Earth again.'], ['Great! Even the Earth signal came back.']),
@@ -293,7 +293,7 @@ export const ACTS_EN = {
     A(['I am just back from market with a full basket.'], ['I have not even put away the turnips.'], ['At last! Along with the turnips from market.']),
     A(['I was making candles for the night.'], ['The candles are still soft.'], ['Here before nightfall. Good.']),
     A(['I took you for the tax collector.'], ['Thank heavens you are not the collector.'], ['Phew! Not taxes, a parcel.']),
-    A(['I took my dough to the bakery oven and am waiting on it.'], ['The bread has not baked yet.'], ['Here along with the bread!']),
+    A(['My dough is in the bakery oven, and I am waiting on it.'], ['The bread has not baked yet.'], ['Here along with the bread!']),
     A(['I was patching a leak with straw.'], ['The leak is dripping again.'], ['Splendid! May it not rain before I open it.']),
     A(['I am stirring my home brew.'], ['The ale is still fermenting.'], ['It has come! That calls for a sip.']),
   ],

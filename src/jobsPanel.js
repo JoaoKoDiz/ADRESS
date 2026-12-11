@@ -2,8 +2,12 @@
 // serviços do bairro (nome, descrição, pedidos do lote com ícones, frete e estado); o jogador escolhe um e a partida começa.
 // Teclado: ↑↓ (ou W/S, ←→/A/D) escolhem, E/Enter/Espaço aceitam, Esc volta. Mouse/toque: toque seleciona, "Aceitar" começa.
 // Com o painel aberto nenhuma tecla chega ao jogo (o mapa fica parado atrás).
-import { JOBS, CARGO, ROLE_NAME, vehicleFor, vehicleWord, isJobLevel, formatMoney, formatCoins, JOB_LAST } from './jobs.js';
+// IDIOMAS: tudo é desenhado no idioma atual (L/tx) e o painel se redesenha na troca (onLang), no mesmo bairro, com o mesmo
+// serviço selecionado e a mesma rolagem; os ouvintes ficam nos elementos fixos (lista por delegação), nada é recriado.
+import { JOBS, CARGO, ROLE_NAME, vehicleFor, vehicleWordIn, isJobLevel, formatMoney, formatCoins, coinWord, itemName, JOB_LAST } from './jobs.js';
 import { LEVEL_NAMES } from './missions.js';
+import { L, tx, onLang } from './i18n.js';
+import { hoodTitle, hoodLabel } from './hoodNames.js';
 
 const ORANGE = '#ff7a1a';
 const CSS = `
@@ -160,20 +164,20 @@ body.touch-on .jobs-btn { min-height: 44px; }
 
 // marcas (SVG embutido): entregador de bairro (bicicleta), BiteHop (raminho), Correio Ipê (flor de ipê)
 const BRAND = {
-  bike: { name: 'Entregas do bairro', svg: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff8ea"/>
+  bike: { name: () => L('Entregas do bairro', 'Neighborhood Deliveries'), svg: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff8ea"/>
     <g fill="none" stroke="#c2570c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11.5" cy="24.5" r="6"/><circle cx="28.5" cy="24.5" r="6"/>
     <path d="M11.5 24.5 17 15h9l2.5 9.5M17 15l5 9.5h-10.5M24 11h4"/></g><path d="M23 10h7l-1.6 4.5h-4z" fill="#e8661a"/></svg>` },
   moto: { name: 'BiteHop', svg: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff3d6"/>
     <path d="M20 32c0-8 1-13 6-18" fill="none" stroke="#2e8048" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M26 14c-1-5 3-8 8-8 0 5-3 9-8 8z" fill="#3c9d55"/><path d="M21.5 22c-4.5-1-7-4.5-6.5-9 4 .5 7 3.5 6.5 9z" fill="#5bb86f"/>
     <circle cx="20" cy="32" r="2.4" fill="#e8431e"/></svg>` },
-  van: { name: 'Correio Ipê', svg: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1f4e8c"/>
+  van: { name: () => L('Correio Ipê', 'Ipê Post'), svg: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1f4e8c"/>
     <g fill="#f2c21b">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="20" cy="11.5" rx="5.2" ry="7.5" transform="rotate(${a} 20 20)"/>`).join('')}</g>
     <circle cx="20" cy="20" r="3.6" fill="#b8860b"/></svg>` },
 };
 const VEH_ICON = { bike: '🚲', moto: '🛵', van: '🚐' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const TITLE = l => `${l === 9 ? 'NÍVEL' : 'BAIRRO'} ${l + 1}`;
+const TITLE = l => hoodTitle(l);                    // "BAIRRO 3" / "NEIGHBORHOOD 3" (o 10: "NÍVEL 10" / "LEVEL 10")
 
 /** jobs = createJobs(); onPick(l, id): serviço aceito (o painel já fechou); onClose(): o jogador voltou sem escolher. */
 export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } = {}) {
@@ -182,20 +186,30 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
   document.head.appendChild(style);
   const el = document.createElement('div');
   el.className = 'jobs';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Serviços do bairro');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   el.innerHTML = `<div class="jobs-panel">
       <div class="jobs-head"><div class="jobs-brand"></div><div class="jobs-titles"><div class="jobs-title"></div><div class="jobs-role"></div></div>
-        <div class="jobs-wallet"><span>CARTEIRA</span><b></b></div></div>
+        <div class="jobs-wallet"><span></span><b></b></div></div>
       <div class="jobs-goal"></div>
       <div class="jobs-list"></div>
-      <div class="jobs-foot"><div class="jobs-note"><span class="keys"><b>↑</b><b>↓</b> Escolher · <b>E</b> Aceitar · <b>Esc</b> Voltar</span>
-          <span class="pay"><span class="lg">O frete é pago em moedas quando o serviço é concluído; quem sai no meio não recebe.</span><span class="sh">Frete pago ao concluir; quem sai no meio não recebe.</span></span></div>
-        <button type="button" class="jobs-btn jobs-back">← Voltar</button><button type="button" class="jobs-btn jobs-go">Aceitar serviço</button></div>
+      <div class="jobs-foot"><div class="jobs-note"><span class="keys"></span>
+          <span class="pay"><span class="lg"></span><span class="sh"></span></span></div>
+        <button type="button" class="jobs-btn jobs-back"></button><button type="button" class="jobs-btn jobs-go"></button></div>
     </div>`;
   document.body.appendChild(el);
   const $ = s => el.querySelector(s);
   const brandEl = $('.jobs-brand'), titleEl = $('.jobs-title'), roleEl = $('.jobs-role'), walletEl = $('.jobs-wallet b');
   const goalEl = $('.jobs-goal'), listEl = $('.jobs-list'), backBtn = $('.jobs-back'), goBtn = $('.jobs-go');
+  /** Textos fixos do painel (rótulos, rodapé, botão Voltar) no idioma atual. */
+  function paintStatic() {
+    el.setAttribute('aria-label', L('Serviços do bairro', 'Neighborhood jobs'));
+    $('.jobs-wallet span').textContent = L('CARTEIRA', 'WALLET');
+    $('.jobs-note .keys').innerHTML = L('<b>↑</b><b>↓</b> Escolher · <b>E</b> Aceitar · <b>Esc</b> Voltar', '<b>↑</b><b>↓</b> Choose · <b>E</b> Accept · <b>Esc</b> Back');
+    $('.jobs-note .pay .lg').textContent = L('O frete é pago em moedas quando o serviço é concluído; quem sai no meio não recebe.', 'You get paid in coins when the job is done. Quit halfway and you get nothing.');
+    $('.jobs-note .pay .sh').textContent = L('Frete pago ao concluir; quem sai no meio não recebe.', 'Paid on completion; quit halfway, get nothing.');
+    backBtn.textContent = L('← Voltar', '← Back');
+  }
+  paintStatic();
   for (const b of [backBtn, goBtn]) { b.tabIndex = -1; b.addEventListener('mousedown', e => e.preventDefault()); }
   backBtn.addEventListener('click', () => cancel());
   goBtn.addEventListener('click', () => choose());
@@ -209,55 +223,63 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
     const icon = j.icon || (j.kind === 'lot' && j.items ? j.items[0].icon : cargo.icon);
     const chips = [];
     if (j.kind === 'lot') {
-      chips.push(`<span class="job-chip lotn">${j.items.length === 1 ? '1 pedido' : `<span class="lg">Lote de </span>${j.items.length} pedidos`}</span>`);
+      const nOrd = j.items.length;
+      chips.push(`<span class="job-chip lotn">${nOrd === 1 ? L('1 pedido', '1 order') : L(`<span class="lg">Lote de </span>${nOrd} pedidos`, `<span class="lg">Batch of </span>${nOrd} orders`)}</span>`);
       const counts = new Map();
       for (const it of j.items) { const c = counts.get(it.n) || { it, n: 0 }; c.n++; counts.set(it.n, c); }
-      for (const { it, n } of counts.values()) chips.push(`<span class="job-chip">${it.icon} ${esc(it.n)}${n > 1 ? ' ×' + n : ''}</span>`);
-    } else chips.push(`<span class="job-chip">${cargo.icon} ${esc(cargo.n)}</span>`);
-    if (j.pickup) chips.push(`<span class="job-chip where">${j.pickup.foot ? '🚶' : '📍'} <span class="lg">Retirada ${j.pickup.foot ? 'a pé ' : ''}${esc(j.pickup.where || j.pickup.label || '')}</span><span class="sh">${esc(j.pickup.label || '')}</span></span>`);
-    if (j.foot) chips.push('<span class="job-chip where">🚶 <span class="lg">Última parte </span>a pé</span>');
-    const state = e.state === 'done' ? '✔ Concluído — pode repetir' : e.state === 'locked' ? '🔒 ' + esc(e.reason) : '';
+      for (const { it, n } of counts.values()) chips.push(`<span class="job-chip">${it.icon} ${esc(itemName(it))}${n > 1 ? ' ×' + n : ''}</span>`);
+    } else chips.push(`<span class="job-chip">${cargo.icon} ${esc(tx(cargo.n))}</span>`);
+    if (j.pickup) {
+      const where = esc(tx(j.pickup.where || j.pickup.label || '')), label = esc(tx(j.pickup.label || ''));
+      chips.push(`<span class="job-chip where">${j.pickup.foot ? '🚶' : '📍'} <span class="lg">${L(`Retirada ${j.pickup.foot ? 'a pé ' : ''}`, `Pickup ${j.pickup.foot ? 'on foot ' : ''}`)}${where}</span><span class="sh">${label}</span></span>`);
+    }
+    if (j.foot) chips.push(`<span class="job-chip where">🚶 ${L('<span class="lg">Última parte </span>a pé', '<span class="lg">Last stretch </span>on foot')}</span>`);
+    const state = e.state === 'done' ? L('✔ Concluído — pode repetir', '✔ Done — you can replay it') : e.state === 'locked' ? '🔒 ' + esc(tx(e.reason)) : '';
     return `<button type="button" tabindex="-1" class="job-card ${e.state}${j.special ? ' special' : ''}${i === sel ? ' sel' : ''}" data-i="${i}">
       <div class="job-ico">${icon}</div>
-      <div class="job-main"><div class="job-name">${esc(j.name)}${j.special ? '<span class="job-tag">★ ESPECIAL</span>' : ''}</div>
-        <div class="job-desc">${esc(j.desc)}</div><div class="job-meta">${chips.join('')}</div>
+      <div class="job-main"><div class="job-name">${esc(tx(j.name))}${j.special ? `<span class="job-tag">${L('★ ESPECIAL', '★ SPECIAL')}</span>` : ''}</div>
+        <div class="job-desc">${esc(tx(j.desc))}</div><div class="job-meta">${chips.join('')}</div>
         ${state ? `<div class="job-state">${state}</div>` : ''}</div>
-      <div class="job-fee" title="${formatMoney(j.fee)}"><small>FRETE</small><b>${formatCoins(j.fee)}</b><small class="u">moedas</small></div>
+      <div class="job-fee" title="${esc(formatMoney(j.fee))}"><small>${L('FRETE', 'PAY')}</small><b>${formatCoins(j.fee)}</b><small class="u">${coinWord(j.fee)}</small></div>
     </button>`;
   }
   function goalHtml(l) {
-    const p = jobs.progress(l), nx = l + 1 <= 23 ? `o ${nx9(l + 1)}` : '';
+    const p = jobs.progress(l), nx = l + 1 <= 23 ? nx9(l + 1) : '';
     let dots = '';
     if (p.special) dots = Array.from({ length: p.need }, (_, k) => `<i class="${k < Math.min(p.normals, p.need) ? 'on' : ''}"></i>`).join('') + `<i class="sp${p.specialDone ? ' on' : ''}"></i>`;
     else dots = JOBS[l].map(j => `<i class="${jobs.isDone(l, j.id) ? 'on' : ''}"></i>`).join('');
     let text;
-    if (p.done) text = l === JOB_LAST ? '✔ Bairro concluído! Os serviços podem ser repetidos.' : `✔ Bairro concluído — ${nx} já está liberado. Os serviços podem ser repetidos.`;
-    else if (!p.special) text = `Conclua os 2 serviços, um depois do outro, para liberar ${nx}.`;
-    else if (p.normals < p.need) text = `Conclua 2 serviços diferentes para liberar o pedido especial (${p.normals}/2).`;
-    else text = l === JOB_LAST ? 'Pedido especial liberado! Ele encerra o bairro.' : `Pedido especial liberado! Ele encerra o bairro e libera ${nx}.`;
+    if (p.done) text = l === JOB_LAST ? L('✔ Bairro concluído! Os serviços podem ser repetidos.', '✔ Neighborhood complete! Jobs can be replayed.')
+      : L(`✔ Bairro concluído — o ${nx} já está liberado. Os serviços podem ser repetidos.`, `✔ Neighborhood complete — ${nx} is already unlocked. Jobs can be replayed.`);
+    else if (!p.special) text = L(`Conclua os 2 serviços, um depois do outro, para liberar o ${nx}.`, `Finish both jobs, one after the other, to unlock ${nx}.`);
+    else if (p.normals < p.need) text = L(`Conclua 2 serviços diferentes para liberar o pedido especial (${p.normals}/2).`, `Finish 2 different jobs to unlock the special job (${p.normals}/2).`);
+    else text = l === JOB_LAST ? L('Pedido especial liberado! Ele encerra o bairro.', 'Special job unlocked! It wraps up this neighborhood.')
+      : L(`Pedido especial liberado! Ele encerra o bairro e libera o ${nx}.`, `Special job unlocked! It wraps up this neighborhood and unlocks ${nx}.`);
     goalEl.classList.toggle('done', p.done);
     return `<span class="jobs-dots">${dots}</span><span>${text}</span>`;
   }
-  const nx9 = n => (n === 9 ? 'Nível 10' : `Bairro ${n + 1}`);
+  const nx9 = n => hoodLabel(n);                     // "Bairro N" / "Nível 10" · "Neighborhood N" / "Level 10" (n = índice)
 
   function render() {
     const l = level, kind = vehicleFor(l), B = BRAND[kind];
     brandEl.className = 'jobs-brand ' + kind;
-    brandEl.innerHTML = B.svg + `<span>${B.name}</span>`;
-    titleEl.textContent = `${TITLE(l)}${LEVEL_NAMES[l] ? ' · ' + LEVEL_NAMES[l].toUpperCase() : ''}`;
-    roleEl.textContent = `${VEH_ICON[kind]} ${ROLE_NAME[kind]} · de ${vehicleWord(l)}`;
-    walletEl.innerHTML = `${formatCoins(jobs.wallet)} <small>${jobs.wallet === 1 ? 'moeda' : 'moedas'}</small>`;
+    brandEl.innerHTML = B.svg + `<span>${esc(tx(B.name))}</span>`;
+    titleEl.textContent = `${TITLE(l)}${LEVEL_NAMES[l] ? ' · ' + tx(LEVEL_NAMES[l]).toUpperCase() : ''}`;
+    roleEl.textContent = `${VEH_ICON[kind]} ${tx(ROLE_NAME[kind])} · ${L('de', 'by')} ${vehicleWordIn(l)}`;
+    walletEl.innerHTML = `${formatCoins(jobs.wallet)} <small>${coinWord(jobs.wallet)}</small>`;
     entries = jobs.list(l);
     if (sel >= entries.length) sel = 0;
     goalEl.innerHTML = goalHtml(l);
+    const top = listEl.scrollTop;
     listEl.innerHTML = entries.map(cardHtml).join('');
+    listEl.scrollTop = top;                            // (redesenho na troca de idioma/carteira: a lista fica onde estava)
     paintSel(false);
   }
   function paintSel(scroll = true) {
     listEl.querySelectorAll('.job-card').forEach((c, i) => c.classList.toggle('sel', i === sel));
     const e = entries[sel];
     goBtn.disabled = !e || e.state === 'locked';
-    goBtn.textContent = !e ? 'Aceitar serviço' : e.state === 'locked' ? '🔒 Bloqueado' : e.state === 'done' ? 'Repetir serviço' : 'Aceitar serviço';
+    goBtn.textContent = !e ? L('Aceitar serviço', 'Accept job') : e.state === 'locked' ? L('🔒 Bloqueado', '🔒 Locked') : e.state === 'done' ? L('Repetir serviço', 'Replay job') : L('Aceitar serviço', 'Accept job');
     const c = listEl.children[sel];
     if (scroll && c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' });
   }
@@ -311,6 +333,8 @@ export function createJobsPanel(jobs, { onPick = () => {}, onClose = () => {} } 
     else if (k === 'Tab') e.preventDefault();
   }, true);
   // (keyup passa: uma tecla segurada antes de abrir o painel precisa ser solta também para o jogo)
+  // troca de idioma: textos fixos sempre; com o painel aberto, o mesmo bairro e o mesmo serviço selecionado no outro idioma
+  onLang(() => { paintStatic(); if (open) render(); else paintSel(false); });
 
   return {
     /** Abre os serviços do bairro l (0..11). Devolve false se o bairro não tem serviços. */

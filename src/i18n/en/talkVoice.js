@@ -7,7 +7,7 @@
 //    r = { a 'the house', A 'The house', n 'house', da/na = a }. A INFORMAÇÃO é sempre `${r.a} with ${p}` (ou `${r.A} with ${p}`
 //    no começo da frase), sem tirar nem pôr nada; as preposições (for/at) ficam fora dela, no texto em volta.
 //  · Sem {o}: o inglês não marca gênero de quem fala.
-//  · Veículo: só a palavra "van" (o motor troca pela do bairro/serviço: bike, scooter, pickup, sled, carriage…). Em Veneza
+//  · Veículo: só a palavra "van" (o motor troca pela do bairro/serviço: bike, scooter, truck, sled, carriage…). Em Veneza
 //    a voz já diz "boat", como o português diz "lancha".
 //  · A encomenda é "package" (o motor troca por "letter"/"milk" nos serviços com carta/leite); no burgo, "parcel" (como o
 //    português usa "embrulho" lá).
@@ -32,12 +32,12 @@ const BASE_VOICE_EN = {
     nohintN: ['Still not mine.', 'Not mine. Use the clue.'],
     ok: ['Thanks.', 'Got it, thanks.'],
     okAgain: ['This time it\'s mine.', 'Yep, that\'s mine.'],
-    again: ['You again. Another one?', 'Back? Another delivery?'],
+    again: ['You again. Another package?', 'Back? Another delivery?'],
   },
   distraido: {
     hint: [(p, r) => `For me? I don't think so… Must be ${r.a} with ${p}.`, (p, r) => `Hmm, I don't remember ordering this. Try ${r.a} with ${p}?`, (p, r) => `Not mine… I think. Maybe it's ${r.a} with ${p}.`, (p, r) => `Hmm… ${r.a} with ${p}, maybe?`],
     late: [(p, r) => `Oh, now I remember! Try ${r.a} with ${p}.`, (p, r) => `Wait, I remember! Might be ${r.a} with ${p}.`],
-    rep2: [(p, r) => `Huh, were you here? Oh right: ${r.a} with ${p}.`, (p, r) => `Did I already tell you? Oh, yes: ${r.a} with ${p}.`],
+    rep2: [(p, r) => `Huh, have we met? Oh, right: it was ${r.a} with ${p}.`, (p, r) => `Did I already tell you? Oh, yes: ${r.a} with ${p}.`],
     rep3: [(p, r) => `I swear we've met. It was ${r.a} with ${p}, right?`, (p, r) => `Twice already? Some memory I've got. It was ${r.a} with ${p}.`],
     repN: [(p, r) => `I forget everything, but not this: ${r.a} with ${p}.`, (p, r) => `Oh, hi again! It was… ${r.a} with ${p}. Yep.`],
     nohint: ['Whose is it? I have no idea.', 'Hmm… no idea whose this is, sorry.'],
@@ -80,10 +80,10 @@ const BASE_VOICE_EN = {
     rep3: [(p, r) => `Third time, and I'm mid-everything. ${r.A} with ${p}.`, (p, r) => `Third time! Real quick: ${r.a} with ${p}.`],
     repN: [(p, r) => `Real quick: ${r.a} with ${p}.`, (p, r) => `No time, no time: ${r.a} with ${p}.`],
     nohint: ['Not mine, no idea whose. Sorry, I\'m swamped.', 'Not mine. Don\'t know whose, and I\'ve got to run.'],
-    nohint2: ['Not mine, I said! I\'m mid-something here.', 'Not mine. Excuse me, I\'m busy.'],
+    nohint2: ['Not mine, I said. I\'m in the middle of something.', 'Not mine. Excuse me, I\'m busy.'],
     nohintN: ['Still not mine! Excuse me.', 'Not mine! I\'m swamped here.'],
     ok: ['Thanks, gotta run!', 'Thanks! Back to work for me.'],
-    okAgain: ['Mine this time! Where do I sign?', 'Mine! Just leave it.'],
+    okAgain: ['Mine this time! Where do I sign?', 'That one\'s mine! Just leave it.'],
     again: ['You again? Make it quick, please.', 'Again? I\'m kind of busy here.'],
   },
   desconfiado: {
@@ -95,8 +95,8 @@ const BASE_VOICE_EN = {
     nohint: ['Not mine, and I\'m not opening it to check.', 'Didn\'t order it. Don\'t know who did.'],
     nohint2: ['Hmm. I said it\'s not mine.', 'I told you, not mine.'],
     nohintN: ['Still not mine. Go ahead, check the address.', 'Not mine. Period.'],
-    ok: ['Checked the label: really mine. Thanks.', 'In one piece, for once. Thanks.'],
-    okAgain: ['Hmm. This time the label matches.', 'This time, the name fits.'],
+    ok: ['Checked the label: it\'s really mine. Thanks.', 'In one piece, for once. Thanks.'],
+    okAgain: ['Hmm. This time the label matches.', 'This time, the name checks out.'],
     again: ['You again? What is it this time?', 'You again? Hmm.'],
   },
 };
@@ -125,7 +125,7 @@ const VEN_VOICE_EN = {
   brincalhao: {
     hint: [(p, r) => `Magari! I wish it were mine. Try ${r.a} with ${p}.`, (p, r) => `If it were mine, I'd have opened it. Must be ${r.a} with ${p}.`, (p, r) => `Not mine, sadly. Try your luck at ${r.a} with ${p}.`],
     rep3: [(p, r) => `Third try! Bravo for persistence, but it's ${r.a} with ${p}.`],
-    ok: ['Can\'t wait to open it!', 'Time for a toast!'],
+    ok: ['Can\'t wait to open it!', 'This calls for a toast!'],
   },
   ocupado: {
     hint: [(p, r) => `Scusi, I'm in a hurry: not mine. Try ${r.a} with ${p}.`, (p, r) => `Not mine. Look for ${r.a} with ${p}.`, (p, r) => `Real quick: must be ${r.a} with ${p}.`],
@@ -157,7 +157,7 @@ const MOON_VOICE_EN = {
   distraido: {
     hint: [(p, r) => `Beep? For me? Don't think so… Must be ${r.a} with ${p}.`, (p, r) => `Hmm, my radar has no record. Try ${r.a} with ${p}?`, (p, r) => `Beep… ${r.a} with ${p}, maybe?`],
     late: [(p, r) => `Ah! My radar woke up: try ${r.a} with ${p}.`],
-    rep2: [(p, r) => `Been here before? Ah, yes: ${r.a} with ${p}.`],
+    rep2: [(p, r) => `Been here before? Ah, yes: it was ${r.a} with ${p}.`],
     rep3: [(p, r) => `By all the moons, we've met. It was ${r.a} with ${p}.`],
     repN: [(p, r) => `My memory floats, but it was ${r.a} with ${p}.`],
     nohint: ['Beep… no idea whose it is.', 'Whose? Not even my radar knows.'],
@@ -181,7 +181,7 @@ const MOON_VOICE_EN = {
     repN: [(p, r) => `This package is starting to orbit me. It's ${r.a} with ${p}.`],
     nohint: ['Not mine, or any alien\'s I know.', 'Not mine. If you find out whose, beam it over.'],
     nohint2: ['Not mine, I checked with radar!'],
-    ok: ['Opening it before touchdown!', 'Happy beep-beep!'],
+    ok: ['Opening it before touchdown!', 'Beep-beep of joy!'],
     again: ['Look who\'s back! Interplanetary visiting day.'],
   },
   ocupado: {
@@ -224,7 +224,7 @@ const MED_VOICE_EN = {
     nohintN: ['Still I know not, pardon.'],
     ok: ['I forgot I\'d even ordered it!', 'It had slipped my mind entirely.'],
     okAgain: ['Ah, you! And this one is mine.'],
-    again: ['Good morrow! Met today, have we not?'],
+    again: ['Good morrow! We met today, did we not?'],
   },
   falante: {
     hint: [(p, r) => `Not mine; I'd wager on ${r.a} with ${p}.`, (p, r) => `Not mine. In your place, I'd try ${r.a} with ${p}.`, (p, r) => `Not mine! Ask at ${r.a} with ${p}; they get all sorts.`],
@@ -267,8 +267,8 @@ const MED_VOICE_EN = {
     repN: [(p, r) => `I've my eye on that parcel. It's for ${r.a} with ${p}.`],
     nohint: ['Not mine, and I\'ll not open it to see whose.', 'I ordered nothing, and know not who did.'],
     nohintN: ['Still not mine. Check the address.'],
-    ok: ['Seal checked: mine indeed.', 'Not a scratch on it, even. Thank you.'],
-    okAgain: ['Hmm, this time the seal fits.'],
+    ok: ['Seal checked: mine indeed.', 'Not a scratch upon it, even. My thanks.'],
+    okAgain: ['Hmm. This time the seal matches.'],
     again: ['You again? What do you bear now?'],
   },
 };
@@ -279,10 +279,10 @@ export const VOICE_EN = { base: BASE_VOICE_EN, ven: VEN_VOICE_EN, moon: MOON_VOI
 export const HIT_EN = {
   base: {
     direto: [w => `An arrow landed ${w.no} just now.`, () => 'Saw the arrow up there. We\'ll talk later.', w => `Who pays for ${w.o}?`],
-    distraido: [() => 'I heard a crash up top… Did something fall?', () => 'Was there a big bang just now? I thought it was thunder.', () => 'Was that thunder?'],
+    distraido: [() => 'I heard a crash up top… Did something fall?', () => 'Was that a big bang just now? I thought it was thunder.', () => 'Was that thunder?'],
     falante: [w => `See the arrow ${w.no}? I told the whole street!`, () => 'That arrow! Nearly fell off my chair!', () => 'See the arrow?!'],
     brincalhao: [() => 'You know the doorbell works, right?', () => 'Next time, you can just ring the bell.', () => 'Nice entrance, huh?'],
-    ocupado: [() => 'Haven\'t even seen the damage yet.', () => 'Now I\'ve got a hole to fix. What a day!', () => 'Another thing to fix.'],
+    ocupado: [() => 'Haven\'t even had a look at the damage yet.', () => 'Now I\'ve got a hole to fix. What a day!', () => 'Another thing to fix.'],
     desconfiado: [w => `Was it you who hit ${w.casa} just now?`, () => 'Is that arrow up there your doing?', () => 'Was that arrow yours?'],
   },
   ven: {
@@ -313,8 +313,8 @@ export const HIT_EN = {
 
 /** Último recurso do comentário da DICA (tela estreita, pista longa): uma fala bem curta por temperamento e voz. */
 export const HIT_TINY_EN = {
-  base: { direto: 'Big arrow.', distraido: 'Thunder?', falante: 'That arrow?!', brincalhao: 'Grand entry!', ocupado: 'What a mess!', desconfiado: 'Your arrow?' },
-  ven: { direto: 'Che disastro!', distraido: 'Thunder?', falante: 'That arrow?!', brincalhao: 'Grand entry!', ocupado: 'What a mess!', desconfiado: 'Your arrow?' },
+  base: { direto: 'Arrow. Noted.', distraido: 'Thunder?', falante: 'That arrow?!', brincalhao: 'Some entrance!', ocupado: 'What a mess!', desconfiado: 'Your arrow?' },
+  ven: { direto: 'Che disastro!', distraido: 'Thunder?', falante: 'That arrow?!', brincalhao: 'Some entrance!', ocupado: 'What a mess!', desconfiado: 'Your arrow?' },
   moon: { direto: 'Roof hit.', distraido: 'Meteorite?', falante: 'That impact?!', brincalhao: 'Touchdown!', ocupado: 'Another hole.', desconfiado: 'Your impact?' },
   med: { direto: 'Some arrow!', distraido: 'Thunder?', falante: 'That arrow?!', brincalhao: 'Fine aim!', ocupado: 'What a mess!', desconfiado: 'Your arrow?' },
 };
@@ -326,7 +326,7 @@ export const NARRATOR_EN = {
     '(Not a word, not a glance… just the creak of the chair. At least this time, it was the right house.)',
   ],
   hint: [
-    (p, r) => `(He keeps reading the paper as if you weren't there… This doesn't look like the right house. Maybe it's ${r.a} with ${p}?)`,
+    (p, r) => `(He keeps reading as if you weren't even there… This doesn't look like the right house. Maybe it's ${r.a} with ${p}?)`,
     (p, r) => `(The chair rocks, a page turns, and nothing more. Can't be here… Perhaps ${r.a} with ${p}?)`,
   ],
   repeat: [
@@ -339,7 +339,7 @@ export const NARRATOR_EN = {
   nohintAgain: [
     '(Here again? He keeps reading, rocking in his chair. Not here.)',
     '(The chair creaks, the paper rustles… nothing more. Not here.)',
-    '(He fixes his glasses and reads on. Still not the house in the clue.)',
+    '(He adjusts his glasses and reads on. Still not the house in the clue.)',
   ],
   // a seta da DICA acertou a casa dele: na próxima tentativa ali, o narrador nota (uma vez) que nem isso o tirou do jornal
   hit: {

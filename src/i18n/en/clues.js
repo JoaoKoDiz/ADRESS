@@ -9,11 +9,11 @@ export const PHRASE_EN = {
   'door:yellow': 'a yellow door', 'door:red': 'a red door', 'door:pink': 'a pink door', 'door:teal': 'a turquoise door',
   chimney: 'a smoking chimney', dish: 'a satellite dish', solar: 'solar panels',
   tank: 'a water tank on the roof', rooster: 'a metal rooster on the roof', kite: 'a kite stuck on the roof',
-  patch: 'roof tiles patched in another color', mailbox: 'a crooked mailbox', fence: 'a fence with a missing board',
+  patch: 'roof tiles patched in another color', mailbox: 'a crooked mailbox', fence: 'a fence missing a board',
   fruit: 'a fruit tree', bare: 'a leafless tree', cactus: 'a big cactus',
   sunflowers: 'a sunflower bed', ballbush: 'a ball-shaped bush', doghouse: 'a doghouse',
   pool: 'an inflatable pool', trampoline: 'a trampoline', swing: 'a swing', bike: 'a bike leaning on the fence',
-  flamingo: 'a flamingo in the yard', gnome: 'a garden gnome', clothesline: 'a clothesline with laundry', tires: 'a stack of tires',
+  flamingo: 'a flamingo in the yard', gnome: 'a garden gnome', clothesline: 'laundry on the clothesline', tires: 'a stack of tires',
   fountain: 'a little fountain',
   // prédios comerciais
   'awning:red': 'a red awning', 'awning:blue': 'a blue awning', 'awning:green': 'a green awning', 'awning:yellow': 'a yellow awning',
@@ -66,7 +66,7 @@ export const PHRASE_EN = {
   // Modernista (Nível 18)
   'mdfac:white': 'a white front', 'mdfac:gray': 'a gray front', 'mdfac:beige': 'a beige front', 'mdfl:1': 'one floor', 'mdfl:2': 'two floors',
   'mddoor:blue': 'a blue door', 'mddoor:red': 'a red door', 'mddoor:yellow': 'a yellow door', 'mddoor:green': 'a green door', 'mddoor:black': 'a black door', 'mddoor:orange': 'an orange door',
-  'mdgar:roll': 'a garage with a gray roll-up door', 'mdgar:wood': 'a garage with a wooden door', 'mdgar:black': 'a garage with a black door',
+  'mdgar:roll': 'a gray roll-up garage door', 'mdgar:wood': 'a wooden garage door', 'mdgar:black': 'a black garage door',
   mdwood: 'a wood panel on the front', mdstone: 'a pale stone garden', mdvase: 'two big planters by the door', mdperg: 'a pergola with plants',
   mdbench: 'a bench in the garden', mdpool: 'a reflecting pool in the garden',
   'mdsh:cafe': 'a café sign', 'mdsh:bakery': 'a bakery sign', 'mdsh:flowers': 'a flower shop sign', 'mdsh:books': 'a bookstore sign',
@@ -85,7 +85,7 @@ export const PHRASE_EN = {
   'loc:stopN': 'near the Entrance trolley stop', 'loc:stopS': 'near the Warehouses trolley stop', 'loc:stopW': 'near the West trolley stop', 'loc:stopE': 'near the East trolley stop',
   'loc:stopSul': 'near the South trolley stop', 'loc:stopC': 'near the Central trolley stop',
   // Órbita (Lua)
-  'mshape:cyl': 'an upright cylinder shape', 'mshape:capsule': 'a lying-down capsule shape', 'mshape:dome': 'a dome shape',
+  'mshape:cyl': 'an upright cylinder shape', 'mshape:capsule': 'a horizontal capsule shape', 'mshape:dome': 'a dome shape',
   'mstripe:blue': 'a blue stripe', 'mstripe:orange': 'an orange stripe', 'mstripe:green': 'a green stripe', 'mstripe:yellow': 'a yellow stripe',
   'mwin:1': 'one round window', 'mwin:2': 'two round windows', 'mwin:3': 'three round windows',
   'mdoor:blue': 'a blue door', 'mdoor:orange': 'an orange door', 'mdoor:green': 'a green door', 'mdoor:yellow': 'a yellow door',
@@ -96,9 +96,9 @@ export const PHRASE_EN = {
   'rwall:white': 'white walls', 'rwall:yellow': 'yellow walls', 'rwall:blue': 'blue walls', 'rwall:pink': 'pink walls',
   'rwall:red': 'red walls', 'rwall:brown': 'dark wooden walls', 'rwall:gray': 'gray walls', 'rwall:green': 'green walls',
   'rroof:red': 'a red roof', 'rroof:blue': 'a blue roof', 'rroof:green': 'a green roof', 'rroof:gray': 'a gray roof',
-  'rcrop:corn': 'a cornfield on the land', 'rcrop:garden': 'a vegetable garden on the land', 'rcrop:orchard': 'fruit trees on the land', 'rcrop:pasture': 'a cow pasture on the land',
+  'rcrop:corn': 'a cornfield on the property', 'rcrop:garden': 'a vegetable garden on the property', 'rcrop:orchard': 'fruit trees on the property', 'rcrop:pasture': 'a cow pasture on the property',
   'rf:scarecrow': 'a scarecrow by the fence', 'rf:barrow': 'a wheelbarrow out front', 'rf:wood': 'a woodpile in the yard',
-  'rf:coop': 'a little chicken coop on the land', 'rf:veg': 'a little veggie patch in the yard', 'rf:boots': 'boots by the door', 'rf:pots': 'a watering can by the flowerpots at the entrance',
+  'rf:coop': 'a little chicken coop on the property', 'rf:veg': 'a little veggie patch in the yard', 'rf:boots': 'boots by the door', 'rf:pots': 'a watering can by the flowerpots at the entrance',
   'ws:snowman:red': 'a snowman with a red scarf', 'ws:snowman:blue': 'a snowman with a blue scarf', 'ws:snowman:yellow': 'a snowman with a yellow scarf',
   'ws:snowman:green': 'a snowman with a green scarf', 'ws:sled': 'a sled against the wall', 'ws:skis': 'skis leaning on the wall', 'ws:shovel': 'a snow shovel by the entrance',
   'ws:wood': 'firewood stacked under a little roof', 'ws:pine': 'a snowy little pine in the yard', 'ws:icicles': 'icicles hanging from the eaves', 'ws:lights': 'colorful lights on the front',
@@ -114,7 +114,7 @@ export const PHRASE_EN = {
   'gmail:red': 'a red mailbox', 'gmail:blue': 'a blue mailbox', 'gmail:yellow': 'a yellow mailbox', 'gmail:green': 'a green mailbox',
   'gdeco:statue': 'a sculpture by the entrance', 'gdeco:vases': 'planters by the entrance',
   'loc:gazebo': 'near the gazebo', 'loc:playground': 'across from the playground', 'loc:flowers': 'near the flower garden', 'loc:court': 'near the court',
-  'loc:gate': 'near the front gate', 'loc:parkdoor': 'with its entrance on the park', 'loc:lake': 'near the lake', 'loc:club': 'near the clubhouse',
+  'loc:gate': 'near the front gate', 'loc:parkdoor': 'with its entrance facing the park', 'loc:lake': 'near the lake', 'loc:club': 'near the clubhouse',
   'rporch': 'a porch', 'rx:tank': 'a water tank', 'rx:hay': 'hay bales by the entrance',
   // prédios contemporâneos (Nível 14)
   'mfac:white': 'white blocks', 'mfac:gray': 'dark gray blocks', 'mglass:blue': 'blue glass', 'mglass:aqua': 'sea-green glass',
@@ -141,17 +141,17 @@ const R = (n, a = 'the ' + n) => ({ a, A: a.charAt(0).toUpperCase() + a.slice(1)
 export const REF_EN = {
   house: R('house'),
   shop: R('building'),
-  oficina: R('auto shop'), borracharia: R('tire shop'),
+  oficina: R('garage'), borracharia: R('tire shop'),
   mercadinho: R('corner store'),
   padaria: R('bakery'), ferraria: R('smithy'),
-  taverna: R('tavern'), tecelagem: R('weaving workshop'),
+  taverna: R('tavern'), tecelagem: R("weaver's"),
   store: R('shop'),
   ware: R('warehouse'),
   shed: R('shed'),            // (só em inglês: o galpão da roça, Colheita; em português continua "o galpão")
   module: R('module'),
   barn: R('barn'),
   bar: R('bar'),
-  lanchonete: R('snack bar'),
+  lanchonete: R('diner'),
   sorveteria: R('ice cream shop'),
 };
 

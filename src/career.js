@@ -6,6 +6,8 @@ import { MISSIONS, RESERVED } from './missions.js';
 import { JOB_LAST, jobsLevelDone, onJobsChange, setUnlockCheck, createJobs } from './jobs.js';
 import { HOUSES } from './data.js';
 import { GRID, ROAD, LOT, roadCenter, slotOrigin } from './layout.js';
+import { loc, tx, onLang } from './i18n.js';
+// IDIOMAS: os avisos (toasts) guardam o valor bilíngue (loc/função) e se redesenham na troca de idioma enquanto estão na tela.
 
 const KEY = 'adress.career.v1';
 
@@ -118,9 +120,18 @@ export function createCareer() {
     }
     if (toastEl.style.top !== top + 'px') toastEl.style.top = top + 'px';
   }
-  let placeTimer = 0;
-  /** Aviso curto abaixo da barra; fica o tempo de ler (mín. 3,2 s). pend: missão cumprida nesta partida, ainda não salva. Devolve a duração (ms). */
-  function toast(text, pend = false) {
+  let placeTimer = 0, toastVal = null;
+  // troca de idioma com um aviso na tela: o mesmo aviso no outro idioma (o tempo na tela não muda)
+  onLang(() => {
+    if (toastVal == null || !toastEl.classList.contains('on')) return;
+    toastEl.textContent = tx(toastVal);
+    try { placeToast(); } catch (e) { /* */ }
+  });
+  /** Aviso curto abaixo da barra; fica o tempo de ler (mín. 3,2 s). pend: missão cumprida nesta partida, ainda não salva. Devolve a duração (ms).
+   *  value: texto, loc(pt, en) ou função (lang) => texto; resolvido agora e de novo se o idioma mudar com ele na tela. */
+  function toast(value, pend = false) {
+    const text = String(tx(value) ?? '');
+    toastVal = value;
     toastEl.textContent = text;
     toastEl.classList.toggle('pend', pend);
     const place = () => { try { placeToast(); } catch (e) { /* sem layout: fica na posição do CSS */ } };
@@ -133,12 +144,13 @@ export function createCareer() {
     busyUntil = Date.now() + ms;
     return ms;
   }
-  /** Aviso na fila: aparece depois do que está na tela (nenhum cobre o outro). */
-  function queueToast(text) {
+  /** Aviso na fila: aparece depois do que está na tela (nenhum cobre o outro). value: texto, loc(pt, en) ou função (o idioma
+   *  é resolvido quando o aviso aparece). */
+  function queueToast(value) {
     const wait = Math.max(0, busyUntil - Date.now());
-    if (!wait) return toast(text);
-    busyUntil += 200 + Math.max(3200, 1200 + text.length * 50);   // (reserva o lugar já agora: o próximo da fila espera este)
-    setTimeout(() => toast(text), wait + 200);
+    if (!wait) return toast(value);
+    busyUntil += 200 + Math.max(3200, 1200 + String(tx(value) ?? '').length * 50);   // (reserva o lugar já agora: o próximo da fila espera este)
+    setTimeout(() => toast(value), wait + 200);
     return 0;
   }
 
@@ -211,7 +223,7 @@ export function createCareer() {
   function announceUnlocks() {
     MISSIONS.forEach((m, l) => {
       const now = unlocked(l);
-      if (now && !openSnap[l]) queueToast(`🔓 ${l === 9 ? 'Nível' : 'Bairro'} ${l + 1} desbloqueado!`);   // (Veneza é o "Nível 10", como no cartão e na placa)
+      if (now && !openSnap[l]) queueToast(loc(`🔓 ${l === 9 ? 'Nível' : 'Bairro'} ${l + 1} desbloqueado!`, `🔓 ${l === 9 ? 'Level' : 'Neighborhood'} ${l + 1} unlocked!`));   // (Veneza é o "Nível 10", como no cartão e na placa)
       openSnap[l] = now;
     });
   }
@@ -227,7 +239,9 @@ export function createCareer() {
     MISSIONS[l].forEach((m, i) => { if (m.id && ids.has(m.id) && progress[l][i] < m.goal) { progress[l][i] = m.goal; names.push(m.name); } });
     if (names.length) {
       save();
-      queueToast(names.length === 1 ? `✔ Missão concluída: ${names[0]}` : `✔ Missões concluídas: ${names.join(', ')}`);
+      const ns = lg => names.map(n => tx(n, lg));
+      queueToast(names.length === 1 ? loc(`✔ Missão concluída: ${ns('pt')[0]}`, `✔ Mission complete: ${ns('en')[0]}`)
+        : loc(`✔ Missões concluídas: ${ns('pt').join(', ')}`, `✔ Missions complete: ${ns('en').join(', ')}`));
     }
     announceUnlocks();                                   // (só se um bairro estava fechado e abriu agora)
   }
@@ -246,7 +260,9 @@ export function createCareer() {
       const i = MISSIONS[level].findIndex(m => m.id === id);
       if (i >= 0 && !done(level, i)) fresh.push(MISSIONS[level][i].name);
     }
-    if (fresh.length) toast(fresh.length === 1 ? `Missão cumprida: ${fresh[0]} — será salva na entrega certa.` : `Missões cumpridas: ${fresh.join(', ')} — serão salvas na entrega certa.`, true);
+    const fr = lg => fresh.map(n => tx(n, lg));
+    if (fresh.length) toast(fresh.length === 1 ? loc(`Missão cumprida: ${fr('pt')[0]} — será salva na entrega certa.`, `Mission done: ${fr('en')[0]} — it'll be saved on the right delivery.`)
+      : loc(`Missões cumpridas: ${fr('pt').join(', ')} — serão salvas na entrega certa.`, `Missions done: ${fr('en').join(', ')} — they'll be saved on the right delivery.`), true);
   }
   // Bairro 1, "Volta no bairro": cada rua externa é dividida em 8 trechos; vale com 6 de 8 em cada lado (folga nas esquinas)
   const LAP_BINS = 8, LAP_NEED = 6;
@@ -306,7 +322,7 @@ export function createCareer() {
     },
     /** Bairro l concluído no painel do cadeado: todas as missões (se houver) e, nos Bairros 1–12, os serviços. */
     devLevelDone: l => levelDone(l) || (l <= JOB_LAST && jobsLevelDone(l)),
-    /** Aviso na fila (não cobre o que está na tela), por exemplo "Serviço concluído!". */
+    /** Aviso na fila (não cobre o que está na tela), por exemplo "Serviço concluído!". Aceita loc(pt, en) ou função. */
     notify: text => queueToast(text),
     /** Confere se algum bairro abriu desde o começo da partida e avisa (o commit dos serviços já chama sozinho). */
     checkUnlocks: () => announceUnlocks(),

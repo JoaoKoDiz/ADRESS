@@ -5,7 +5,9 @@
 // placa "ABERTO" na porta e um detalhe na calçada. Nada disso usa as cores dos toldos em áreas grandes nem cobre o toldo,
 // a fachada ou o topo. Partes animadas (poste de barbeiro, tambores da lavanderia) ficam fora do merge.
 import * as THREE from 'three';
-import { mat, box, cyl, sphere, cone, at, dynamic, bakeStatic, textTexture, mergePlain } from './kit.js';
+import { mat, box, cyl, sphere, cone, at, dynamic, bakeStatic, textTexture, mergePlain, relangTexture } from './kit.js';
+import { signTexture, loc } from './signText.js';   // letreiros em dois idiomas
+import { tx, L } from '../i18n.js';
 import { LOT, WALK, LOT_ANCHORS as A } from '../layout.js';
 import { AWNING_COL, FACADE_COL } from '../data.js';
 
@@ -20,24 +22,24 @@ const VY0 = G + 0.35, VY1 = G + 2.35;                      // altura útil da vi
 
 // Cada prédio comercial (índice em HOUSES) é um tipo de comércio. sign: cor do letreiro e das letras.
 const BIZ = {
-  32: { key: 'bakery', name: 'PADARIA', bg: '#5a2f1c', fg: '#ffe2a8' },
-  33: { key: 'pharmacy', name: 'FARMÁCIA', bg: '#f4f1ea', fg: '#1f7a46' },
-  34: { key: 'radio', name: 'RÁDIO E TV', bg: '#242a33', fg: '#8fe0ff' },
-  35: { key: 'icecream', name: 'SORVETERIA', bg: '#fbe6ef', fg: '#a3376a' },
-  36: { key: 'market', name: 'MERCADINHO', bg: '#2f3236', fg: '#ffd27a' },
-  37: { key: 'stationery', name: 'PAPELARIA', bg: '#26324a', fg: '#fff3d6' },
-  66: { key: 'florist', name: 'FLORICULTURA', bg: '#f1ece0', fg: '#2f6b3a' },
-  67: { key: 'snack', name: 'LANCHONETE', bg: '#3a2418', fg: '#ffb35c' },
-  68: { key: 'barber', name: 'BARBEARIA', bg: '#1f2226', fg: '#f4f1ea' },
-  69: { key: 'laundry', name: 'LAVANDERIA', bg: '#e8f2f7', fg: '#2f5f8a' },
+  32: { key: 'bakery', name: 'PADARIA', en: 'BAKERY', bg: '#5a2f1c', fg: '#ffe2a8' },
+  33: { key: 'pharmacy', name: 'FARMÁCIA', en: 'PHARMACY', bg: '#f4f1ea', fg: '#1f7a46' },
+  34: { key: 'radio', name: 'RÁDIO E TV', en: 'RADIO & TV', bg: '#242a33', fg: '#8fe0ff' },
+  35: { key: 'icecream', name: 'SORVETERIA', en: 'ICE CREAM', bg: '#fbe6ef', fg: '#a3376a' },
+  36: { key: 'market', name: 'MERCADINHO', en: 'MINI MART', bg: '#2f3236', fg: '#ffd27a' },
+  37: { key: 'stationery', name: 'PAPELARIA', en: 'STATIONERY', bg: '#26324a', fg: '#fff3d6' },
+  66: { key: 'florist', name: 'FLORICULTURA', en: 'FLORIST', bg: '#f1ece0', fg: '#2f6b3a' },
+  67: { key: 'snack', name: 'LANCHONETE', en: 'DINER', bg: '#3a2418', fg: '#ffb35c' },
+  68: { key: 'barber', name: 'BARBEARIA', en: 'BARBER', bg: '#1f2226', fg: '#f4f1ea' },
+  69: { key: 'laundry', name: 'LAVANDERIA', en: 'LAUNDROMAT', bg: '#e8f2f7', fg: '#2f5f8a' },
 };
-const FALLBACK = { key: 'market', name: 'MERCADINHO', bg: '#2f3236', fg: '#ffd27a' };
+const FALLBACK = { key: 'market', name: 'MERCADINHO', en: 'MINI MART', bg: '#2f3236', fg: '#ffd27a' };
 
 // texturas compartilhadas (uma por texto)
 const texCache = new Map();
-function signTex(text, bg, fg, w = 512, h = 88, px = 60) {
-  const k = text + bg + fg + w + h;
-  if (!texCache.has(k)) texCache.set(k, textTexture(text, { width: w, height: h, bg, fg, font: `bold ${px}px "Trebuchet MS", sans-serif` }));
+function signTex(text, bg, fg, w = 512, h = 88, px = 60) {                 // (text pode ser loc(pt, en): a chave é o português)
+  const k = tx(text, 'pt') + bg + fg + w + h;
+  if (!texCache.has(k)) texCache.set(k, signTexture(text, { width: w, height: h, bg, fg, font: `bold ${px}px "Trebuchet MS", sans-serif` }));
   return texCache.get(k);
 }
 const matCache = new Map();
@@ -95,7 +97,7 @@ export function buildShopLot(shop) {
   root.add(at(box(2.0, 2.5, 0.08, FRAME), DOOR_X, G + 1.25, Z1 + 0.04));
   root.add(at(box(1.7, 2.3, 0.1, '#5a7fa3'), DOOR_X, G + 1.2, Z1 + 0.07));
   root.add(at(box(0.08, 0.5, 0.06, '#c9ced6'), DOOR_X + 0.6, G + 1.2, Z1 + 0.14));            // puxador
-  const open = texPlane(signTex('ABERTO', '#fbf7ee', '#c8312a', 128, 48, 30), 0.62, 0.23);
+  const open = texPlane(signTex(loc('ABERTO', 'OPEN'), '#fbf7ee', '#c8312a', 128, 48, 30), 0.62, 0.23);
   open.position.set(DOOR_X - 0.1, G + 1.75, Z1 + 0.14); root.add(open);
   root.add(at(box(0.66, 0.27, 0.02, '#c8312a'), DOOR_X - 0.1, G + 1.75, Z1 + 0.12));
   root.add(at(box(2.6, 0.12, 1.0, '#bdb6a8'), DOOR_X, G + 0.06, Z1 + 0.55));                   // degrau
@@ -134,7 +136,7 @@ export function buildShopLot(shop) {
 
   // letreiro do comércio entre o toldo e as janelas de cima (inteiro à vista, sem ficar atrás do toldo)
   root.add(at(box(4.6, 0.9, 0.08, '#55524c'), CX, G + F1 + 0.9, Z1 + 0.06));
-  const sign = texPlane(signTex(biz.name, biz.bg, biz.fg), 4.4, 0.75);
+  const sign = texPlane(signTex(loc(biz.name, biz.en), biz.bg, biz.fg), 4.4, 0.75);
   sign.position.set(CX, G + F1 + 0.9, Z1 + 0.11);               // acima do ponto mais alto do toldo (≈ +0,5) e abaixo das janelas (+1,33)
   root.add(sign);
 
@@ -270,7 +272,7 @@ function sidewalk(root, key, updaters, idx) {
   const L = 5.2, R = 12.0, Z = Z1 + 2.4;             // à esquerda e à direita da porta, na sombra do toldo
   switch (key) {
     case 'bakery': {                                  // cavalete de giz "PÃO QUENTE" e um saco de farinha
-      chalkboard(root, L, Z, 'PÃO QUENTE');
+      chalkboard(root, L, Z, loc('PÃO QUENTE', 'HOT BREAD'));
       root.add(at(box(0.6, 0.7, 0.4, '#efe6d2'), R + 1.2, G + 0.35, Z1 + 0.6, 0, 0.2, 0));
       break;
     }
@@ -322,7 +324,7 @@ function sidewalk(root, key, updaters, idx) {
     case 'snack': {                                   // duas mesinhas com banquetas e o cavalete do cardápio
       table(root, L - 0.3, Z1 + 2.8, false);
       table(root, R + 0.7, Z1 + 2.8, false);
-      chalkboard(root, L + 1.2, Z1 + 1.4, 'PRATO DO DIA');
+      chalkboard(root, L + 1.2, Z1 + 1.4, loc('PRATO DO DIA', 'DAILY SPECIAL'));
       break;
     }
     case 'barber': {                                  // poste de barbeiro girando, ao lado da porta
@@ -351,7 +353,7 @@ function chalkboard(root, x, z, text) {
   const g = new THREE.Group(); g.position.set(x, G, z);
   g.add(at(box(0.7, 0.95, 0.06, '#7a5230'), 0, 0.5, 0.18, -0.32, 0, 0));
   g.add(at(box(0.7, 0.95, 0.06, '#7a5230'), 0, 0.5, -0.18, 0.32, 0, 0));
-  const face = texPlane(signTex(text, '#2c3a2e', '#f4f1ea', 256, 256, text.length > 10 ? 30 : 36), 0.58, 0.8);
+  const face = texPlane(signTex(text, '#2c3a2e', '#f4f1ea', 256, 256, tx(text, 'pt').length > 10 ? 30 : 36), 0.58, 0.8);
   face.position.set(0, 0.52, 0.225); face.rotation.x = -0.32;
   g.add(face);
   root.add(g);
@@ -388,14 +390,17 @@ function adTexture() {
   if (adCache) return adCache;
   const c = document.createElement('canvas');
   c.width = 512; c.height = 205;
+  drawAd(c);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (adCache = relangTexture(t, drawAd));                       // (redesenha na troca de idioma)
+}
+function drawAd(c) {
   const g = c.getContext('2d');
   g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 512, 205);
   g.fillStyle = '#e3262e'; g.beginPath(); g.arc(95, 102, 70, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#fff'; g.font = 'bold 54px "Trebuchet MS", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('%', 95, 104);
-  g.fillStyle = '#3a2a1a'; g.font = 'bold 64px "Trebuchet MS", sans-serif'; g.fillText('OFERTA!', 330, 80);
-  g.font = 'bold 34px "Trebuchet MS", sans-serif'; g.fillText('é só passar aqui', 330, 145);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return (adCache = t);
+  g.fillStyle = '#3a2a1a'; g.font = 'bold 64px "Trebuchet MS", sans-serif'; g.fillText(L('OFERTA!', 'SALE!'), 330, 80);
+  g.font = 'bold 34px "Trebuchet MS", sans-serif'; g.fillText(L('é só passar aqui', 'just stop by'), 330, 145);
 }

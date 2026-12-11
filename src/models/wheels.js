@@ -3,6 +3,7 @@
 // As cores da padrão são materiais da VAN (cada van tem os seus: wheelMaterials()); sem eles, os compartilhados de antes (setWheelColors).
 import * as THREE from 'three';
 import { mat, box, cyl, sphere, torus, at, bakeStatic } from './kit.js';
+import { L, loc, onLangWeak } from '../i18n.js';
 
 export const WHEEL_R = 0.44, WHEEL_W = 0.36;
 export const WHEEL_DEFAULT = { tire: '#1f2023', hub: '#c9ced6' };
@@ -30,40 +31,42 @@ const spokes = (n, len, thick, depth, colorOf, off = 0, r0 = 0, twist = 0) => Ar
 const glowMat = c => mat(c, { emissive: c, emissiveIntensity: 1.3 });
 
 export const WHEEL_MODELS = [
-  { name: 'Padrão', desc: 'A roda de sempre. Única com cores editáveis (aro e centro).',
+  { name: loc('Padrão', 'Standard'), desc: loc('A roda de sempre. Única com cores editáveis (aro e centro).', 'The usual wheel. The only one with editable colors (rim and hub).'),
     build: (m = WM) => G(ax(cyl(WHEEL_R, WHEEL_R, WHEEL_W, m.tire, 12)), ax(cyl(0.22, 0.22, WHEEL_W + 0.04, m.hub, 6))) },
-  { name: 'Esportiva', desc: 'Aro cromado com 5 raios vermelhos.',
+  { name: loc('Esportiva', 'Sport'), desc: loc('Aro cromado com 5 raios vermelhos.', 'Chrome rim with 5 red spokes.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.3, '#1f2023', 18)), ax(cyl(0.34, 0.34, 0.34, '#d9dde3', 20)), ax(cyl(0.29, 0.29, 0.36, '#2b2d33', 20)),
       spokes(5, 0.27, 0.07, 0.38, () => '#e3262e', 0.3), ax(cyl(0.09, 0.09, 0.4, '#e3262e', 12))) },
-  { name: 'Off-road', desc: 'Pneu grosso com garras e centro laranja.',
+  { name: loc('Off-road', 'Off-Road'), desc: loc('Pneu grosso com garras e centro laranja.', 'Chunky lugged tire with an orange hub.'),
     build: () => G(ax(cyl(0.4, 0.4, 0.42, '#1b1b1e', 14)),
       Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return at(box(0.1, 0.09, 0.44, '#3a3328'), Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0, 0, 0, a); }),
       ax(cyl(0.2, 0.2, 0.46, '#ff7a1a', 8)), ax(cyl(0.08, 0.08, 0.5, '#2b2d33', 6))) },
-  { name: 'Retrô', desc: 'Faixa branca no pneu e calota cromada.',
+  { name: loc('Retrô', 'Whitewall'), desc: loc('Faixa branca no pneu e calota cromada.', 'White-striped tire and a chrome hubcap.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.3, '#1f2023', 22)), ax(cyl(0.37, 0.37, 0.32, '#f4efe3', 22)), ax(cyl(0.29, 0.29, 0.33, '#1f2023', 22)),
       [-1, 1].map(s => { const d = sphere(0.22, '#e4e8ee', 14, 8); d.scale.set(1, 1, 0.45); d.position.z = s * 0.15; return d; })) },
-  { name: 'Turbina', desc: 'Aletas torcidas em verde-água, como uma turbina.',
+  { name: loc('Turbina', 'Turbine'), desc: loc('Aletas torcidas em verde-água, como uma turbina.', 'Twisted teal fins, like a turbine.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.32, '#1f2023', 18)), ax(cyl(0.34, 0.34, 0.34, '#2b2d33', 20)),
       spokes(8, 0.29, 0.045, 0.34, () => '#19b5b0', 0, 0.04, 0.7), ax(cyl(0.1, 0.1, 0.38, '#19b5b0', 10))) },
-  { name: 'Neon', desc: 'Aro escuro com anel de neon ciano brilhando.',
+  { name: loc('Neon', 'Neon'), desc: loc('Aro escuro com anel de neon ciano brilhando.', 'Dark rim with a glowing cyan neon ring.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.3, '#15171c', 20)), ax(cyl(0.34, 0.34, 0.33, '#0d0f13', 20)),
       [-1, 1].map(s => at(torus(0.28, 0.03, glowMat('#19e3ff'), 6, 28), 0, 0, s * 0.17)), ax(cyl(0.11, 0.11, 0.36, glowMat('#19e3ff'), 12))) },
-  { name: 'Dourada', desc: 'Aro dourado com 6 raios grossos.',
+  { name: loc('Dourada', 'Solid Gold'), desc: loc('Aro dourado com 6 raios grossos.', 'Gold rim with 6 thick spokes.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.3, '#1f2023', 18)), ax(cyl(0.34, 0.34, 0.34, '#e8c24a', 22)), ax(cyl(0.26, 0.26, 0.35, '#7a5c14', 20)),
       spokes(6, 0.26, 0.1, 0.37, () => '#e8c24a', 0.2), ax(cyl(0.11, 0.11, 0.4, '#f1d36b', 8))) },
-  { name: 'Arco-íris', desc: 'Raios em todas as cores, aro branco.',
+  { name: loc('Arco-íris', 'Rainbow'), desc: loc('Raios em todas as cores, aro branco.', 'Spokes in every color, white rim.'),
     build: () => G(ax(cyl(0.44, 0.44, 0.3, '#1f2023', 18)), ax(cyl(0.34, 0.34, 0.34, '#f2f2f2', 22)),
       spokes(6, 0.3, 0.12, 0.37, i => ['#e3262e', '#ff7a1a', '#efbf2a', '#3c9d55', '#3a78d4', '#8a55c4'][i]), ax(cyl(0.08, 0.08, 0.4, '#f2f2f2', 10))) },
-  { name: 'Rolo de fita', desc: 'Um rolo de fita de embalagem no lugar do pneu, com o miolo de papelão à mostra.',
+  { name: loc('Rolo de fita', 'On a Roll'), desc: loc('Um rolo de fita de embalagem no lugar do pneu, com o miolo de papelão à mostra.', 'A roll of packing tape where the tire should be, cardboard core showing.'),
     build: () => tapeRoll() },
 ];
 
 // ---- Rolo de fita: a fita (banda impressa + camadas nas laterais), o tubo de papelão (miolo) e o cubo da roda lá dentro ----
 const TAPE_R0 = 0.27, CORE_R0 = 0.2, TAPE_HW = 0.17, CORE_HW = 0.19;
 let tapeMats = null;
-function canvasTex(w, h, draw) {
+function canvasTex(w, h, draw, relang = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (relang) onLangWeak(t, tt => { const g = tt.image.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); tt.needsUpdate = true; });   // (texto: refeito na troca de idioma)
+  return t;
 }
 function tapeMaterials() {
   if (tapeMats) return tapeMats;
@@ -73,13 +76,14 @@ function tapeMaterials() {
     g.fillStyle = lg; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(255,240,205,.35)'; g.fillRect(0, H * 0.3, W, H * 0.06);                // reflexo da fita
     g.font = '900 58px "Trebuchet MS", "DejaVu Sans", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center';
+    const word = L('FRÁGIL', 'FRAGILE'), kx = L(1, Math.min(1, 212 / g.measureText(word).width));   // (em inglês: condensa para caber antes da bolinha)
     for (let k = 0; k < 4; k++) {
       const x = (k + 0.5) * W / 4;
-      g.fillStyle = 'rgba(150,26,20,.88)'; g.fillText('FRÁGIL', x, H / 2 + 4);
+      g.fillStyle = 'rgba(150,26,20,.88)'; g.save(); g.translate(x, H / 2 + 4); g.scale(kx, 1); g.fillText(word, 0, 0); g.restore();
       g.fillStyle = 'rgba(150,26,20,.75)'; g.beginPath(); g.arc(x + W / 8, H / 2, 7, 0, 7); g.fill();
     }
     g.strokeStyle = 'rgba(90,52,16,.35)'; g.lineWidth = 3; for (const y of [3, H - 3]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-  });
+  }, true);
   // laterais da fita: as voltas (anéis finos), mais claras na borda de fora
   const side = canvasTex(256, 256, (g, W) => {
     const c = W / 2, r0 = (TAPE_R0 / WHEEL_R) * c;

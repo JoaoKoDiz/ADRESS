@@ -4,6 +4,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, at, mat, bakeStatic, textTexture } from './models/kit.js';
+import { signTexture, loc } from './models/signText.js';   // placas em dois idiomas
+import { STOP_EN } from './i18n/en/names.js';
+
+/** Nome da parada (como na placa) nos dois idiomas: 'PARADA DOS GALPÕES' / 'WAREHOUSES STOP'. */
+const stopName = n => loc(n, STOP_EN[n] || n);
 import { RAIL, SOLIDS, ensureSolid } from './layout.js';
 
 const STEEL = '#8d949b', GROOVE = '#3f444b', CREAM = '#f3e6c8', RED = '#9e3a26', GLASS = '#2e4a63';
@@ -40,7 +45,7 @@ function stop(s, li = 0) {
   p.add(at(box(0.82, 1.15, 0.03, '#f3e6c8'), -1.15, 1.45, -0.41));                        // mapa da linha no vidro
   p.add(at(box(0.82, 0.16, 0.035, RED), -1.15, 1.95, -0.41));
   for (let k = 0; k < 4; k++) p.add(at(box(0.07, 0.07, 0.04, RED), -1.42 + k * 0.18, 1.5 - (k % 2) * 0.22, -0.405));
-  const tex = textTexture(s.name, { width: 640, height: 128, bg: RED, fg: '#fff3d6', font: 'bold 56px "Trebuchet MS", sans-serif' });
+  const tex = signTexture(stopName(s.name), { width: 640, height: 128, bg: RED, fg: '#fff3d6', font: 'bold 56px "Trebuchet MS", sans-serif' });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.68), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
   sign.position.set(0, 3.3, 0.2); p.add(sign);
   p.add(at(box(0.1, 3.5, 0.1, POST), 2.05, 1.85, 0.32));                                  // poste com o número da linha (dos dois lados)
@@ -117,8 +122,8 @@ export function buildTram(opts = null) {
       const band = new THREE.Mesh(new THREE.PlaneGeometry(LEN - 2.4, 0.86), new THREE.MeshStandardMaterial({ map: windowBand(opts.line * 2 + (sz > 0 ? 1 : 0)), roughness: 0.4 }));
       band.position.set(0, 2.2, sz * 1.195); band.rotation.y = sz > 0 ? 0 : Math.PI; t.add(band);
     }
-    const label = `${opts.line + 1}  ${opts.dest.join(' ⇄ ')}`;
-    const tex = textTexture(label, { width: 512, height: 72, bg: '#1d1f22', fg: '#ffd27a', font: 'bold 40px "Trebuchet MS", sans-serif' });
+    const label = loc(`${opts.line + 1}  ${opts.dest.map(d => d.pt ?? d).join(' ⇄ ')}`, `${opts.line + 1}  ${opts.dest.map(d => d.en ?? d).join(' ⇄ ')}`);
+    const tex = signTexture(label, { width: 512, height: 72, bg: '#1d1f22', fg: '#ffd27a', font: 'bold 40px "Trebuchet MS", sans-serif' });
     for (const sx of [-1, 1]) {                                                             // letreiro de destino nas duas cabines
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.27), new THREE.MeshStandardMaterial({ map: tex, emissive: '#3a2a10', roughness: 0.6 }));
       m.position.set(sx * (LEN / 2 + 0.07), 2.74, 0); m.rotation.y = sx * Math.PI / 2; t.add(m);
@@ -131,7 +136,8 @@ export function buildTram(opts = null) {
 /** Um bondinho num percurso (`line`). `idx` é a prioridade nos cruzamentos (menor passa primeiro). */
 function createTram(line, idx) {
   const short = n => n.replace(/^PARADA (DOS |DAS |DO |DA )?/, '');                        // "PARADA DOS GALPÕES" → "GALPÕES"
-  const tram = buildTram({ line: idx, dest: line.stops.map(s => short(s.name)) });
+  const shortEn = n => (STOP_EN[n] || n).replace(/ STOP$/, '');                            // "WAREHOUSES STOP" → "WAREHOUSES"
+  const tram = buildTram({ line: idx, dest: line.stops.map(s => ({ pt: short(s.name), en: shortEn(s.name) })) });
   const solid = { x0: 0, x1: 0, z0: 0, z1: 0 };
   const VMAX = 6.5, ACC = 1.4, DEC = 3.5;
   const T = { idx, line, tram, solid, s0: 0, dir: 1, wait: 0, v: 0, waiting: false };

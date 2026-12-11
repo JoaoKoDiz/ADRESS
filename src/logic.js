@@ -252,6 +252,7 @@ function fitEn(name, P, ix) {
   for (const i of [2, 0, 1].flatMap(idx)) { if (total() <= max) break; const s = A[i].map(P[i].pri === 1 ? shortReactEn : x => x).reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }
   for (const i of [2, 1].flatMap(idx)) { if (total() <= max) break; ch[i] = null; }
   for (const i of idx(3)) { if (total() <= max) break; const s = A[i].reduce((m, x) => (x.length < m.length ? x : m)); if (s.length < ch[i].length) ch[i] = s; }
+  for (const i of idx(0)) { if (total() <= max) break; const s = P[i].bareEn; if (s && s.length < ch[i].length) ch[i] = s; }   // (a informação inglesa costuma ser mais longa: fica só ela, sem a moldura do modelo)
   const roomy = () => total() <= Math.max(max, hitMax() - name.length - 4);
   for (const i of idx(3)) { if (roomy()) break; const t = tinyOf(i); if (t && t.length < ch[i].length) ch[i] = t; }
   return ch.filter(Boolean).join(' ');   // ({o} só existe nos itens em português usados como reserva: o chamador troca pelo gênero, como no português)
@@ -309,7 +310,7 @@ export function itemWordsEn(it) {
   it = it || {};
   const pt = itemWords(it), raw = it.n || it.N;
   const en = (it.en && it.en.n ? it.en : null) || (isLoc(raw) && tx(raw, 'en') ? { n: tx(raw, 'en'), pl: !!(it.en && it.en.pl) } : null) || E.ITEM_EN[pt.N] || (warnEn('ITEM.' + pt.N), { n: pt.N });
-  const N = cap1(en.n), n = N.charAt(0).toLowerCase() + N.slice(1), pl = !!en.pl;
+  const N = en.N || cap1(en.n), n = en.N ? en.n : N.charAt(0).toLowerCase() + N.slice(1), pl = !!en.pl;   // (en.N: nome com maiúscula própria, ex. "French roll")
   const temp = COLD.test(pt.n) ? 'ice-cold' : HOT.test(pt.n) ? 'hot' : 'fresh';
   return { N, n, a: 'the ' + n, da: 'the ' + n, art: 'the', f: false, pl, end: '', icon: pt.icon, esse: (pl ? 'these ' : 'this ') + n, mine: 'mine', meu: 'my ' + n,
     temp, chegou: 'got here', ta: pl ? 'are' : 'is', is: pl ? 'are' : 'is', was: pl ? 'were' : 'was', it: pl ? 'they' : 'it', its: pl ? "they're" : "it's", ptN: pt.n };
@@ -334,7 +335,7 @@ const PICKUP_WHO_DEF = { gas: 'Gas station attendant', cafe: 'Caffè waiter', st
 const VEH_WORD = { bike: 'bicicleta', moto: 'moto', van: 'van', boat: 'lancha', lancha: 'lancha', bicicleta: 'bicicleta' };
 const vehWordOf = (job, opts) => VEH_WORD[opts.vehicle] || (job.level === 9 ? 'lancha' : job.level <= 2 ? 'bicicleta' : job.level <= 5 ? 'moto' : 'van');
 /** A palavra inglesa do veículo (o motor troca "van" por ela nas falas inglesas). */
-const VEH_EN = { bicicleta: 'bike', moto: 'scooter', van: 'van', lancha: 'boat', pickup: 'pickup', sled: 'sled', cart: 'carriage' };
+const VEH_EN = { bicicleta: 'bike', moto: 'scooter', van: 'van', lancha: 'boat', pickup: 'truck', sled: 'sled', cart: 'carriage' };   // (caminhonete = "truck" no texto corrido: glossário 0.1)
 const vanTo = w => s => s.replace(/\b([Vv])an\b/g, (m, c) => (c === 'V' ? w.charAt(0).toUpperCase() + w.slice(1) : w));
 /** Reserva, se CARGO_SWAP_EN ainda não existir: "package" vira "letter"/"milk". */
 const SWAP_DEF_EN = {
@@ -660,7 +661,7 @@ export class Game {
     if (l === 'en') return { i: o.i, icon: o.item.icon || '', item: itemWordsEn(o.item).N, name: o.nameEn || o.name, clue: `${refEn(o.h).a} with ${phraseEn(o.clue)}`, pending: this.pending, total: L.orders.length };
     return { i: o.i, icon: o.item.icon || '', item: itemWords(o.item).N, name: o.name, clue: `${ref(o.h).a} com ${phrase(o.clue)}`, pending: this.pending, total: L.orders.length };
   }
-  /** Comanda do lote (para mostrar na retirada): ['🍕 Pizza — para Dona Cida', …] (inglês: '🍕 Pizza — for Ms. Cida'). */
+  /** Comanda do lote (para mostrar na retirada): ['🍕 Pizza — para Dona Cida', …] (inglês: '🍕 Pizza — for Miss Cida'). */
   comanda(l = getLang()) {
     if (!this.lot) return [];
     return l === 'en' ? this.lot.orders.map(o => `${o.item.icon ? o.item.icon + ' ' : ''}${itemWordsEn(o.item).N} — for ${o.nameEn || o.name}`)
@@ -780,7 +781,7 @@ export class Game {
     if (l === 'en') {
       if (this.step === 0) return `Delivery for ${refEn(this.route[0]).a} with ${phraseEn(this.clues[0])}.`;
       const r = refEn(this.route[this.step]), p = phraseEn(this.clues[this.step]);
-      return this.hintByNarrator ? `(Maybe it's ${r.a} with ${p}…)` : `Resident's guess: ${r.a} with ${p}.`;
+      return this.hintByNarrator ? `(Maybe it's ${r.a} with ${p}…)` : `Resident's tip: ${r.a} with ${p}.`;
     }
     if (this.step === 0) return `Entrega para ${ref(this.route[0]).a} com ${phrase(this.clues[0])}.`;
     const r = ref(this.route[this.step]), p = phrase(this.clues[this.step]);
@@ -887,7 +888,8 @@ export class Game {
       return !w || Math.random() > REL_P[w] ? null : { alts: TALK.REL[w], en: mir(TALK.REL[w], dig(E.REL_EN, w), 'REL.' + w), pri: 2 };
     };
     const tplE = (k, I) => getE(k).map(f => { const s0 = callE(f, [I.p, I.r], [I.pE, I.rE]); return WE ? WE(s0) : s0; });
-    const tpl = W ? (k, I) => ({ alts: get(k).map(f => W(f(I.p, I.r))), en: tplE(k, I), pri: 0 }) : (k, I) => ({ alts: get(k).map(f => f(I.p, I.r)), en: tplE(k, I), pri: 0 });
+    const bareE = I => `${I.rE.A} with ${I.pE}.`;   // (inglês, último recurso do fitEn: só a informação, quando nem o modelo mais curto cabe)
+    const tpl = W ? (k, I) => ({ alts: get(k).map(f => W(f(I.p, I.r))), en: tplE(k, I), pri: 0, bareEn: bareE(I) }) : (k, I) => ({ alts: get(k).map(f => f(I.p, I.r)), en: tplE(k, I), pri: 0, bareEn: bareE(I) });
     const aF = { alts: actFirst, en: actFirstE, pri: 1 }, aB = { alts: actBack, en: actBackE, pri: 1 }, aO = { alts: actOk, en: actOkE, pri: 1 };
     let kind = 'nohint';
     // seta da DICA nesta casa: o comentário vem primeiro e toma o lugar da reação de quem atende (o que estava fazendo);

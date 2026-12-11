@@ -74,7 +74,7 @@ const LINES = {
 // inglês: as mesmas chaves, na mesma ordem e com o mesmo número de falas (o índice sorteado vale para os dois idiomas).
 // Voz do burgo: inglês simples, levemente antigo (como as falas das entregas do Medieval), sem rebuscar.
 const LINES_EN = {
-  food: ['Bread, apples, and cheese from the hills! All fresh today.', 'Should the wind ever stop, I\'ll set the fruit straight again.', 'These apples came from the mill orchard. Sweet as honey.',
+  food: ['Bread, apples, and cheese from the hills! All fresh today.', 'If the wind ever settles, I\'ll set the fruit out again.', 'These apples came from the mill orchard. Sweet as honey.',
     'The cheese is gone before noon. Always.', 'A child ran off with an apple unpaid. I let it be: \'twas the ugliest one.'],
   cloth: ['This blue was dyed with flowers of the field.', 'Mind how you pass: I\'ve only just folded it all.', 'Good cloth outlasts many a winter.',
     'Yesterday\'s rain soaked two bolts. They\'re drying within.', 'Everyone asks after the red. No one buys the red.'],
@@ -82,8 +82,8 @@ const LINES_EN = {
     'Sold three hammers today and not a single pot. A strange week.'],
   buyer: ['I promised to have this basket home before the midday meal.', 'I\'ve yet to buy the cheese. Nearly forgot!', 'The bread here is the finest in town.',
     'My list has five things on it, and I recall but three.', 'If I come home without the eggs, I needn\'t come home at all.'],
-  sweeper: ['Pray it holds off raining till I\'ve brought the washing in.', 'What leaves the wind brings, the broom takes away.', 'I like the front of my house well swept.',
-    'I sweep at morning, I sweep at evening. The street never helps.', 'This broom was my grandmother\'s. It still sweeps better than the new ones.'],
+  sweeper: ['Pray the rain holds off till I\'ve brought the washing in.', 'What leaves the wind brings, the broom takes away.', 'I like the front of my house well swept.',
+    'I sweep in the morning, I sweep at dusk. The street never helps.', 'This broom was my grandmother\'s. It still sweeps better than the new ones.'],
   water: ['The fountain\'s water is the freshest in town.', 'A full bucket is heavy, but it does the arms good.', 'Soup tonight. That takes plenty of water!',
     'My third trip already. The big pot drinks deep.'],
   chat: ['Have you heard? The miller\'s daughter weds in the spring.', 'We\'re only catching up on the news.', 'They say there\'s to be a feast at the castle come month\'s end.',
@@ -96,7 +96,7 @@ const LINES_EN = {
     'The birds eat the seeds before they ever sprout.'],
   guard: ['All quiet at the gate. Just as I like it.', 'Mind the carts on the climb.', 'Good day! Deliveries are always welcome in town.',
     'Your horse came through the gate with its head held high. A fine animal.', 'My spear is cleaner than my boots.'],
-  guard2: ['The castle is peaceful today.', 'From up here you can see every roof in town.', 'None enter without word. Not even the hens.',
+  guard2: ['The castle is peaceful today.', 'From up here you can see every roof in town.', 'None enter unannounced. Not even the hens.',
     'The guard changes only at sundown. A long while yet.'],
   baker: ['The flour came early today. Thank heavens.', 'The oven\'s been hot since before the rooster crowed.', 'Smell that! The next batch is nearly out.',
     'Burnt bread I give to the birds. They never complain.'],
@@ -108,7 +108,7 @@ const LINES_EN = {
     'Someone left a hat here yesterday. No one has come for it.'],
   child: ['Tag! You\'re it!', 'We\'re playing tag around the fountain!', 'When I grow up, I\'ll be a castle guard!',
     'May I pet your horse? What\'s its name?'],
-  walker: ['I\'m off to visit my sister. She lives close by.', 'What a grey day! But the town is lively.', 'Seen the castle up close? It\'s worth the climb.',
+  walker: ['I\'m off to visit my sister. She lives close by.', 'What a gray day! But the town is lively.', 'Seen the castle up close? It\'s worth the climb.',
     'I forgot where I was going. I\'ll keep walking till I remember.'],
   browser: ['Just looking. Everything here is so lovely!', 'I came to see if any new cloth had arrived.', 'I love the sound of the fountain.',
     'If I buy one more basket, it won\'t fit in the house.'],

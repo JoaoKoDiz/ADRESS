@@ -3,6 +3,7 @@
 // Coordenadas locais: origem no canto noroeste do lote da esquerda; frente para o sul (+Z), como as casas.
 import * as THREE from 'three';
 import { mat, box, cyl, sphere, cone, at, dynamic, bakeStatic, textTexture, mergePlain } from './kit.js';
+import { signTexture, loc } from './signText.js';   // placas em dois idiomas
 import { buildFigure, figureItem, animatePerson, reach } from './resident.js';
 import { LOT, WALK, GAS_W, GAS_CANOPY, GAS_ISLANDS } from '../layout.js';
 
@@ -14,7 +15,7 @@ function textMesh(text, w, h, bg, fg, px) {
   // canvas no dobro da resolução e letra limitada à altura da placa (antes o acento de "CONVENIÊNCIA" era cortado)
   const cw = 1024, ch = Math.round(cw * h / w), fs = Math.min(px * 2, Math.round(ch * 0.78));
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ map: textTexture(text, { width: cw, height: ch, bg, fg, font: `bold ${fs}px "Trebuchet MS", sans-serif` }), roughness: 0.8 }));
+    new THREE.MeshStandardMaterial({ map: signTexture(text, { width: cw, height: ch, bg, fg, font: `bold ${fs}px "Trebuchet MS", sans-serif` }), roughness: 0.8 }));
   return dynamic(m);                       // fora do merge (precisa das coordenadas de textura)
 }
 
@@ -52,7 +53,7 @@ export function buildGasStation() {
   canopy.add(at(box(cw + 0.1, 0.5, cd + 0.1, RED), cx, G + 4.6, cz));                     // faixa vermelha
   for (let i = 0; i < 6; i++) canopy.add(at(box(0.9, 0.05, 0.9, '#fff7c2', { emissive: '#fff0a0', emissiveIntensity: 0.5 }),
     cx - 7.5 + i * 3, G + 4.33, cz));                                                     // luzes embaixo
-  const posto = textMesh('POSTO', 7, 0.55, RED, '#ffffff', 70);
+  const posto = textMesh(loc('POSTO', 'GAS'), 7, 0.55, RED, '#ffffff', 70);
   posto.position.set(cx, G + 4.6, cz + cd / 2 + 0.1);                                   // (4 cm à frente da faixa vermelha)
   canopy.add(posto);
   const canopyMats = [];
@@ -126,12 +127,12 @@ export function buildGasStation() {
   root.add(at(box(1.42, 0.34, 0.08, '#c9ced6'), 10.9, G + 0.17, FZ + 0.07));   // chapa embaixo (à frente e acima do rodapé)
   root.add(at(box(0.06, 0.62, 0.05, '#c9ced6'), 11.42, G + 1.2, FZ + 0.115));  // puxador
   root.add(at(box(1.5, 0.36, 0.06, '#2e3036'), 10.9, G + 2.68, FZ + 0.03));    // placa "ABERTO 24H" sobre a porta
-  const aberto = textMesh('ABERTO 24H', 1.36, 0.28, '#fbf7ee', '#c8312a', 46);
+  const aberto = textMesh(loc('ABERTO 24H', 'OPEN 24H'), 1.36, 0.28, '#fbf7ee', '#c8312a', 46);
   aberto.position.set(10.9, G + 2.68, FZ + 0.1); root.add(aberto);
-  const promo = textMesh('CAFÉ R$ 3', 0.95, 0.62, '#ffd23a', '#3a2a1a', 64);   // cartaz na parede, à esquerda da vitrine
+  const promo = textMesh(loc('CAFÉ R$ 3', 'COFFEE $3'), 0.95, 0.62, '#ffd23a', '#3a2a1a', 64);   // cartaz na parede, à esquerda da vitrine
   promo.position.set(2.6, G + 1.5, FZ + 0.04); root.add(promo);
   root.add(at(box(0.5, 0.18, 0.3, '#fff1bf', { emissive: '#ffe9a0', emissiveIntensity: 0.6 }), 12.35, G + 2.5, 6.42));   // luminária ao lado da porta
-  const loja = textMesh('CONVENIÊNCIA', 6, 0.55, '#3c9d55', '#ffffff', 56);
+  const loja = textMesh(loc('CONVENIÊNCIA', 'CONVENIENCE'), 6, 0.55, '#3c9d55', '#ffffff', 56);
   loja.position.set(7.5, G + 3.25, 6.45);                                 // (4 cm à frente da faixa do teto, que acaba em 6,40)
   root.add(loja);
 
@@ -139,10 +140,10 @@ export function buildGasStation() {
   const tx = W - 3, tz = LOT - 2.2;
   root.add(at(box(0.6, 6.4, 0.5, DARK), tx, G + 3.2, tz - 0.3));                          // suporte ATRÁS da placa (não cobre o texto da frente)
   root.add(at(box(3.0, 3.6, 0.4, RED), tx, G + 5.4, tz));
-  const precos = textMesh('GASOLINA  5,99', 2.6, 0.6, '#1d1d1f', '#ffd23a', 60);
+  const precos = textMesh(loc('GASOLINA  5,99', 'GAS  5.99'), 2.6, 0.6, '#1d1d1f', '#ffd23a', 60);
   precos.position.set(tx, G + 5.0, tz + 0.24);
   root.add(precos);
-  const precos2 = textMesh('ETANOL  3,99', 2.6, 0.6, '#1d1d1f', '#7ee08a', 60);
+  const precos2 = textMesh(loc('ETANOL  3,99', 'ETHANOL 3.99'), 2.6, 0.6, '#1d1d1f', '#7ee08a', 60);
   precos2.position.set(tx, G + 4.2, tz + 0.24);
   root.add(precos2);
   const marca = textMesh('ADRESS', 2.6, 0.8, RED, '#ffffff', 90);

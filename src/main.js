@@ -1948,7 +1948,7 @@ const GUIDE_LABEL = loc('ORIENTAÇÃO DO JOGO', 'GAME TIP');
 const K_LAST = loc(['Pelo visto, vou ter que me mudar para ', { b: 'o topo de um prédio alto' }, '. Quem sabe assim vocês finalmente me enxergam.'],
   ["Looks like I'll have to move to ", { b: 'the top of a tall building' }, '. Maybe then you people will finally see me.']);
 const K_LINES = [
-  loc(['Ah! Finalmente uma encomenda que é minha mesmo!'], ["Oh! Finally, a package that's actually mine!"]),
+  loc(['Ah! Finalmente uma encomenda que é minha mesmo!'], ["Oh! Finally, a parcel that's actually mine!"]),
   loc(['Já recebi tanta coisa que não pedi que comecei a conferir se o nome na porta ainda era o meu.'], ["I've gotten so much stuff I never ordered that I started checking if the name on the door was still mine."]),
   loc(['Mas me diga: foi tão difícil assim encontrar esta casa?'], ['But tell me: was this house really that hard to find?']),
   K_LAST,
@@ -2024,7 +2024,7 @@ function nearLounger() {
 const ROOF_LINES = [
   loc(['Você veio mesmo até aqui… Não faltou ', { b: 'determinação' }, ', hein?'], ["You really came all the way up here… You sure don't lack ", { b: 'determination' }, ', huh?']),
   loc(['Dessa vez, parece que a entrega foi a sua presença.'], ['This time, it looks like the delivery was you.']),
-  loc(['Ou talvez você tenha vindo por vontade própria, sem nenhuma encomenda como desculpa.'], ['Or maybe you came on your own, without a package as an excuse.']),
+  loc(['Ou talvez você tenha vindo por vontade própria, sem nenhuma encomenda como desculpa.'], ['Or maybe you came on your own, without a parcel as an excuse.']),
   loc(['Seja como for, acho que nossas conversas já despertaram sua curiosidade.'], ['Either way, I think our little talks have made you curious.']),
   loc(['Se quiser continuar, procure por mim num lugar onde o tempo parece andar mais devagar, além do bairro onde nos conhecemos.'],
     ['If you want to keep going, look for me in a place where time seems to move more slowly, beyond the neighborhood where we met.']),
@@ -2612,7 +2612,7 @@ const CHURCH2_LINES = [
 ];
 const CHURCH_LINES = [
   loc(['Você encontrou o caminho.'], ['You found your way here.']),
-  loc(['Dessa vez, ', P, 'não tenho nenhuma encomenda esperando. ', P, 'Pode descansar um pouco.'], ['This time, ', P, "I don't have a package waiting for you. ", P, 'You can rest for a while.']),
+  loc(['Dessa vez, ', P, 'não tenho nenhuma encomenda esperando. ', P, 'Pode descansar um pouco.'], ['This time, ', P, "I don't have a parcel waiting for you. ", P, 'You can rest for a while.']),
   loc(['É curioso… ', P, 'Trabalhando com entregas, ', P, 'você passa o dia tentando chegar ao lugar certo.'], ["It's funny… ", P, 'When you work in deliveries, ', P, 'you spend all day trying to reach the right place.']),
   loc(['Mas chegar ao lugar certo ', P, 'não significa muito se, ', P, 'pelo caminho, ', P, 'você deixa para trás aquilo em que acredita.'],
     ['But reaching the right place ', P, "doesn't mean much if, ", P, 'along the way, ', P, 'you leave behind the things you believe in.']),
@@ -2621,7 +2621,7 @@ const CHURCH_LINES = [
   loc(['É nessas horas que suas escolhas mostram quem você é. ', P, 'Mesmo quando ninguém está olhando.'], ['Those are the moments when your choices show who you are. ', P, 'Even when no one is watching.']),
   loc(['Você não precisa ficar aqui para provar nada. ', P, 'Há coisas esperando por você lá fora.'], ["You don't have to stay here to prove anything. ", P, 'There are things waiting for you out there.']),
   loc(['Vá. ', P, 'Só não deixe que a pressa escolha por você.'], ['Go. ', P, "Just don't let the rush do the choosing for you."]),
-  loc(['E, ', P, 'quando voltar, ', P, 'não precisa trazer nenhuma encomenda. ', P, 'Sua presença já basta.'], ['And ', P, 'when you come back, ', P, "you don't need to bring any package. ", P, 'Your presence is enough.']),
+  loc(['E, ', P, 'quando voltar, ', P, 'não precisa trazer nenhuma encomenda. ', P, 'Sua presença já basta.'], ['And ', P, 'when you come back, ', P, "you don't need to bring any parcel. ", P, 'Your presence is enough.']),
 ];
 // olhares do K no banco (a pose de antes olha para o altar; 'p' = o jogador no corredor; 'door' = a saída). Nas pausas [...]
 // (think) ele pensa: os olhos descem ou voltam para a frente. kTalk em models/reader.js.
@@ -3110,9 +3110,9 @@ const IPE_YELLOW = '#F2C21B', IPE_BLUE = '#1F4E8C';
 const KEY_LINES = [
   loc(['Bom dia! Você deve ser o carteiro novo. Eu sou o Seu Jair, supervisor do ', { b: 'Correio Ipê' }, '.'],
     ["Good morning! You must be the new mail carrier. I'm Mr. Jair, supervisor at ", { b: 'Ipê Post' }, '.']),
-  loc(['Bem-vindo à equipe! Por aqui, as encomendas já não cabem na bag de uma moto.'], ["Welcome to the team! Around here, the packages don't fit in a scooter bag anymore."]),
+  loc(['Bem-vindo à equipe! Por aqui, as encomendas já não cabem na bag de uma moto.'], ["Welcome to the team! Around here, the parcels don't fit in a scooter bag anymore."]),
   loc(['Por isso, esta é a sua primeira ', { b: 'van ADRESS' }, '. Já deixamos tudo do seu jeito.'], ["That's why this is your very first ", { b: 'ADRESS van' }, ". We've already set it up just the way you like it."]),
-  loc(['Aqui está a chave. Boas entregas!'], ["Here's the key. Happy delivering!"]),
+  loc(['Aqui está a chave. Boas entregas!'], ['Here are the keys. Happy delivering!']),
 ];
 let keyScene = null;      // { phase: 'talk' | 'give' | 'done', t, give (s desde o início da entrega), cam: { pos, look }, flown }
 let keyWheel = false;     // falas encerradas: a pé ao lado da van, falta "Assumir o volante" (cronômetro e DICA esperam)
@@ -3403,7 +3403,7 @@ function update(dt, t) {
       if (nearPick && actionLock <= 0 && input.action()) { startPointPickup(false); break; }
       if (gameMode === 'career' && game.job && game.job.foot && !game.lot && Math.abs(van.speed) <= DELIVERY_MAX_SPEED && footHint <= 0) {   // "Pela escadaria": a última entrega é a pé
         const p = doorPoint(game.slotOf[game.recipient]);
-        if (Math.hypot(van.x - p.x, van.z - p.z) < DELIVERY_RADIUS) { fuelMsg = loc('Esta encomenda vai pela escadaria: desça (L) e leve a pé até a porta.', 'This package goes up the stairs: get out (L) and carry it to the door on foot.'); fuelMsgT = 3.5; footHint = 8; }
+        if (Math.hypot(van.x - p.x, van.z - p.z) < DELIVERY_RADIUS) { fuelMsg = loc('Esta encomenda vai pela escadaria: desça (L) e leve a pé até a porta.', 'This parcel goes up the stairs: get out (L) and carry it to the door on foot.'); fuelMsgT = 3.5; footHint = 8; }
       }
       footHint = Math.max(0, footHint - dt);
       nearPump = nearHouse < 0 && !nearPick && !heli.flying && atPump();

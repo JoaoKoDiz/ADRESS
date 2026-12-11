@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { ROAD, GRID, ENTRANCE, GAS_LIST, HOUSE_SLOTS, roadCenter, SOLIDS } from './layout.js';
 import { mat, box, cyl, cone, sphere, at, dynamic, bakeStatic, textTexture } from './models/kit.js';
+import { signTexture, loc } from './models/signText.js';   // placas em dois idiomas
 import { buildFigure, figureItem, animatePerson, reach } from './models/resident.js';
 
 // Pisca-pisca dos cavaletes e o alerta dos caminhões: dois materiais que se alternam (atualizados no desenho, sem laço próprio).
@@ -248,7 +249,7 @@ function buildBarrier(stripes) {
   // placa OBRAS no meio, dos dois lados
   st.add(at(box(0.08, 0.5, 0.08, '#2e3036'), 0, 1.55, 0));
   st.add(at(box(1.5, 0.56, 0.06, '#2e3036'), 0, 1.98, 0));
-  const plate = textTexture('OBRAS', { width: 256, height: 96, bg: '#ff8a1a', fg: '#1b1b1b', font: 'bold 64px "Trebuchet MS", sans-serif' });
+  const plate = signTexture(loc('OBRAS', 'ROAD WORK'), { width: 256, height: 96, bg: '#ff8a1a', fg: '#1b1b1b', font: 'bold 64px "Trebuchet MS", sans-serif' });
   const pm = new THREE.MeshStandardMaterial({ map: plate, roughness: 0.7 });
   for (const r of [0, Math.PI]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.48), pm); p.position.set(0, 1.98, r ? -0.06 : 0.06); p.rotation.y = r; st.add(p); }   // (3 cm à frente da placa)
   st.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -337,7 +338,7 @@ function buildTruck() {
   for (const [x, y, z] of inside) { const m = new THREE.Mesh(bGeo, bMat); m.position.set(x, 1.14 + y + 0.25, z); m.rotation.y = (x * 7 + z * 3) % 0.2; m.scale.setScalar(BOXS); st.add(m); }
   st.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   bakeStatic(st); g.add(st);
-  const plateT = textTexture('FRETES', { width: 256, height: 96, bg: '#fbf7ee', fg: '#2f3236', font: 'bold 60px "Trebuchet MS", sans-serif' });
+  const plateT = signTexture(loc('FRETES', 'MOVERS'), { width: 256, height: 96, bg: '#fbf7ee', fg: '#2f3236', font: 'bold 60px "Trebuchet MS", sans-serif' });
   const pm = new THREE.MeshStandardMaterial({ map: plateT, roughness: 0.8 });
   for (const zz of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.95), pm); p.position.set(-0.9, 2.7, zz * 1.34); p.rotation.y = zz > 0 ? 0 : Math.PI; g.add(p); }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -479,7 +480,7 @@ function buildHole() {
   }
   // cavalete pequeno de aviso numa ponta
   for (const s of [-1, 1]) g.add(at(box(0.1, 1.2, 0.1, '#2e3036'), 3.9 + s * 0.5, 0.58, -0.6, 0.25, 0, 0));
-  const plate = textTexture('BURACO', { width: 256, height: 96, bg: '#ffc61a', fg: '#1b1b1b', font: 'bold 56px "Trebuchet MS", sans-serif' });
+  const plate = signTexture(loc('BURACO', 'POTHOLE'), { width: 256, height: 96, bg: '#ffc61a', fg: '#1b1b1b', font: 'bold 56px "Trebuchet MS", sans-serif' });
   const pm = new THREE.MeshStandardMaterial({ map: plate, roughness: 0.7 });
   for (const r of [0, Math.PI]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.5), pm); p.position.set(3.9, 1.05, r ? -0.69 : -0.51); p.rotation.y = r; g.add(p); }
   g.add(at(box(1.46, 0.55, 0.1, '#2e3036'), 3.9, 1.05, -0.6));

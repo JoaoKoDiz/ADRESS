@@ -3,6 +3,9 @@
 // Lote centrado na origem, frente em +z (z = 8,6), como as casas do Jardins.
 import * as THREE from 'three';
 import { box, cyl, sphere, at, mat, textTexture, bakeStatic, vcMerge } from './kit.js';
+import { signTexture, loc } from './signText.js';   // letreiros em dois idiomas
+// rótulos das lojas do Modernista (data.js MDS) em inglês
+const MDS_LABEL_EN = { 'CAFÉ': 'CAFÉ', PADARIA: 'BAKERY', FLORES: 'FLOWERS', LIVROS: 'BOOKS', 'ÓTICA': 'OPTICIAN', MERCADO: 'MARKET' };
 import { MDH_COL } from '../data.js';
 import { MODERN } from '../modernPlan.js';
 import { autumnTree } from './forest.js';
@@ -102,7 +105,7 @@ function buildModernShop(g, P, h, fac, win, G) {
   win(-6.2, -1.0, 0.2, 3.0, fz + 0.04); win(1.0, 6.2, 0.2, 3.0, fz + 0.04);
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.08), glassMat()); door.position.set(0, G + 1.3, fz + 0.05); g.add(door);
   P(box(13.4, 0.7, 0.12, h.accent), 0, G + 3.55, fz + 0.08);
-  const tex = textTexture(h.label, { width: 512, height: 128, bg: h.accent, fg: '#ffffff' });
+  const tex = signTexture(loc(h.label, MDS_LABEL_EN[h.label] || h.label), { width: 512, height: 128, bg: h.accent, fg: '#ffffff' });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshLambertMaterial({ map: tex })); sign.position.set(0, G + 4.9, fz + 0.4); g.add(sign);
   P(box(4.6, 1.2, 0.1, h.accent), 0, G + 4.9, fz + 0.33);
   P(box(15.6, 0.05, 5.4, '#bdbab2'), 0, 0.15, 5.8);                                     // estacionamento na frente
@@ -249,7 +252,7 @@ function buildCondoWall(add, V) {
   add(box(bw - 1.0, 1.1, 0.08, GLASS, { roughness: 0.2, metalness: 0.15, emissive: '#2a4a6a', emissiveIntensity: 0.18 }), bx, 1.75, B.z0 - 0.02);  // janela para a entrada
   add(box(1.0, 2.1, 0.08, '#2b2d33'), bx + 0.8, 1.05, B.z1 + 0.02);                  // porta (fundos)
   add(box(0.5, 0.06, bd - 1.2, CONC), B.x0 - 0.3, 1.18, bz);                          // balcão da janela
-  const tex = textTexture('RESIDENCIAL MODERNISTA', { width: 1024, height: 128, bg: '#2b2d33', fg: '#f4f3ef', font: 'bold 70px "Trebuchet MS", sans-serif' });
+  const tex = signTexture(loc('RESIDENCIAL MODERNISTA', 'MODERNIST RESIDENCES'), { width: 1024, height: 128, bg: '#2b2d33', fg: '#f4f3ef', font: 'bold 70px "Trebuchet MS", sans-serif' });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.125), new THREE.MeshBasicMaterial({ map: tex }));
   const wz = V.walls[0].z0;                                                           // face de fora do muro norte (quem chega vê)
   add(sign, G.x0 - 7.0, 1.55, wz - 0.03, 0, Math.PI, 0);

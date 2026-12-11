@@ -2,7 +2,8 @@
 // e balançando bem de leve. Não liga para entregas (main.js não mostra morador na porta; as falas são do narrador).
 // Estilo low-poly (sombreamento chapado), como a referência. Frente do personagem/cadeira = +X local.
 import * as THREE from 'three';
-import { mesh, mat, at, box, sphere, cone, dynamic } from './kit.js';
+import { mesh, mat, at, box, sphere, cone, dynamic, relangTexture } from './kit.js';
+import { L } from '../i18n.js';
 import { limb, torsoS, mitten, bigShoe, buildGlasses } from './driver.js';
 import { createGait } from '../gait.js';
 
@@ -18,13 +19,18 @@ const lowBall = (r, m, sx = 1, sy = 1, sz = 1) => { const o = mesh(new THREE.Sph
 /** Jornal: textura de capa (manchete, foto, colunas) e de miolo (só colunas). */
 function paperTexture(front) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 280;
+  drawPaper(cv, front);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return front ? relangTexture(t, c => drawPaper(c, true)) : t;     // (a capa redesenha na troca de idioma)
+}
+function drawPaper(cv, front) {
   const g = cv.getContext('2d');
   g.fillStyle = '#efece2'; g.fillRect(0, 0, 256, 280);
   g.fillStyle = '#9a978d';
   let y = 14;
   if (front) {
     g.fillStyle = '#222'; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center';
-    g.fillText('DIÁRIO', 128, 40); g.font = 'bold 15px Georgia, serif'; g.fillText('DA VILA ADRESS', 128, 60);
+    g.fillText(L('DIÁRIO', 'GAZETTE'), 128, 40); g.font = 'bold 15px Georgia, serif'; g.fillText(L('DA VILA ADRESS', 'ADRESSVILLE'), 128, 60);
     g.fillRect(14, 70, 228, 3);
     g.fillStyle = '#7d8a96'; g.fillRect(16, 84, 104, 70);           // foto
     g.fillStyle = '#9a978d';
@@ -32,8 +38,6 @@ function paperTexture(front) {
     y = 168;
   }
   for (; y < 266; y += 12) for (const x of [16, 134]) g.fillRect(x, y, 104 - ((y / 12) % 4) * 9, 6);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
 }
 let paperMats = null;
 const getPaperMats = () => paperMats || (paperMats = {

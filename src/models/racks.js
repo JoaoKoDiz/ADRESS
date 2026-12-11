@@ -2,7 +2,8 @@
 // (a mini van da "Van dentro da van" usa a pintura e o detalhe da própria van: buildRack(i, { paint, detail })).
 // Coordenadas no espaço do corpo da van (frente = +X); a carga fica sobre os trilhos do teto (y ≈ 2,47, x de −2,2 a 0,5, z de −0,85 a 0,85).
 import * as THREE from 'three';
-import { box, cyl, sphere, cone, torus, at, group, dynamic, textTexture, mesh } from './kit.js';
+import { box, cyl, sphere, cone, torus, at, group, dynamic, mesh } from './kit.js';
+import { L, loc, tx, isLoc, onLangWeak } from '../i18n.js';
 import { PAINT } from './paint.js';
 
 const Y = 2.30;                                    // teto da van (topo da chapa creme): todas as cargas encostam aqui
@@ -65,10 +66,21 @@ function led(color, f, p, th = 0) {
   return sphere(0.035, m, 8, 6);
 }
 
-/** Etiqueta (plano com texto). Fica fora do merge (precisa das UVs). */
+/** Etiqueta (plano com texto). Fica fora do merge (precisa das UVs). text pode ser loc(pt, en): redesenhada na troca de idioma;
+ *  em inglês, uma palavra mais comprida que a etiqueta é condensada na largura (o português sai exatamente como antes). */
 function label(text, w, h, bg, fg, px) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ map: textTexture(text, { width: 256, height: Math.round(256 * h / w), bg, fg, font: `bold ${px}px "Trebuchet MS", sans-serif` }), roughness: 0.8 }));
+  const W = 256, H = Math.round(256 * h / w);
+  const draw = cv => {
+    const x = cv.getContext('2d'), str = String(tx(text));
+    x.clearRect(0, 0, W, H); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = fg; x.font = `bold ${px}px "Trebuchet MS", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const k = L(1, Math.min(1, (W * 0.94) / x.measureText(str).width));
+    x.save(); x.translate(W / 2, H / 2 + 4); x.scale(k, 1); x.fillText(str, 0, 0); x.restore();
+  };
+  const c = document.createElement('canvas'); c.width = W; c.height = H; draw(c);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (isLoc(text)) onLangWeak(t, tt => { draw(tt.image); tt.needsUpdate = true; });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
   return dynamic(m);
 }
 
@@ -87,9 +99,9 @@ function crate(w, h, d) {
   const L2 = Math.hypot(d, h) * 0.9, a2 = Math.atan2(h, d);
   for (const sx of [-1, 1]) g.add(at(box(0.04, 0.07, L2, DARK), sx * (w / 2 + 0.02), h / 2, 0, sx * a2, 0, 0));    // e nas laterais
   // etiquetas e marcas de transporte
-  const f = label('FRÁGIL', Math.min(0.5, w * 0.6), 0.2, '#f4efe3', '#c0281e', 52); f.position.set(0, h * 0.72, d / 2 + 0.05); g.add(f);
+  const f = label(loc('FRÁGIL', 'FRAGILE'), Math.min(0.5, w * 0.6), 0.2, '#f4efe3', '#c0281e', 52); f.position.set(0, h * 0.72, d / 2 + 0.05); g.add(f);
   const t = label('↑ ↑', Math.min(0.45, w * 0.5), 0.24, '#f4efe3', '#2b2d33', 70); t.rotation.x = -Math.PI / 2; t.position.set(0, h + 0.005, 0); g.add(t);
-  const s = label('ESTE LADO', 0.5, 0.16, '#f4efe3', '#2b2d33', 44); s.rotation.y = Math.PI / 2; s.position.set(w / 2 + 0.05, h * 0.35, 0); g.add(s);
+  const s = label(loc('ESTE LADO', 'THIS SIDE'), 0.5, 0.16, '#f4efe3', '#2b2d33', 44); s.rotation.y = Math.PI / 2; s.position.set(w / 2 + 0.05, h * 0.35, 0); g.add(s);
   g.add(at(box(0.16, 0.1, 0.02, '#d8473a'), -w * 0.3, h * 0.35, d / 2 + 0.02));                                   // etiqueta de despacho
   return g;
 }
@@ -148,17 +160,17 @@ function toyBox(w, h, d, color, ribbon = '#ffffff') {
 }
 
 export const RACK_MODELS = [
-  { name: 'Caixas', desc: 'As caixas de entrega de sempre.',
+  { name: loc('Caixas', 'Boxes'), desc: loc('As caixas de entrega de sempre.', 'The usual delivery boxes.'),
     build() {
       const pkg = group(at(box(1.35, 0.62, 1.25, CARD), 0, 0.31, 0), at(box(1.37, 0.02, 0.24, TAPE), 0, 0.625, 0), at(box(0.24, 0.02, 1.27, TAPE), 0, 0.625, 0), at(box(1.37, 0.62, 0.24, TAPE), 0, 0.31, 0));
       const pkg2 = group(at(box(0.8, 0.5, 0.75, '#d9a066'), 0, 0.25, 0), at(box(0.82, 0.02, 0.18, TAPE), 0, 0.505, 0), at(box(0.82, 0.5, 0.18, TAPE), 0, 0.25, 0));
       return group(at(pkg, -1.25, Y, 0.05, 0, 0.12, 0), at(pkg2, -0.05, Y, -0.25, 0, -0.25, 0));
     } },
-  { name: 'Caixotes de madeira', desc: 'Embalagens reforçadas, com etiquetas e marcas de transporte.',
+  { name: loc('Caixotes de madeira', 'Crate Expectations'), desc: loc('Embalagens reforçadas, com etiquetas e marcas de transporte.', 'Sturdy crates with labels and shipping marks.'),
     build() {
       return group(at(crate(1.2, 0.75, 1.1), -1.45, Y, 0.02, 0, 0.08, 0), at(crate(0.85, 0.65, 0.85), -0.15, Y, -0.28, 0, -0.2, 0), at(crate(0.6, 0.45, 0.6), -1.5, Y + 0.75, 0.1, 0, 0.35, 0));
     } },
-  { name: 'Mudança', desc: 'Uma poltrona, um abajur e uma caixa com uma planta saindo.',
+  { name: loc('Mudança', 'Moving Day'), desc: loc('Uma poltrona, um abajur e uma caixa com uma planta saindo.', 'An armchair, a lamp and a box with a plant poking out.'),
     build() {
       const chair = group(
         at(box(0.9, 0.26, 0.85, '#9b3d2e'), 0, 0.24, 0), at(box(0.62, 0.14, 0.7, '#b34a38'), 0.06, 0.43, 0), at(box(0.18, 0.66, 0.85, '#9b3d2e'), -0.36, 0.6, 0),
@@ -173,7 +185,7 @@ export const RACK_MODELS = [
       }
       return group(at(chair, -1.45, Y, 0.08, 0, 0.18, 0), at(lamp, -0.75, Y + 0.31, 0.62, 0, 0.1, 0), at(plant, -0.05, Y, -0.22, 0, -0.15, 0));
     } },
-  { name: 'Eletrodoméstico', desc: 'Uma geladeira embalada, deitada e presa no teto.',
+  { name: loc('Eletrodoméstico', 'Chill Ride'), desc: loc('Uma geladeira embalada, deitada e presa no teto.', 'A boxed-up fridge, lying down and strapped on top.'),
     build() {
       const fr = group(at(box(1.95, 0.78, 0.82, '#f3f4f2'), 0, 0.39, 0));
       for (const sx of [-1, 1]) fr.add(at(box(0.12, 0.72, 0.78, '#e2e6ea'), sx * 0.99, 0.39, 0));       // cantoneiras de isopor
@@ -183,16 +195,16 @@ export const RACK_MODELS = [
         fr.add(at(box(0.14, 0.05, 0.1, '#2b2d33'), x, 0.82, 0.2));                                     // catraca
       }
       fr.add(at(box(0.5, 0.012, 0.22, '#f4efe3'), 0.1, 0.785, -0.22));
-      const l1 = label('GELADEIRA', 0.62, 0.2, '#f4efe3', '#2b2d33', 46); l1.rotation.x = -Math.PI / 2; l1.position.set(0.05, 0.792, -0.2); fr.add(l1);
-      const l2 = label('↑ ESTE LADO', 0.5, 0.16, '#f4efe3', '#c0281e', 40); l2.rotation.x = -Math.PI / 2; l2.position.set(-0.62, 0.792, 0.16); fr.add(l2);
+      const l1 = label(loc('GELADEIRA', 'FRIDGE'), 0.62, 0.2, '#f4efe3', '#2b2d33', 46); l1.rotation.x = -Math.PI / 2; l1.position.set(0.05, 0.792, -0.2); fr.add(l1);
+      const l2 = label(loc('↑ ESTE LADO', '↑ THIS SIDE'), 0.5, 0.16, '#f4efe3', '#c0281e', 40); l2.rotation.x = -Math.PI / 2; l2.position.set(-0.62, 0.792, 0.16); fr.add(l2);
       return group(at(fr, -0.9, Y, 0, 0, 0.04, 0));
     } },
-  { name: 'Carga toda remendada', desc: 'Caixas amassadas, cobertas por quantidades exageradas de fita adesiva.',
+  { name: loc('Carga toda remendada', 'Mostly Tape'), desc: loc('Caixas amassadas, cobertas por quantidades exageradas de fita adesiva.', 'Dented boxes under an absurd amount of tape.'),
     build() {
       return group(at(patchedBox(1.25, 0.62, 1.1, 11), -1.4, Y, 0.0, 0, 0.1, 0), at(patchedBox(0.85, 0.56, 0.8, 23), -0.25, Y, -0.25, 0, -0.3, 0),
         at(patchedBox(0.6, 0.42, 0.6, 37), -1.35, Y + 0.62, 0.05, -0.1, 0.4, 0.12));
     } },
-  { name: 'Pneus novos', desc: 'Quatro pneus espalhados pelo teto, alguns ainda parcialmente empilhados.',
+  { name: loc('Pneus novos', 'Fresh Treads'), desc: loc('Quatro pneus espalhados pelo teto, alguns ainda parcialmente empilhados.', 'Four tires scattered across the roof, some still half-stacked.'),
     build() {
       const tire = (x, y, z, rx = Math.PI / 2, rz = 0) => group(at(torus(0.33, 0.17, '#1f2023', 10, 24), x, y, z, rx, 0, rz), at(torus(0.38, 0.022, '#e9e6df', 6, 24), x, y + 0.165 * Math.cos(rx - Math.PI / 2), z, rx, 0, rz));
       return group(
@@ -200,13 +212,13 @@ export const RACK_MODELS = [
         tire(-0.75, Y + 0.17, -0.42),                                                                    // um deitado sozinho
         tire(-0.35, Y + 0.36, 0.22, Math.PI / 2 - 0.33, 0.05));                                          // e um escorado de lado, apoiado no teto e no vizinho
     } },
-  { name: 'Entrega de brinquedos', desc: 'Caixas coloridas, com um ursinho enorme espremido entre elas.',
+  { name: loc('Entrega de brinquedos', 'Bear Hug'), desc: loc('Caixas coloridas, com um ursinho enorme espremido entre elas.', 'Colorful boxes with a giant teddy bear squeezed between them.'),
     build() {
       return group(at(toyBox(0.7, 0.55, 0.7, '#e3262e'), -1.75, Y, -0.3, 0, 0.1, 0), at(toyBox(0.7, 0.7, 0.7, '#3a78d4'), -1.7, Y, 0.45, 0, -0.1, 0),
         at(toyBox(0.62, 0.5, 0.7, '#efbf2a'), 0.05, Y, -0.38, 0, -0.15, 0), at(toyBox(0.6, 0.62, 0.6, '#3c9d55'), 0.05, Y, 0.38, 0, 0.12, 0),
         at(toyBox(0.5, 0.4, 0.5, '#8a55c4'), -1.72, Y + 0.7, 0.45, 0, 0.5, 0.06), at(bear(), -0.85, Y, 0.02, 0, -0.1, 0));
     } },
-  { name: 'Jardim portátil', desc: 'Vasos de flores, folhagens e uma pequena árvore.',
+  { name: loc('Jardim portátil', 'Garden to Go'), desc: loc('Vasos de flores, folhagens e uma pequena árvore.', 'Flower pots, foliage and a little tree.'),
     build() {
       const g = group();
       const pot = (x, z, r, h) => {
@@ -236,14 +248,14 @@ export const RACK_MODELS = [
       leaves(-0.95, 0.0, 0.22, 0.26, '#4fa848');
       return g;
     } },
-  { name: 'Encomenda suspeita', desc: 'Uma caixa maior, única, marcada “NÃO ABRIR”, com dois olhos espiando por buracos.',
+  { name: loc('Encomenda suspeita', 'Suspicious Package'), desc: loc('Uma caixa maior, única, marcada “NÃO ABRIR”, com dois olhos espiando por buracos.', 'One big box marked “DON\'T OPEN”, with two eyes peeking through holes.'),
     build() {
       const b = group(at(box(1.5, 1.0, 1.25, '#a56a36'), 0, 0.5, 0));
       for (const x of [-0.45, 0.2]) b.add(at(box(0.1, 1.02, 1.27, '#e8d3a0'), x, 0.5, 0), at(box(0.1, 0.012, 1.27, '#e8d3a0'), x, 1.005, 0));    // fitas
       b.add(at(box(1.52, 0.012, 0.12, '#e8d3a0'), 0, 1.008, 0));
-      const top = label('NÃO ABRIR', 1.15, 0.42, '#f4efe3', '#c0281e', 40); top.rotation.x = -Math.PI / 2; top.position.set(-0.1, 1.012, 0.25); b.add(top);
-      const side = label('NÃO ABRIR', 0.95, 0.34, '#f4efe3', '#c0281e', 36); side.position.set(-0.1, 0.38, 0.635); b.add(side);
-      const side2 = label('NÃO ABRIR', 0.95, 0.34, '#f4efe3', '#c0281e', 36); side2.rotation.y = Math.PI; side2.position.set(0.1, 0.38, -0.635); b.add(side2);
+      const top = label(loc('NÃO ABRIR', 'DON\'T OPEN'), 1.15, 0.42, '#f4efe3', '#c0281e', 40); top.rotation.x = -Math.PI / 2; top.position.set(-0.1, 1.012, 0.25); b.add(top);
+      const side = label(loc('NÃO ABRIR', 'DON\'T OPEN'), 0.95, 0.34, '#f4efe3', '#c0281e', 36); side.position.set(-0.1, 0.38, 0.635); b.add(side);
+      const side2 = label(loc('NÃO ABRIR', 'DON\'T OPEN'), 0.95, 0.34, '#f4efe3', '#c0281e', 36); side2.rotation.y = Math.PI; side2.position.set(0.1, 0.38, -0.635); b.add(side2);
       const flat = (r, h, c, x, y, z) => at(cyl(r, r, h, c, 20), x, y, z, 0, 0, Math.PI / 2);           // disco fino com o eixo em X (visto de frente = 2D)
       for (const z of [-0.28, 0.28]) {                                                                 // dois furinhos na frente; os olhos são "desenhos" achatados lá dentro
         b.add(flat(0.19, 0.02, '#0a0a0a', 0.755, 0.68, z));                                            // o furo (escuro)
@@ -254,7 +266,7 @@ export const RACK_MODELS = [
       }
       return group(at(b, -0.85, Y, 0, 0, 0.04, 0));
     } },
-  { name: 'Excesso de encomendas', desc: 'Uma torre absurda de caixas, balançando nas curvas.',
+  { name: loc('Excesso de encomendas', 'Excess Baggage'), desc: loc('Uma torre absurda de caixas, balançando nas curvas.', 'An absurd tower of boxes, swaying on every curve.'),
     build() {
       const tower = dynamic(group());                                  // pivô na base: a van o balança nas curvas, freadas e arrancadas
       tower.name = 'sway';
@@ -270,7 +282,7 @@ export const RACK_MODELS = [
       tower.position.set(-1.0, Y, 0);
       return group(tower);
     } },
-  { name: 'Caixa pesada demais', desc: 'Uma caixinha minúscula que afunda visivelmente o teto da van.',
+  { name: loc('Caixa pesada demais', 'Heavier Than It Looks'), desc: loc('Uma caixinha minúscula que afunda visivelmente o teto da van.', 'A tiny box that visibly sinks the van roof.'),
     build() {
       const g = group(), floor = Y - 0.34;                                                              // fundo da cavidade
       g.add(at(box(0.28, 0.24, 0.28, CARD), -0.85, floor + 0.12, 0, 0, 0.5, 0), at(box(0.3, 0.012, 0.07, TAPE), -0.85, floor + 0.246, 0, 0, 0.5, 0));
@@ -279,7 +291,7 @@ export const RACK_MODELS = [
       g.userData.squat = 0.14;                                                                           // e afunda um pouco nas rodas
       return g;
     } },
-  { name: 'Equipamento científico', desc: 'Uma antena, uma mala metálica e aparelhos com luzes piscando.',
+  { name: loc('Equipamento científico', 'Handle with Science'), desc: loc('Uma antena, uma mala metálica e aparelhos com luzes piscando.', 'An antenna, a metal case and gadgets with blinking lights.'),
     build() {
       const g = group();
       // mala metálica
@@ -287,7 +299,7 @@ export const RACK_MODELS = [
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.add(at(box(0.09, 0.34, 0.09, '#6f757d'), sx * 0.5, 0.16, sz * 0.3));
       for (const x of [-0.25, 0.25]) c.add(at(box(0.1, 0.07, 0.04, '#e8c24a'), x, 0.2, 0.31));
       c.add(at(box(0.3, 0.04, 0.08, '#2b2d33'), 0, 0.34, 0));
-      const lb = label('AMOSTRAS', 0.4, 0.14, '#efbf2a', '#2b2d33', 40); lb.rotation.x = -Math.PI / 2; lb.position.set(0.15, 0.322, 0.1); c.add(lb);
+      const lb = label(loc('AMOSTRAS', 'SAMPLES'), 0.4, 0.14, '#efbf2a', '#2b2d33', 40); lb.rotation.x = -Math.PI / 2; lb.position.set(0.15, 0.322, 0.1); c.add(lb);
       g.add(at(c, -1.55, Y, 0.38, 0, 0.1, 0));
       // aparelhos com luzes piscando
       const dev = group(at(box(0.85, 0.28, 0.58, '#2b2d33'), 0, 0.14, 0), at(box(0.72, 0.24, 0.5, '#3a3f4a'), 0, 0.4, 0.02));
@@ -312,7 +324,7 @@ export const RACK_MODELS = [
       g.add(at(an, -0.05, Y + 0.045, 0.25));                                                              // pernas do tripé apoiadas no teto
       return g;
     } },
-  { name: 'Entrega medieval', desc: 'Um trono, um escudo e uma espada com etiquetas de destinatário.',
+  { name: loc('Entrega medieval', 'Ye Olde Delivery'), desc: loc('Um trono, um escudo e uma espada com etiquetas de destinatário.', 'A throne, a shield and a sword with address tags.'),
     build() {
       const GOLD = '#e8c24a', WOOD = '#6b4526', g = group();
       const th = group(
@@ -322,7 +334,7 @@ export const RACK_MODELS = [
         at(box(0.9, 0.04, 0.96, GOLD), 0, 0.46, 0), at(box(0.04, 1.25, 0.92, GOLD), -0.28, 0.95, 0));
       for (const z of [-0.4, 0, 0.4]) th.add(at(cone(0.12, 0.3, GOLD, 4), -0.36, 1.75, z), at(sphere(0.05, '#e3262e', 6, 4), -0.36, 1.93, z));   // pontas da coroa do encosto
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) th.add(at(box(0.1, 0.18, 0.1, WOOD), sx * 0.4, 0.09, sz * 0.4));
-      const tg = label('PARA: REI ARTUR', 0.42, 0.18, '#f4efe3', '#2b2d33', 28); tg.position.set(0.1, 0.62, 0.52); th.add(tg);
+      const tg = label(loc('PARA: REI ARTUR', 'TO: KING ARTHUR'), 0.42, 0.18, '#f4efe3', '#2b2d33', 28); tg.position.set(0.1, 0.62, 0.52); th.add(tg);
       g.add(at(th, -0.7, Y, 0.0, 0, 0, 0));                                                              // trono no meio do teto
       // escudo em pé, encostado no braço direito do trono (a borda de cima toca o braço)
       const sh = group(at(cyl(0.42, 0.42, 0.06, '#2e5fa8', 22), 0, 0.03, 0), at(cyl(0.45, 0.45, 0.04, GOLD, 22), 0, 0.02, 0),
@@ -335,19 +347,19 @@ export const RACK_MODELS = [
       // espada em pé, com o punho no teto e a lâmina escorada no encosto do trono
       const sw = group(at(sphere(0.06, GOLD, 8, 6), 0, 0, 0), at(cyl(0.032, 0.032, 0.3, '#5a2f16', 8), 0.18, 0, 0, 0, 0, Math.PI / 2), at(box(0.06, 0.05, 0.44, GOLD), 0.36, 0, 0),
         at(box(1.2, 0.025, 0.1, '#d9dde3'), 0.98, 0, 0), at(box(1.2, 0.012, 0.025, '#9aa1a9'), 0.98, 0.016, 0), at(cone(0.05, 0.2, '#d9dde3', 4), 1.68, 0, 0, 0, 0, -Math.PI / 2));
-      const t3 = label('DAMA GUINEVERE', 0.4, 0.13, '#f4efe3', '#2b2d33', 26); t3.rotation.x = -Math.PI / 2; t3.rotation.z = Math.PI / 2; t3.position.set(0.95, 0.02, 0); sw.add(t3);
+      const t3 = label(loc('DAMA GUINEVERE', 'LADY GUINEVERE'), 0.4, 0.13, '#f4efe3', '#2b2d33', 26); t3.rotation.x = -Math.PI / 2; t3.rotation.z = Math.PI / 2; t3.position.set(0.95, 0.02, 0); sw.add(t3);
       sw.rotation.z = Math.PI / 2 - 0.42; sw.rotation.y = -0.15;
       sw.position.set(-1.38, Y + 0.07, -0.25);
       g.add(sw);
       return g;
     } },
-  { name: 'Van dentro da van', desc: 'Uma miniatura da própria van sendo entregue, com suas próprias caixinhas no teto.',
+  { name: loc('Van dentro da van', 'Special Delivery: Another Van'), desc: loc('Uma miniatura da própria van sendo entregue, com suas próprias caixinhas no teto.', 'A tiny copy of the van itself being delivered, with its own little boxes on top.'),
     build() {
       const mv = miniVan();
       mv.scale.setScalar(0.4);
       return group(at(mv, -0.85, Y, 0, 0, 0, 0));
     } },
-  { name: 'Baú de tesouro', desc: 'Um baú antigo entreaberto, com moedas aparecendo.',
+  { name: loc('Baú de tesouro', 'Treasure Chest'), desc: loc('Um baú antigo entreaberto, com moedas aparecendo.', 'An old chest left ajar, coins peeking out.'),
     build() {
       const WOOD = '#6b4526', IRON = '#3a3d44', ch = group();
       const gold = new THREE.MeshStandardMaterial({ color: '#f1c93b', emissive: '#ffb400', emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.6, flatShading: true });
@@ -387,7 +399,7 @@ export const RACK_MODELS = [
       });
       return g;
     } },
-  { name: 'Encomenda alienígena', desc: 'Um objeto flutuando alguns centímetros acima do bagageiro, preso por cordas.',
+  { name: loc('Encomenda alienígena', 'Out-of-This-World Parcel'), desc: loc('Um objeto flutuando alguns centímetros acima do bagageiro, preso por cordas.', 'An object floating a few inches above the rack, held by ropes.'),
     build() {
       const g = group();
       const alien = dynamic(group());                                    // flutua e gira devagar
@@ -438,16 +450,18 @@ export const RACK_MODELS = [
       update(0); curAnims.push(update);
       return g;
     } },
-  { name: 'Desta vez, amarraram', desc: 'Um único envelope preso por quatro cintas enormes.',
+  { name: loc('Desta vez, amarraram', 'That\'s Not Going Anywhere'), desc: loc('Um único envelope preso por quatro cintas enormes.', 'A single envelope held down by four huge straps.'),
     build() { return strappedEnvelope(); } },
 ];
 
 // ---- "Desta vez, amarraram": um envelope pardo estufado, preso ao teto por quatro cintas de catraca exageradas ----
 const ENV = { x0: -2.04, x1: 0.28, hz: 0.72, t: 0.11, puff: 0.27 }, STRAPS = [-1.72, -1.15, -0.58, -0.02], STRAP_W = 0.3;
 let envTex = null, strapTex = null;
-function canvasT(w, h, draw) {
+function canvasT(w, h, draw, relang = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (relang) onLangWeak(t, tt => { const g = tt.image.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); tt.needsUpdate = true; });   // (carimbos: refeitos na troca de idioma)
+  return t;
 }
 /** Verso do envelope visto de cima (largura do canvas = lateral da van, altura = comprimento; a frente da van fica em cima). */
 function envelopeTexture() {
@@ -484,9 +498,9 @@ function envelopeTexture() {
       g.font = `900 ${px}px "Trebuchet MS", "DejaVu Sans", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const w = g.measureText(txt).width + 34; g.strokeRect(-w / 2, -px * 0.75, w, px * 1.5); g.fillText(txt, 0, 3); g.restore();
     };
-    stamp('NÃO DOBRAR', W * 0.5, H * 0.84, -0.12, '#c0281e', 60);
-    stamp('URGENTE', W * 0.32, H * 0.22, 0.16, '#24508f', 46);
-  });
+    stamp(L('NÃO DOBRAR', 'DO NOT BEND'), W * 0.5, H * 0.84, -0.12, '#c0281e', 60);
+    stamp(L('URGENTE', 'URGENT'), W * 0.32, H * 0.22, 0.16, '#24508f', 46);
+  }, true);
   return envTex;
 }
 function strapTexture() {

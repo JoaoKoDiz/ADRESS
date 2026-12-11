@@ -10,7 +10,10 @@ Arquivos: `src/logic.js` (motor), `src/data.js` (português, intocado), `src/i18
 - O português é sorteado **exatamente como antes** (mesmas chamadas de `Math.random`, na mesma ordem). O inglês **não sorteia
   nada**: usa o item de **mesmo índice** da tabela inglesa (por isso as tabelas são espelhos: mesmas chaves, mesma ordem, listas
   do mesmo tamanho, funções com a mesma assinatura).
-- O encurtamento (`fit`) roda de novo no inglês com as listas inglesas e o limite de caracteres, sem sortear (`fitEn`).
+- O encurtamento (`fit`) roda de novo no inglês com as listas inglesas e o limite de caracteres, sem sortear (`fitEn`). Parte das
+  escolhas do português **antes** de encurtar: se o inglês cabe, fica o modelo sorteado (pode diferir do português encurtado).
+  Último recurso só do inglês (a informação inglesa costuma ser mais longa): se nem o modelo mais curto cabe, fica só a
+  informação, `${r.A} with ${p}.` (`bareEn`). O narrador (casa do K) não passa por `fit` nos dois idiomas.
 - Estado (visitas, temperamento, atividade, falas já usadas) muda uma vez só, pelo português.
 
 ## O que `game.visit(h, lv)` (e `markPicked`, `pickupTalk`) devolvem
@@ -37,7 +40,7 @@ roof and a flamingo"); lugares no fim ("…, on the East Side", "near the Entran
 - `HIT` recebe `w = { casa, no, tel, o }` em inglês ("my house", "on my roof", "my roof", "the roof").
 - `LOT`: `x.o`/`x.w` = item `{ N, n, a, da, esse, mine, meu, temp, chegou, ta, is, was, it, its, pl, f, end }`, `x.who`,
   `x.deWho` ("Miss Cida's"), `x.praWho` ("for Miss Cida"), `x.list`, `x.n`. `LOT_EARLY`: `x.lot`, `x.where`.
-- Veículo: o inglês sempre diz "van"; o motor troca por bike, scooter, boat, pickup, sled, carriage. Carga: "package"
+- Veículo: o inglês sempre diz "van"; o motor troca por bike, scooter, boat, truck (caminhonete), sled, carriage. Carga: "package"
   (`CARGO_SWAP_EN` troca por letter/milk).
 
 ## Falta de inglês
@@ -47,6 +50,15 @@ misturados) e avisa uma vez por tabela no console (`[i18n] inglês ausente …`)
 
 ## Nomes
 
-`nameEn` (names.js): só os honoríficos mudam (Seu → Mr., Dona → Miss, Tio → Uncle, Tia → Aunt; Medieval: Mestre → Master,
-Mestra → Mistress, Seu → Goodman, Dona → Dame); nomes próprios ficam. Prédios contemporâneos: "Concierge at The X";
-oficinas: função + letreiro (`WSH_SIGN_EN`). Paradas do bonde: `STOP_EN` (o mesmo nas placas e nas falas).
+`nameEn` (names.js), conforme `docs/I18N_GLOSSARIO.md` (seção 9): só os honoríficos mudam (Seu → Mr., Dona → Miss, Tio → Uncle,
+Tia → Aunt; Medieval: Mestre → Master, Mestra → Mistress, Seu → Goodman, Dona → Goodwife); nomes próprios ficam. Nomes-palavra
+inteiros em `WHOLE` (Miss Zenith, Beep Boop, Head Baker, Joana the Tavernkeeper…). Prédios contemporâneos: "Concierge at The X"
+com a palavra traduzida (`BLDG_EN`: The Horizon, The Breeze…); oficinas: função + letreiro (`WSH_SIGN_EN`, os mesmos letreiros do
+glossário). Pontos de retirada: `LABEL_EN` (Diner, Mini Mart…). Paradas do bonde: `STOP_EN` (o mesmo nas placas e nas falas).
+O palpite do topo aparece como "Resident's tip: …" (palpite = *tip*; DICA = *hint*).
+
+## Verificação
+
+As tabelas inglesas são conferidas por script (espelho exato: chaves, ordem, tamanhos, aridade; HIT com o último mais curto;
+`CARGO_OK_DROP_EN` marcando exatamente os mesmos itens que `CARGO_OK_DROP` marca no português). A regressão do português roda as
+duas versões (antes da tradução × agora) com a mesma semente e compara cada fala, nome, tipo e texto do topo: idênticos.

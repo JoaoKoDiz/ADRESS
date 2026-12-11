@@ -99,7 +99,10 @@ body.touch-on .lsel-info { width: 36px; height: 36px; font-size: 19px; }
   .lsel h2 { font-size: 22px; }
   .lsel-grid { grid-template-columns: repeat(4, min(20vw, 25vh)); }
   .lsel-card .lbl { font-size: 12px; }
-  html:lang(en) .lsel-card .lbl { font-size: 10.5px; padding: 0 .55em .5em; }
+  /* inglês: cartões um pouco mais largos e imagem mais baixa (mesma altura do português), para "NEIGHBORHOOD" caber */
+  html:lang(en) .lsel-grid { grid-template-columns: repeat(4, min(20vw, 31vh)); }
+  html:lang(en) .lsel-card img, html:lang(en) .lsel-card.soon .ph { aspect-ratio: 16 / 10; }
+  html:lang(en) .lsel-card .lbl { font-size: 10.5px; padding: 0 .5em .5em; }
   html:lang(en) .lsel-card .lbl small { font-size: .9em; }
   .lsel-card.xtra .xt { font-size: 12px; letter-spacing: 0; }   /* "Maledicência" cabe no cartão estreito */
   .lsel-hint { display: none; }

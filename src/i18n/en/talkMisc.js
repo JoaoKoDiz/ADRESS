@@ -13,7 +13,7 @@
 //      N ('Pizza'), n ('pizza' | 'fries'), a ('the pizza'), meu ('my pizza'), temp ('hot' | 'ice-cold' | 'cold' | 'fresh'), pl.
 //    Verbos, pronomes e demonstrativos saem de pl aqui mesmo (is/are, it/them, that/those), sem depender de chegou/ta/esse/mine.
 //    Além disso: x.who (só no tipo), x.deWho ("Miss Cida's"), x.praWho ('for Miss Cida'), x.list ('the two pizzas and the soda').
-//  · LOT_EARLY_EN: x.lot (lote ou encomenda), x.where em inglês ('at the Snack Bar', "at Miss Cotinha's gate",
+//  · LOT_EARLY_EN: x.lot (lote ou encomenda), x.where em inglês ('at the Diner', "at Miss Cotinha's gate",
 //    'from the gas station attendant', 'at the West Stop'…).
 //  · CARGO_SWAP_EN: regras [regex, troca] aplicadas às falas inglesas nos serviços com carta/leite (B1–B3, cartas do B7):
 //    "package(s)" vira "letter(s)" / "bottle(s)"/"milk", "the label" vira "the envelope" (carta), e as frases específicas
@@ -37,7 +37,7 @@ export const FEAT_EN = {
   base: {
     // casas
     chimney: A(["I'm tending the wood stove.", 'I was feeding the fire, see the smoke?'], ["The stove's running low on firewood."], ["Great! I'll celebrate with a cake from the wood stove."]),
-    dish: A(['Ran to the door: I was watching the game on the satellite dish.', 'The dish gets three hundred channels, and I was on the best one.'], ['I was back to the game on the dish.'], ['Oh, it came! And the dish caught the goal.']),
+    dish: A(['Ran to the door: I was watching the game on the satellite dish.', 'The dish gets three hundred channels, and I was on the best one.'], ["I'd gone back to the game on the dish."], ['Oh, it came! And the dish caught the goal.']),
     solar: A(['I was cleaning the solar panels.'], ['The panels are still dusty.'], ['Finally! And the panels are soaking up the sun.']),
     tank: A(['I went up to check the water tank float.'], ['The water tank is still filling up.'], ['Got here before the water tank filled up!']),
     rooster: A(['The metal rooster on the roof swung the wrong way again.'], ['The rooftop rooster is still crooked.'], ['Great! Even the rooftop rooster looks happy.']),
@@ -53,7 +53,7 @@ export const FEAT_EN = {
     doghouse: A(['I was giving the dog a bath.', "Got the door with the dog's towel on my shoulder."], ['The dog ran off mid-bath.'], ["It's here! If it's dog food, the dog says thanks."]),
     pool: A(['You caught me in the inflatable pool, sorry about the water.'], ['I was already back in the pool.'], ["Great! I'll open it from inside the pool."]),
     trampoline: A(['The kids have been on the trampoline since this morning.'], ["The trampoline hasn't stopped."], ['Oh, it came! The kids will be jumping for joy.']),
-    swing: A(['I was on the swing, enjoying the breeze.'], ['I was back on the swing.'], ["Finally! I'll open it on the swing."]),
+    swing: A(['I was on the swing, enjoying the breeze.'], ["I'd gone back to my swing."], ["Finally! I'll open it on the swing."]),
     bike: A(['I was fixing the chain on my bike.'], ['The chain slipped off again.'], ['Must be the new bike chain!']),
     flamingo: A(['Sorry it took me a sec, I was straightening the lawn flamingo.'], ['The flamingo tipped over again.'], ['Great! The flamingo approves.']),
     gnome: A(['I was touching up the paint on the gnome.'], ['The gnome is still drying.'], ["It's here! The gnome knew it was coming today."]),
@@ -65,7 +65,7 @@ export const FEAT_EN = {
     'fac:clothes': A(['I was hanging laundry out the window.'], ['A sock fell out the window.'], ['Finally! Right along with the dry laundry.']),
     'fac:ac': A(['The AC is dripping on everybody.'], ['The AC is still dripping.'], ['Great! Must be the pipe for the AC.']),
     'fac:mural': A(['People keep stopping to take pictures of the mural.'], ['More people taking pictures of the mural.'], ["It's here! I'll open it with the mural behind me."]),
-    'atop:pool': A(['Answered dripping wet: I was in the rooftop pool.'], ['I was back in the rooftop pool.'], ["It's here! I'll open it poolside."]),
+    'atop:pool': A(['Answered dripping wet: I was in the rooftop pool.'], ["I'd gone back to the rooftop pool."], ["It's here! I'll open it poolside."]),
     'atop:garden': A(['I was tending the rooftop garden.'], ['The rooftop garden needs water.'], ["Great! It's going up to the rooftop garden."]),
     'atop:solar': A(['I went up to clean the panels on the roof deck.'], ['The panels are still dirty.'], ["It came! And the sun's working overtime."]),
     'atop:antenna': A(['I went up to fix the antenna on the roof deck.'], ['The TV is still all static.'], ['Finally! And the TV is back.']),
@@ -79,7 +79,7 @@ export const FEAT_EN = {
     'w:barrels': A(['Sorry it took me a sec, I was checking the barrels.'], ['The barrels are still out of place.'], ['Oh, it came! Lighter than a barrel.']),
     // prédios contemporâneos
     'mtop:trees': A(['I was watering the trees up on the roof.'], ['The rooftop trees wanted more water.'], ["Finally! I'll take it up to the roof."]),
-    'mtop:pergola': A(['Ran to the door: I was sweeping the pergola on the roof.'], ['The pergola is full of leaves.'], ['Great! Noted.']),
+    'mtop:pergola': A(['Ran to the door: I was sweeping the pergola on the roof.'], ['The pergola is full of leaves.'], ['Great! Duly noted.']),
     'mtop:flag': A(['I was changing the flag on the flagpole.'], ['The flag got tangled on the pole.'], ["It's here! And the flag came untangled."]),
     // Veneza
     'v:laundry': A(['You caught me hanging laundry over the canal.'], ['A sock just fell in the canal.'], ['It came! And not in the canal.']),
@@ -93,7 +93,7 @@ export const FEAT_EN = {
     'fv:pots': A(['I was watering the plants by the door.'], ['The plants wanted more water.'], ['Great! The plants approve.']),
     'fv:stairs': A(['Came down the rooftop ladder, slowly.'], ['Up and down the rooftop ladder again.'], ["Oh, it came! And I didn't even have to climb up."]),
     'ftank:': A(['The water went out, I was checking the water tank.'], ["The water still isn't back."], ['Got here before the water did!']),
-    'faw:': A(['Sorry it took me a sec, I was fixing the awning over the door.'], ['The awning is still crooked.'], ["Finally! Under the awning, it's sunny out."]),
+    'faw:': A(['Sorry it took me a sec, I was fixing the awning over the door.'], ['The awning is still crooked.'], ['Finally! Into the shade of the awning with it.']),
     // Colheita
     'rcrop:corn': A(["I've been picking corn since sunup."], ['Still lots of corn to pick.'], ["Great! We'll have corn cakes to celebrate."]),
     'rcrop:pasture': A(['Ran to the door: I was milking the cows.'], ['The cows are complaining.'], ["It's here! The cows even mooed."]),
@@ -108,14 +108,14 @@ export const FEAT_EN = {
     'rf:pots': A(['You caught me watering the flowerpots by the entrance.'], ['The watering can is empty.'], ['Great! The flowerpots approve.']),
     'rx:hay': A(['I was stacking hay bales.'], ['The hay is still all over the place.'], ['Oh, it came! Lighter than a hay bale.']),
     'rx:tank': A(['I climbed up to clean the water tank.'], ['The water tank is still empty.'], ['Got here before the water came back!']),
-    rporch: A(['Sorry it took me a sec, I was resting on the porch.'], ['I was back on the porch.'], ["Finally! I'll open it on the porch."]),
+    rporch: A(['Sorry it took me a sec, I was resting on the porch.'], ["I'd gone back to the porch."], ["Finally! I'll open it on the porch."]),
     // Lua
     'mtop:solar': A(['I was dusting moon dust off the panels.'], ['The panels got dusty again.'], ['Great! And the panels are shining.']),
     'mtop:dish': A(['Ran to the door: I was pointing the dish at Earth.'], ['The dish lost Earth again.'], ["It's here! Faster than the signal from Earth."]),
     'mtop:antenna': A(['I was adjusting the antenna on top.'], ['The antenna bent again.'], ["It's here! The antenna picked up the good news."]),
     // Jardins
     gperg: A(['You caught me trimming the vine on the pergola.'], ['The vine grew back again.'], ["Great! I'll open it under the pergola."]),
-    gbench: A(['I was reading on the porch bench.'], ['I was back on the porch bench.'], ["Oh, it came! I'll open it on the porch bench."]),
+    gbench: A(['I was reading on the porch bench.'], ["I'd gone back to the porch bench."], ["Oh, it came! I'll open it on the porch bench."]),
     'gflow:': A(['Sorry it took me a sec, I was watering the flowers.'], ['The flowers wanted more water.'], ['Finally! The flowers perked right up.']),
     'gdeco:statue': A(['I was dusting the sculpture.'], ['The sculpture is dusty again already.'], ['Great! The sculpture approves.']),
     'gdeco:vases': A(['Ran to the door: I was repotting the planters.'], ['One planter left to go.'], ["It's here! One more decoration for the entrance."]),
@@ -125,21 +125,21 @@ export const FEAT_EN = {
     mdpool: A(['I was fishing leaves out of the reflecting pool.'], ['More leaves fell in the reflecting pool.'], ['Oh, it came! The reflecting pool is spotless.']),
     mdperg: A(['Sorry it took me a sec, I was tidying the plants on the pergola.'], ['The pergola plants grew again.'], ["Finally! I'll open it in the pergola's shade."]),
     mdstone: A(['I was raking the stone garden.'], ['The little stones got messed up.'], ['Great! And the little stones are all lined up.']),
-    mdbench: A(['Ran to the door: I was reading on the garden bench.'], ['I was back on the garden bench.'], ["It's here! New reading for the garden bench."]),
+    mdbench: A(['Ran to the door: I was reading on the garden bench.'], ["I'd gone back to the garden bench."], ["It's here! New reading for the garden bench."]),
     mdvase: A(['I was watering the planters by the door.'], ['The planters wanted more water.'], ["It's here! The planters approve."]),
     'mdgar:': A(['You caught me tidying up the garage.'], ['The garage is still messy.'], ['Great! One more package for the garage.']),
     mdwood: A(['I was oiling the wood panel.'], ['The oil is still drying.'], ['Oh, it came! And the panel is gleaming.']),
     // Operário
     rbike: A(['Sorry it took me a sec, I was pumping up my bike tire.'], ['The bike went flat again.'], ['Must be the new inner tube for my bike!']),
-    rbench: A(['I was on my little bench, getting some air.'], ['I was back on my little bench.'], ["Finally! I'll open it on my little bench."]),
+    rbench: A(['I was on my little bench, getting some air.'], ["I'd gone back to my little bench."], ["Finally! I'll open it on my little bench."]),
     rflower: A(['Ran to the door: I was watering the flower box.'], ['The flower box wanted more water.'], ['Great! The flower box approves.']),
     'rmail:': A(['I was checking the mailbox.'], ['Nothing but bills in the mailbox.'], ["It's here! Better than a bill."]),
-    'rawn:': A(['You caught me fixing the awning over the door.'], ['The awning fell down again.'], ["It's here! Under the awning, it's sunny out."]),
+    'rawn:': A(['You caught me fixing the awning over the door.'], ['The awning fell down again.'], ["It's here! Into the shade with it."]),
     // Medieval
     'mv:chimney': A(['I was tending the hearth fire.'], ['The fire wanted more wood.'], ['Splendid! I shall open it by the fire.']),
     'mv:barrels': A(['I was checking the barrels by the door.'], ['A barrel rolled off again.'], ['Ah, it came! Lighter than a barrel.']),
     'mv:flower': A(['I was watering the flower boxes.'], ['The flower boxes wanted more water.'], ['At last! The flower boxes approve.']),
-    'mv:ivy': A(['I was pruning the ivy; it grows without end.'], ['The ivy has grown back already.'], ['Good! Before the ivy swallows the door.']),
+    'mv:ivy': A(['I was pruning the ivy. It never stops growing.'], ['The ivy has grown back already.'], ['Good! Before the ivy swallows the door.']),
     'mv:lantern': A(['I was filling the door lantern with oil.'], ['The lantern burns weak still.'], ['It came! I shall light the lantern in celebration.']),
     'mv:banner:': A(['I was brushing the banner.'], ['The banner tangled again.'], ['It came! Worthy of a banner.']),
     'mv:shield:': A(['I was polishing the shield on the front.'], ['The shield is cloudy still.'], ['Good! The house shield thanks you.']),
@@ -149,11 +149,11 @@ export const FEAT_EN = {
     'fo:apples': A(['Sorry it took me a sec, I was picking apples for a pie.'], ["The pie's in the oven."], ['Great! Right along with the apple pie.']),
     'fo:wood': A(['I was stacking firewood for winter.'], ['Still need more firewood for winter.'], ["It's here! Before winter, how nice."]),
     'fo:wreath': A(['Ran to the door: I was hanging the wreath on the door.'], ['The wreath fell down again.'], ["It came! And the wreath's even straight."]),
-    'fo:bench': A(['I was sitting on the bench, soaking up the sun.'], ['I was back on the bench.'], ["Great! I'll open it on the bench."]),
-    'fo:porch': A(['You caught me on the porch, watching the leaves fall.'], ['I was back on the porch.'], ["Oh, it came! I'll open it on the porch."]),
+    'fo:bench': A(['I was sitting on the bench, soaking up the sun.'], ["I'd gone back to the bench."], ["Great! I'll open it on the bench."]),
+    'fo:porch': A(['You caught me on the porch, watching the leaves fall.'], ["I'd gone back to the porch."], ["Oh, it came! I'll open it on the porch."]),
     'fo:tree:': A(['I was sweeping up leaves from the tree by the entrance.'], ['The tree by the entrance dropped more leaves.'], ['Finally! And the tree applauded with leaves.']),
     // Cachoeira
-    'cy:balcony': A(['Sorry it took me a sec, I was on the balcony looking at the canyon.'], ['I was back on the balcony.'], ["Great! I'll open it on the balcony."]),
+    'cy:balcony': A(['Sorry it took me a sec, I was on the balcony looking at the canyon.'], ["I'd gone back to the balcony."], ["Great! I'll open it on the balcony."]),
     'cy:garden': A(['I was tending my little garden.'], ['The little garden wanted more water.'], ["It's here! The little garden approves."]),
     'cy:vases': A(['Ran to the door: I was watering the flowerpots by the door.'], ['The flowerpots dried out again.'], ["It's here! The flowerpots approve."]),
     'cy:canopy': A(['I was scraping moss off the canopy over the door.'], ['The moss came back.'], ['Great! Under the canopy, nice and dry.']),
@@ -177,11 +177,11 @@ export const FEAT_EN = {
 
 /** Relação de lugar entre a casa e o próximo destino (do ponto de vista de quem fala). */
 export const REL_EN = {
-  front: ["It's the block across the street.", "It's on the block across the street from here."],
-  back: ["It's the block behind us.", "It's on the block behind this one."],
+  front: ["It's right across the street.", "It's on the block across the street from here."],
+  back: ["It's on the block behind us.", "It's on the block behind this one."],
   beside: ["It's the next block over.", "It's on the neighboring block."],
-  near: ["It's right next door.", "It's super close by."],
-  far: ["It's far from here, heads up.", "It's a good ways from here."],
+  near: ["It's right next door.", "It's really close by."],
+  far: ["Heads up: it's far from here.", "It's a good ways from here."],
   cross: ["It's across the canal.", "You'll have to cross the canal."],
   same: ["It's on this side of the canal."],
   bridge: ["You'll have to cross the bridge.", "It's across the canyon."],
@@ -254,7 +254,7 @@ export const PICKUP_OPEN_EN = {
   Padaria: ['Fresh out of the oven, still warm.', 'I packed it all with love.'],
   Sorveteria: ['Hurry, ice cream waits for no one!', 'I packed it with plenty of ice.'],
   shop: ['Order up at the counter.', "It's packed and sealed."],
-  house: ['Grab it right here over the gate.', 'Made it just now, on my own stove.'],
+  house: ['Here you go, right over the gate.', 'Made it just now, on my own stove.'],
   gas: ['Someone left this package here at the station for you.', 'Ipê Post left this with me.'],
   cafe: ['Ecco! I kept the package behind the counter.', 'Allora, the Ipê Post package is right here.'],
   stop: ['Someone left this package at the stop, with your name on it.', "Came in on the last trolley. It's yours."],

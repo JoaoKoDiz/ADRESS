@@ -4,6 +4,7 @@
 // Rosto olha para +X local. Compartilhado por walker.js (a pé) e titleDriver.js (na janela da van).
 import * as THREE from 'three';
 import { sphere, mesh, mat, at } from './kit.js';
+import { loc } from '../i18n.js';
 
 /** Cores do personagem (Shop): materiais únicos e compartilhados (jogo, tela inicial e Shop). */
 export const CHAR_DEFAULT = { skin: '#e8b48a', shirt: '#2a9df4', pants: '#2f3a55', shoes: '#1b1b1f', cap: '#e3262e' };
@@ -161,12 +162,12 @@ export function buildHead(r) {
 // ---- bonés (Shop → Bonés): 6 formatos, todos com o material único CHAR_MATS.cap (a cor escolhida recolore o boné inteiro);
 // as partes se distinguem só por geometria e sombreamento. Cabeça de raio r, rosto para +X.
 export const CAP_MODELS = [
-  { name: 'Clássico', desc: 'Copa arredondada e aba curva.' },
-  { name: 'Aba reta', desc: 'Copa um pouco mais alta e aba plana.' },
-  { name: 'Trucker', desc: 'Frente estruturada e traseira de tela.' },
-  { name: 'Esportivo', desc: 'Baixo, ajustado à cabeça, com aba curva.' },
-  { name: 'Cinco painéis', desc: 'Copa mais baixa e levemente quadrada, aba curta.' },
-  { name: 'Virado para trás', desc: 'O clássico com a aba para trás.' },
+  { name: loc('Clássico', 'Classic'), desc: loc('Copa arredondada e aba curva.', 'Rounded crown, curved brim.') },
+  { name: loc('Aba reta', 'Flat Brim'), desc: loc('Copa um pouco mais alta e aba plana.', 'Slightly taller crown, flat brim.') },
+  { name: loc('Trucker', 'Trucker'), desc: loc('Frente estruturada e traseira de tela.', 'Structured front, mesh back.') },
+  { name: loc('Esportivo', 'Sporty'), desc: loc('Baixo, ajustado à cabeça, com aba curva.', 'Low, snug fit, curved brim.') },
+  { name: loc('Cinco painéis', 'Five-Panel'), desc: loc('Copa mais baixa e levemente quadrada, aba curta.', 'Lower, slightly boxy crown, short brim.') },
+  { name: loc('Virado para trás', 'Backwards'), desc: loc('O clássico com a aba para trás.', 'The classic, brim to the back.') },
 ];
 let capModel = 0;
 const capSlots = new Set();

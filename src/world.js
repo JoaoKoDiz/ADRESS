@@ -14,7 +14,9 @@ import { FRAME } from './moonFrame.js';
 import { buildGasStation } from './models/gas.js';
 import { buildSnowOutskirts } from './models/snow.js';   // Nevasca: arredores próprios do inverno
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mat, mesh, box, cyl, cone, sphere, at, bakeStatic, dynamic, textTexture, vcMerge } from './models/kit.js';
+import { mat, mesh, box, cyl, cone, sphere, at, bakeStatic, dynamic, vcMerge } from './models/kit.js';
+import { signTexture, langCanvas, fillFit, loc } from './models/signText.js';   // placas em dois idiomas
+import { isEN } from './i18n.js';
 import { buildFigure, figureItem, animatePerson, reach, skinnedFromParts, partMatrix, partGeo } from './models/resident.js';   // gente da praça (Bairro 2)
 import { plazaLine } from './plazaTalk.js';
 
@@ -235,7 +237,7 @@ function buildHedge() {
   for (const dx of [-SIGN_W / 2 + 1.2, SIGN_W / 2 - 1.2]) g.add(at(box(0.3, 3.2, 0.3, WOOD), sx + dx, 1.6, sz - 0.4));
   const sign = new THREE.Group();
   sign.add(at(box(SIGN_W, SIGN_H, 0.22, WOOD_DARK), 0, 0, 0));
-  const tex = textTexture('VILA ADRESS', {
+  const tex = signTexture(loc('VILA ADRESS', 'ADRESSVILLE'), {
     width: 1024, height: 200, bg: '#8a5a36', fg: '#fff3d6', font: 'bold 132px "Trebuchet MS", "Segoe UI", sans-serif',
   });
   const face = dynamic(at(new THREE.Mesh(new THREE.PlaneGeometry(SIGN_W - 0.5, (SIGN_W - 0.5) * 200 / 1024),
@@ -987,7 +989,7 @@ function buildSurroundings(P, dryPal, L = null) {
   const flat = (x0, z0, x1, z1, col, y = -0.016) => fields.add(at(new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), flatMat(col)), (x0 + x1) / 2, y, (z0 + z1) / 2));
   const nearRoad = r => { let best = null, bd = 1e9; for (const [k, d] of [['n', Math.abs(r.z0 - P.J)], ['s', Math.abs(r.z1 - P.ZS)], ['w', Math.abs(r.x0 - P.XW)], ['e', Math.abs(r.x1 - P.XE)]]) if (d < bd) { bd = d; best = k; } return best; };
   let signs = 0, bales = 0;
-  const signTex = textTexture('VENDE-SE', { width: 256, height: 128, bg: '#fbf7ee', fg: '#c8312a', font: 'bold 60px "Trebuchet MS", sans-serif' });
+  const signTex = signTexture(loc('VENDE-SE', 'FOR SALE'), { width: 256, height: 128, bg: '#fbf7ee', fg: '#c8312a', font: 'bold 60px "Trebuchet MS", sans-serif' });
   const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 });
   for (const c of P.cells) {
     const r = c, w = r.x1 - r.x0, d = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
@@ -1183,7 +1185,7 @@ function buildSurroundings(P, dryPal, L = null) {
     sg.add(at(box(2.6, 0.1, 0.5, '#8a5a36'), 0, 0.55, -0.45));
     for (const px of [-1.1, 1.1]) sg.add(at(box(0.1, 0.5, 0.1, '#565c63'), px, 0.27, -0.45));
     sg.add(at(box(0.1, 2.8, 0.1, '#565c63'), 2.4, 1.4, 0.5));
-    const tex = textTexture('ÔNIBUS', { width: 256, height: 96, bg: '#2f6db0', fg: '#ffffff', font: 'bold 54px "Trebuchet MS", sans-serif' });
+    const tex = signTexture(loc('ÔNIBUS', 'BUS'), { width: 256, height: 96, bg: '#2f6db0', fg: '#ffffff', font: 'bold 54px "Trebuchet MS", sans-serif' });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
     pl.position.set(2.4, 2.65, 0.56); sg.add(pl);
     g.add(sg);
@@ -1197,11 +1199,12 @@ function buildSurroundings(P, dryPal, L = null) {
     sg.position.set(bx, 0, bz); sg.rotation.y = 0.35;
     for (const px of [-3, 3]) sg.add(at(box(0.3, 5.2, 0.3, '#4a4f56'), px, 2.6, -0.2));
     sg.add(at(box(8.4, 3.4, 0.2, '#f4f1ea'), 0, 5.6, 0));
-    const c = document.createElement('canvas'); c.width = 512; c.height = 208;
-    const x2 = c.getContext('2d'); x2.fillStyle = '#ff7a1a'; x2.fillRect(0, 0, 512, 208);
-    x2.fillStyle = '#fff3d6'; x2.font = 'bold 92px "Trebuchet MS", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('ADRESS', 256, 82);
-    x2.font = 'bold 34px "Trebuchet MS", sans-serif'; x2.fillText('entregas na cidade toda', 256, 160);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const t = langCanvas(512, 208, c => {                                                          // (redesenha na troca de idioma)
+      const x2 = c.getContext('2d'); x2.fillStyle = '#ff7a1a'; x2.fillRect(0, 0, 512, 208);
+      x2.fillStyle = '#fff3d6'; x2.font = 'bold 92px "Trebuchet MS", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('ADRESS', 256, 82);
+      if (isEN()) fillFit(x2, 'deliveries all over town', 256, 160, 470, 0, 'bold 34px "Trebuchet MS", sans-serif');
+      else { x2.font = 'bold 34px "Trebuchet MS", sans-serif'; x2.fillText('entregas na cidade toda', 256, 160); }
+    });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.25), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
     pl.position.set(0, 5.6, 0.11); sg.add(pl);
     g.add(sg);
@@ -1647,7 +1650,7 @@ function buildCityOuter(P, ctx) {
     I.add('deck', U_CBOX, SX, Y + 0.6, z, 34, 1.0, 2.4, 0, 0, '#cfc6b4');                          // plataforma central
     for (const dx of [-14, -4, 6, 14]) I.add('deck', U_CBOX, SX + dx, Y + 2.3, z, 0.25, 2.6, 0.25, 0, 0, '#9e3a26');
     I.add('deck', U_CBOX, SX, Y + 3.7, z, 34, 0.25, 5.6, 0, 0, '#9e3a26');                         // cobertura vermelha (como as paradas do bairro)
-    const sTex = textTexture('ESTAÇÃO TRILHOS', { width: 768, height: 128, bg: '#9e3a26', fg: '#fff3d6', font: 'bold 64px "Trebuchet MS", sans-serif' });
+    const sTex = signTexture(loc('ESTAÇÃO TRILHOS', 'RAILSIDE STATION'), { width: 768, height: 128, bg: '#9e3a26', fg: '#fff3d6', font: 'bold 64px "Trebuchet MS", sans-serif' });
     for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.8 })); pl.position.set(SX, Y + 4.7, z + s * 0.2); pl.rotation.y = s > 0 ? 0 : Math.PI; g.add(pl); }
     I.add('deck', U_CBOX, SX, Y + 4.7, z, 9.2, 1.6, 0.3, 0, 0, '#7a2e20');
     const trams = tracks.map((tz, k) => {
@@ -2041,7 +2044,7 @@ function buildPlaza() {
     k.add(at(cyl(0.035, 0.035, 0.12, '#5a5f66', 6), 0.6, 1.27, -0.36, 0, 0, Math.PI / 2));   // eixo da manivela (a manivela gira com o pipoqueiro)
     k.add(at(cyl(0.2, 0.17, 0.2, '#b58a4e', 10), 0.42, 1.32, 0.18)); k.add(at(cyl(0.16, 0.16, 0.06, '#f4f1ea', 10), 0.42, 1.43, 0.18));   // cestinho com saquinhos prontos
     for (let q = 0; q < 3; q++) k.add(at(cyl(0.05, 0.04, 0.18, '#f4f1ea', 6), 0.36 + q * 0.06, 1.5, 0.15 + (q % 2) * 0.06));
-    const pt = textTexture('PIPOCA', { width: 256, height: 80, bg: '#f4f1ea', fg: '#d8312a', font: 'bold 56px "Trebuchet MS", sans-serif' });
+    const pt = signTexture(loc('PIPOCA', 'POPCORN'), { width: 256, height: 80, bg: '#f4f1ea', fg: '#d8312a', font: 'bold 56px "Trebuchet MS", sans-serif' });
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.3), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.8 })); pl.position.set(0, 0.8, 0.43); k.add(pl);
     g.add(k);
   }

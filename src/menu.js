@@ -61,12 +61,12 @@ export function createMenu(stageEl) {
   panel.className = 'menu-panel';
   // pausa: a partida espera enquanto o painel está aberto (main.js); as opções valem só no Modo Livre (na Carreira não há destruição)
   const html = () => `<div class="menu-head"><h3>${L('PAUSA', 'PAUSED')}</h3><button type="button" class="menu-go" tabindex="-1">${L('Continuar ▸', 'Resume ▸')}</button></div>
-    <div class="menu-sec">${L('Opções', 'Options')} <small>${L('— só no Modo Livre', '— Free mode only')}</small></div>
+    <div class="menu-sec">${L('Opções', 'Options')} <small>${L('— só no Modo Livre', '— Free Play only')}</small></div>
     <div class="menu-row" data-opt="explode"><span>${L('Casa explode na entrega errada', 'Wrong delivery blows up the house')}</span><span class="menu-sw"></span></div>
     <div class="menu-fx"><span>${L('Efeito', 'Effect')}</span><span class="seg"><span data-fx="boom">${L('Explosão', 'Explosion')}</span><span data-fx="laser">${L('Laser orbital', 'Orbital Laser')}</span><span data-fx="ursa">${L('Ursa Menor', 'Little Dipper')}</span><span data-fx="solar">${L('Sistema Solar', 'Solar System')}</span><span data-fx="reality">${L('Devolução da Realidade', 'Return to Sender: Reality')}</span></span></div>
     <div class="menu-row" data-opt="ghost"><span>${L('Van imparável (atravessa e destrói tudo)', 'Unstoppable van (plows through everything)')}</span><span class="menu-sw"></span></div>
     <div class="menu-lang"><span>Idioma / Language</span><span class="seg"><span data-lang="pt" lang="pt-BR">Português</span><span data-lang="en" lang="en">English</span></span></div>
-    <div class="menu-keys"><span><kbd>F</kbd>${L('míssil (Livre)', 'missile (Free)')}</span><span><kbd>H</kbd>${L('helicóptero (Livre)', 'helicopter (Free)')}</span><span><kbd>T</kbd>${L('dica', 'hint')}</span><span><kbd>C</kbd>${L('câmera', 'camera')}</span><span><kbd>M</kbd>${L('missões (Carreira)', 'missions (Career)')}</span><span><kbd>Esc</kbd>${L('continuar', 'resume')}</span></div>`;
+    <div class="menu-keys"><span><kbd>F</kbd>${L('míssil (Livre)', 'missile (Free Play)')}</span><span><kbd>H</kbd>${L('helicóptero (Livre)', 'helicopter (Free Play)')}</span><span><kbd>T</kbd>${L('dica', 'hint')}</span><span><kbd>C</kbd>${L('câmera', 'camera')}</span><span><kbd>M</kbd>${L('missões (Carreira)', 'missions (Career)')}</span><span><kbd>Esc</kbd>${L('continuar', 'resume')}</span></div>`;
   panel.innerHTML = html();
   const paint = () => {
     panel.querySelector('[data-opt="explode"]').classList.toggle('on', explodeWrong);

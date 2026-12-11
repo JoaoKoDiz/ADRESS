@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat, mesh, at, dynamic, bakeStatic } from './kit.js';
-import { PAINT, VAN_PAINT_DEFAULT, PLATE_TEXT } from './paint.js';
+import { PAINT, VAN_PAINT_DEFAULT, PLATE_TEXT, plateText } from './paint.js';
+import { L, onLangWeak } from '../i18n.js';
 import { linkedPaint, unlinkColor } from './rideCargo.js';
 import { buildBody, BODY } from './driver.js';
 import { solveLeg } from '../gait.js';
@@ -86,10 +87,12 @@ function sideShape(draw, depth, bevel, m, seg = 4) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // texturas (canvas): logotipo do BiteHop, envelopes e a placa
-function canvasTex(w, h, draw) {
+function canvasTex(w, h, draw, relang = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  // relang: o desenho tem texto (L(...)); a cada troca de idioma ele é refeito na mesma textura
+  if (relang) onLangWeak(t, tt => { const g = tt.image.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); tt.needsUpdate = true; });
   return t;
 }
 /** Raminho do logotipo (caule curvo + 3 folhas), desenhado em (x, y) com altura h. */
@@ -338,8 +341,8 @@ let ENAMEL = null;
 const enamelMat = () => ENAMEL || (ENAMEL = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, map: canvasTex(256, 96, (g, w, h) => {
   g.fillStyle = '#2c4fa0'; g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 22); else g.rect(0, 0, w, h); g.fill();
   g.fillStyle = '#fbf5e6'; g.beginPath(); if (g.roundRect) g.roundRect(8, 8, w - 16, h - 16, 16); else g.rect(8, 8, w - 16, h - 16); g.fill();
-  g.fillStyle = '#2c4fa0'; g.font = `bold 66px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LEITE', w / 2, h / 2 + 3);
-}) }));
+  g.fillStyle = '#2c4fa0'; g.font = `bold 66px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L('LEITE', 'MILK'), w / 2, h / 2 + 3);
+}, true) }));
 /** 1 Leiteira: engradado de arame galvanizado com divisórias (3 × 2 lugares para garrafas) e a plaquinha esmaltada nas laterais. */
 function buildCrateBasket() {
   const g = new THREE.Group(); g.name = 'basket-1';
@@ -471,8 +474,8 @@ const pizzaTop = () => PIZZA_TOP || (PIZZA_TOP = canvasTex(256, 256, (g, w, h) =
   g.fillStyle = '#f6d58a'; g.beginPath(); g.arc(w / 2, h / 2 - 8, 70, 0, 7); g.fill();
   g.fillStyle = '#d9573a'; for (const [x, y] of [[-30, -30], [26, -36], [-6, 2], [34, 10], [-34, 22], [8, -60]]) { g.beginPath(); g.arc(w / 2 + x, h / 2 - 8 + y, 11, 0, 7); g.fill(); }
   g.strokeStyle = '#b07a2c'; g.lineWidth = 5; for (const a of [0, 1.05, 2.1]) { g.beginPath(); g.moveTo(w / 2 - 70 * Math.cos(a), h / 2 - 8 - 70 * Math.sin(a)); g.lineTo(w / 2 + 70 * Math.cos(a), h / 2 - 8 + 70 * Math.sin(a)); g.stroke(); }
-  g.fillStyle = '#fff3d6'; g.font = `bold 30px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('QUENTINHA', w / 2, h / 2 + 78);
-}));
+  g.fillStyle = '#fff3d6'; g.font = `bold 30px ${LOGO_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L('QUENTINHA', 'STILL HOT'), w / 2, h / 2 + 78);
+}, true));
 const printMats = new Map();
 const printMat = tex => { let m = printMats.get(tex); if (!m) printMats.set(tex, m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); return m; };
 /** 1 Pizzaria: a bag parece uma pilha de 4 caixas de pizza (papelão branco e pardo, levemente desalinhadas); a caixa de cima é a tampa. */
@@ -558,8 +561,8 @@ const TAG_KMIN = 0.47;                                                       // 
 const tagTexCache = new Map();
 function tagTexture(id) {
   if (tagTexCache.has(id)) return tagTexCache.get(id);
-  const text = String(PLATE_TEXT[id] || id);
   const t = canvasTex(1024, Math.round(1024 * TAG_H / TAG_W), (g, w, h) => {
+    const text = plateText(id);
     const rr = (x, y, ww, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh); };
     g.fillStyle = '#fff6df'; rr(3, 3, w - 6, h - 6, 34); g.fill();
     g.lineWidth = 12; g.strokeStyle = '#e8661a'; rr(12, 12, w - 24, h - 24, 26); g.stroke();
@@ -577,7 +580,7 @@ function tagTexture(id) {
     const y0 = top + (boxH - (a + d)) / 2 + a, total = f.ws.reduce((x, y) => x + y * k, 0) + f.gap;
     let x = (w - total) / 2;
     words.forEach((s, i) => { g.save(); g.translate(x, y0); g.scale(k, 1); g.fillText(s, 0, 0); g.restore(); x += f.ws[i] * k + GAP * px; });
-  });
+  }, !!PLATE_TEXT[id]);
   t.anisotropy = 8; tagTexCache.set(id, t); return t;
 }
 /** Etiqueta (com a placa fina de plástico por trás e as presilhas) para a face de trás b da mochila; null = nenhuma. */

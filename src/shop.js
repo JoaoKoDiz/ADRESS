@@ -25,6 +25,9 @@ import { VEHICLES, SLOTS, slotsFor, itemsFor, isFreeOption, cargoFitsBed, viewFo
 import { getLooks, setLook, onChange as onLooksChange, last as lastVehicle, known as knownVehicles } from './vehicleLooks.js';
 import { createJobs, onJobsChange, formatMoney } from './jobs.js';
 import { CARGO_FIT } from './models/cargoFit.js';
+import { L, loc, tx, isEN, getLang, onLang, localizeDom, fmtInt } from './i18n.js';
+// Idiomas: todo texto exibido é escolhido na hora (L/tx) e o painel se redesenha na troca de idioma no mesmo estado (aba, veículo,
+// categoria, item em teste, rolagem, seletor aberto). Nomes e descrições do catálogo são loc(pt, en) (shopCatalog.js, driver.js).
 
 const CSS = `
 .shopov { position: fixed; inset: 0; z-index: 25; display: none; flex-direction: column; gap: clamp(8px, 1.2vw, 16px);
@@ -279,42 +282,47 @@ const PAL = {
   skin: ['#ffe0c7', '#f6cfa8', '#e8b48a', '#d39a6f', '#b9784f', '#8d5a3b', '#6b4128', '#4a2c1a', '#f3d2c0', '#e0ac9a'],
 };
 const CHAR_CATS = [
-  { id: 'caps', name: 'Bonés', desc: 'O modelo e a cor do boné (uma cor só para o boné inteiro). Grátis.' },
-  { id: 'shirt', name: 'Camisas', key: 'shirt', pal: 'cloth', desc: 'A cor da camisa. Grátis.' },
-  { id: 'pants', name: 'Calças', key: 'pants', pal: 'cloth', desc: 'A cor da calça. Grátis.' },
-  { id: 'shoes', name: 'Sapatos', key: 'shoes', pal: 'shoes', desc: 'A cor dos sapatos. Grátis.' },
-  { id: 'skin', name: 'Tom de pele', key: 'skin', pal: 'skin', desc: 'O tom de pele do entregador.' },
+  { id: 'caps', name: loc('Bonés', 'Caps'), desc: loc('O modelo e a cor do boné (uma cor só para o boné inteiro). Grátis.', 'The cap\'s style and color (one color for the whole cap). Free.') },
+  { id: 'shirt', name: loc('Camisas', 'Shirts'), key: 'shirt', pal: 'cloth', desc: loc('A cor da camisa. Grátis.', 'The shirt color. Free.') },
+  { id: 'pants', name: loc('Calças', 'Pants'), key: 'pants', pal: 'cloth', desc: loc('A cor da calça. Grátis.', 'The pants color. Free.') },
+  { id: 'shoes', name: loc('Sapatos', 'Shoes'), key: 'shoes', pal: 'shoes', desc: loc('A cor dos sapatos. Grátis.', 'The shoe color. Free.') },
+  { id: 'skin', name: loc('Tom de pele', 'Skin Tone'), key: 'skin', pal: 'skin', desc: loc('O tom de pele do entregador.', 'Your courier\'s skin tone.') },
 ];
 /** Ângulos da prévia: yaw 0 = de frente (+X do veículo), π/2 = lateral direita, π = traseira. */
 const VIEWS = {
-  side: { yaw: Math.PI / 2 - 0.12, tilt: 0.16, label: 'Vista lateral' },
-  rear: { yaw: Math.PI - 0.18, tilt: 0.3, label: 'Vista traseira' },
-  rear3q: { yaw: Math.PI - 0.8, tilt: 0.42, label: 'Traseira em diagonal' },
-  front3q: { yaw: 0.78, tilt: 0.32, label: 'Frente em diagonal' },
+  side: { yaw: Math.PI / 2 - 0.12, tilt: 0.16, label: loc('Vista lateral', 'Side view') },
+  rear: { yaw: Math.PI - 0.18, tilt: 0.3, label: loc('Vista traseira', 'Rear view') },
+  rear3q: { yaw: Math.PI - 0.8, tilt: 0.42, label: loc('Traseira em diagonal', 'Rear 3/4 view') },
+  front3q: { yaw: 0.78, tilt: 0.32, label: loc('Frente em diagonal', 'Front 3/4 view') },
 };
 const SLOT_VIEW = { float: { tilt: 0.0 }, skids: { tilt: 0.05 }, deck: { tilt: 0.62 }, cargo: { tilt: 0.5 }, bed: { tilt: 0.5 }, basket: { yaw: 0.62, tilt: 0.36 } };
 const SLOT_DESC = {
-  paint: 'A cor principal do veículo. Qualquer cor é grátis.',
-  detail: 'A cor dos detalhes (faixas, teto e acabamentos). Qualquer cor é grátis.',
-  wheel: 'As rodas da van. A Padrão tem as cores do aro e do centro editáveis (grátis).',
-  decal: 'Desenhos nas laterais, diferentes em cada lado. O nome ADRESS continua sempre legível.',
-  sound: 'A buzina que você toca dirigindo (tecla B ou o botão Buzina). Só muda o seu som: ninguém na rua reage.',
-  basket: 'A cesta presa ao guidão.',
-  bag: 'A mochila térmica das entregas.',
-  bed: 'A estrutura da caçamba. A carga é escolhida à parte, em Carga.',
-  runners: 'Os patins do trenó. Os rastros na neve continuam iguais.',
-  deck: 'O acabamento do convés. Combina com qualquer estampa.',
-  cartWheel: 'As rodas raiadas da carruagem.',
-  skids: 'Os patins de pouso, só na forma de voo. Voltando à forma terrestre, a van fica como é.',
-  float: 'O que fica sob a carroceria, no vão que já existe. Altura e sombra continuam iguais.',
+  paint: loc('A cor principal do veículo. Qualquer cor é grátis.', 'The vehicle\'s main color. Any color is free.'),
+  detail: loc('A cor dos detalhes (faixas, teto e acabamentos). Qualquer cor é grátis.', 'The trim color (stripes, roof and accents). Any color is free.'),
+  wheel: loc('As rodas da van. A Padrão tem as cores do aro e do centro editáveis (grátis).', 'The van\'s wheels. Standard lets you change the rim and hub colors (free).'),
+  decal: loc('Desenhos nas laterais, diferentes em cada lado. O nome ADRESS continua sempre legível.', 'Side art, different on each side. The ADRESS name always stays readable.'),
+  sound: loc('A buzina que você toca dirigindo (tecla B ou o botão Buzina). Só muda o seu som: ninguém na rua reage.', 'The horn you honk while driving (B key or the Horn button). Only your sound changes: nobody on the street reacts.'),
+  basket: loc('A cesta presa ao guidão.', 'The basket on the handlebars.'),
+  bag: loc('A mochila térmica das entregas.', 'The insulated delivery bag.'),
+  bed: loc('A estrutura da caçamba. A carga é escolhida à parte, em Carga.', 'The truck bed setup. Cargo is picked separately, under Cargo.'),
+  runners: loc('Os patins do trenó. Os rastros na neve continuam iguais.', 'The sled\'s runners. The tracks in the snow stay the same.'),
+  deck: loc('O acabamento do convés. Combina com qualquer estampa.', 'The deck finish. Goes with any decal.'),
+  cartWheel: loc('As rodas raiadas da carruagem.', 'The carriage\'s spoked wheels.'),
+  skids: loc('Os patins de pouso, só na forma de voo. Voltando à forma terrestre, a van fica como é.', 'The landing skids, only in flight mode. Back on the ground, the van looks as usual.'),
+  float: loc('O que fica sob a carroceria, no vão que já existe. Altura e sombra continuam iguais.', 'What sits under the body, in the existing gap. Height and shadow stay the same.'),
 };
 const CARGO_DESC = {
-  van: 'A carga do teto.', pickup: 'A carga da caçamba. Uma carga nova substitui as caixas originais e as cintas.',
-  sled: 'A carga atrás do banco. Só aparecem as que cabem no trenó.', cart: 'A carga atrás da boleia. Só aparecem as que cabem na carruagem.',
+  van: loc('A carga do teto.', 'The roof cargo.'), pickup: loc('A carga da caçamba. Uma carga nova substitui as caixas originais e as cintas.', 'The cargo in the bed. New cargo replaces the original boxes and straps.'),
+  sled: loc('A carga atrás do banco. Só aparecem as que cabem no trenó.', 'The cargo behind the seat. Only cargo that fits the sled is shown.'), cart: loc('A carga atrás da boleia. Só aparecem as que cabem na carruagem.', 'The cargo behind the driver\'s seat. Only cargo that fits the carriage is shown.'),
 };
-const PLATE_DESC = { van: 'Uma placa metálica atrás do teto, para quem vem atrás.', moto: 'Uma etiqueta na mochila, para quem vem atrás.', cart: 'Uma tabuleta de madeira atrás, para quem vem atrás.' };
+const PLATE_DESC = {
+  van: loc('Uma placa metálica atrás do teto, para quem vem atrás.', 'A metal plate at the back of the roof, for whoever\'s behind you.'),
+  moto: loc('Uma etiqueta na mochila, para quem vem atrás.', 'A tag on the bag, for whoever\'s behind you.'),
+  cart: loc('Uma tabuleta de madeira atrás, para quem vem atrás.', 'A wooden board at the back, for whoever\'s behind you.'),
+};
 const PLATE_STYLE = { van: 'metal', moto: 'tag', cart: 'wood' };
-const BED_WHERE = ['na caçamba original', 'na Madeira de sítio', 'sob a lona da Feira livre'];
+const BED_WHERE = [loc('na caçamba original', 'in the open bed'), loc('na Madeira de sítio', 'with the Barnwood Sides'), loc('sob a lona da Feira livre', 'under the Farmers\' Market canopy')];
+const bedWhere = b => tx(BED_WHERE[b]);
 
 // ---------------------------------------------------------------- ícones
 const COIN = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f3b72b" stroke="#a8670f" stroke-width="2.5"/><circle cx="16" cy="16" r="9.6" fill="none" stroke="#fff0a8" stroke-width="1.8" opacity=".85"/><text x="16" y="21.2" font-size="13.5" font-weight="900" text-anchor="middle" fill="#9a5a0c" font-family="Trebuchet MS, sans-serif">A</text></svg>';
@@ -328,7 +336,13 @@ const NO_PLATE = '<svg viewBox="0 0 96 72"><rect x="14" y="22" width="68" height
 
 // ---------------------------------------------------------------- utilidades
 const clone = o => JSON.parse(JSON.stringify(o));
-const money = n => formatMoney(n);
+/** Dinheiro: o formatMoney de jobs.js; em inglês, "coins" (enquanto jobs.js só souber português). */
+const money = n => {
+  const s = formatMoney(n);
+  if (!isEN() || !/moeda/.test(s)) return s;
+  const v = Math.round(+n || 0);
+  return (v < 0 ? '−' : '') + fmtInt(Math.abs(v)) + (Math.abs(v) === 1 ? ' coin' : ' coins');
+};
 const normHex = s => {
   s = String(s || '').trim().replace(/^#/, '');
   if (/^[0-9a-f]{3}$/i.test(s)) s = s.split('').map(ch => ch + ch).join('');
@@ -387,12 +401,12 @@ export function createShop(opts = {}) {
   el.innerHTML = `
     <div class="shop-top">
       <h2>SHOP</h2>
-      <div class="shop-tabs" role="tablist"><button type="button" data-tab="veh">Veículos</button><button type="button" data-tab="char">Personagem</button></div>
-      <div class="shop-wallet" title="Seu saldo (moedas ganhas nos serviços da Carreira)"><span class="coin">${COIN}</span><span class="w-lbl">SALDO</span><b class="w-val"></b></div>
+      <div class="shop-tabs" role="tablist"><button type="button" data-tab="veh" data-en="Vehicles">Veículos</button><button type="button" data-tab="char" data-en="Character">Personagem</button></div>
+      <div class="shop-wallet" title="Seu saldo (moedas ganhas nos serviços da Carreira)" data-en-title="Your balance (coins earned from Career jobs)"><span class="coin">${COIN}</span><span class="w-lbl" data-en="BALANCE">SALDO</span><b class="w-val"></b></div>
     </div>
     <div class="shop-body">
       <div class="shop-side">
-        <div class="shop-veh"><div class="v-txt"><span class="v-kind"></span><b class="v-name"></b><span class="v-where"></span></div><button type="button" class="shop-btn v-swap">Trocar veículo</button></div>
+        <div class="shop-veh"><div class="v-txt"><span class="v-kind"></span><b class="v-name"></b><span class="v-where"></span></div><button type="button" class="shop-btn v-swap" data-en="Switch vehicle">Trocar veículo</button></div>
         <div class="shop-cats"></div>
       </div>
       <div class="shop-main">
@@ -403,15 +417,16 @@ export function createShop(opts = {}) {
       <div class="shop-prev"><div class="shop-canvas"></div><div class="shop-warn"></div><div class="shop-view"></div><div class="shop-toast"></div></div>
     </div>
     <div class="shop-pick"><div class="pk-box">
-      <div class="pk-head"><h3>Trocar veículo</h3><button type="button" class="shop-btn ghost pk-close">Fechar</button></div>
+      <div class="pk-head"><h3 data-en="Switch vehicle">Trocar veículo</h3><button type="button" class="shop-btn ghost pk-close" data-en="Close">Fechar</button></div>
       <div class="pk-scroll">
-        <div class="pk-sec">SEUS VEÍCULOS</div>
+        <div class="pk-sec" data-en="YOUR VEHICLES">SEUS VEÍCULOS</div>
         <div class="pk-grid pk-mine"></div>
         <button type="button" class="pk-more"></button>
-        <div class="pk-others"><div class="pk-note">Ainda não dirigidos. Dá para experimentar e comprar peças antes de chegar lá; comprar uma peça não libera o veículo nem o bairro na Carreira.</div><div class="pk-grid pk-oth"></div></div>
+        <div class="pk-others"><div class="pk-note" data-en="Not driven yet. You can try out and buy parts before you get there; buying a part doesn't unlock the vehicle or the neighborhood in Career.">Ainda não dirigidos. Dá para experimentar e comprar peças antes de chegar lá; comprar uma peça não libera o veículo nem o bairro na Carreira.</div><div class="pk-grid pk-oth"></div></div>
       </div>
     </div></div>`;
   document.body.appendChild(el);
+  localizeDom(el);
   const $ = s => el.querySelector(s);
   const catsEl = $('.shop-cats'), listEl = $('.shop-list'), headH = $('.shop-head h3'), canvasBox = $('.shop-canvas');
   const viewLbl = $('.shop-view'), warnEl = $('.shop-warn'), toastEl = $('.shop-toast'), walletEl = $('.shop-wallet'), walletVal = $('.w-val');
@@ -422,9 +437,9 @@ export function createShop(opts = {}) {
 
   // ---------------------------------------------------------------- saldo e avisos
   function paintWallet() { walletVal.textContent = money(jobs.wallet); }
-  let toastT = 0;
+  let toastT = 0, toastMsg = '';
   function toast(msg, bad = false) {
-    toastEl.textContent = msg; toastEl.classList.toggle('bad', !!bad);
+    toastMsg = msg; toastEl.textContent = tx(msg); toastEl.classList.toggle('bad', !!bad);
     // no celular a barra do veículo fica por cima da prévia: o aviso vai logo abaixo dela (não cobre o nome nem "Trocar veículo")
     const pr = canvasBox.getBoundingClientRect(), vr = $('.shop-veh').getBoundingClientRect();
     const over = tab === 'veh' && vr.height && vr.bottom > pr.top && vr.top < pr.top + pr.height * 0.5 && vr.right > pr.left + 8 && vr.left < pr.right - 8;
@@ -440,7 +455,7 @@ export function createShop(opts = {}) {
   const curVal = () => draft[keyOf(veh, slot)][slot];
   const curOpt = () => options().find(o => o.value === curVal()) || null;
   const fitsNow = o => !(veh === 'pickup' && slot === 'cargo') || cargoFitsBed(draft.pickup.bed, o.value);
-  const optName = (v, s, val) => { const o = itemsFor(v, s).find(x => x.value === val); return o ? o.name : (itemById(`${s}:${val}`) || {}).name || String(val); };
+  const optName = (v, s, val) => { const o = itemsFor(v, s).find(x => x.value === val); return tx(o ? o.name : (itemById(`${s}:${val}`) || {}).name) || String(val); };
   const ownsVal = (s, val) => ownedOpt(itemsFor('pickup', s).find(o => o.value === val));
   /** Caminhonete: a estrutura e a carga precisam caber juntas. Devolve { patch, msg } (o que muda junto ao equipar), { block, msg } ou null. */
   function pickupFix() {
@@ -449,12 +464,14 @@ export function createShop(opts = {}) {
     if (slot === 'bed') {
       if (cargoFitsBed(d.bed, s.cargo)) return null;
       const nc = cargoFitsBed(d.bed, 'orig') ? 'orig' : 'none';
-      return { patch: { cargo: nc }, msg: `A carga “${optName('pickup', 'cargo', s.cargo)}” não cabe ${BED_WHERE[d.bed]}. Ao equipar, ela sai e fica “${optName('pickup', 'cargo', nc)}”.` };
+      return { patch: { cargo: nc }, msg: L(`A carga “${optName('pickup', 'cargo', s.cargo)}” não cabe ${bedWhere(d.bed)}. Ao equipar, ela sai e fica “${optName('pickup', 'cargo', nc)}”.`,
+        `The “${optName('pickup', 'cargo', s.cargo)}” cargo doesn't fit ${bedWhere(d.bed)}. If you equip this, it comes off and becomes “${optName('pickup', 'cargo', nc)}”.`) };
     }
     if (cargoFitsBed(s.bed, d.cargo)) return null;
     const cand = [d.bed, 0, 1, 2].filter((b, i, a) => a.indexOf(b) === i && cargoFitsBed(b, d.cargo) && ownsVal('bed', b));
-    if (!cand.length) return { block: true, msg: `Esta carga não cabe ${BED_WHERE[s.bed]}. Equipe antes uma estrutura em que ela caiba.` };
-    return { patch: { bed: cand[0] }, msg: `Esta carga não cabe ${BED_WHERE[s.bed]}. Ao equipar, a estrutura vira “${optName('pickup', 'bed', cand[0])}”.` };
+    if (!cand.length) return { block: true, msg: L(`Esta carga não cabe ${bedWhere(s.bed)}. Equipe antes uma estrutura em que ela caiba.`, `This cargo doesn't fit ${bedWhere(s.bed)}. Equip a truck bed it fits in first.`) };
+    return { patch: { bed: cand[0] }, msg: L(`Esta carga não cabe ${bedWhere(s.bed)}. Ao equipar, a estrutura vira “${optName('pickup', 'bed', cand[0])}”.`,
+      `This cargo doesn't fit ${bedWhere(s.bed)}. If you equip it, the truck bed switches to “${optName('pickup', 'bed', cand[0])}”.`) };
   }
   /** Visual mostrado na prévia: o rascunho; na caminhonete, uma carga que não cabe na estrutura em teste sai (com aviso). */
   function previewLooks() {
@@ -473,23 +490,25 @@ export function createShop(opts = {}) {
     const S = SLOTS[slot], k = keyOf(veh, slot), d = draft[k];
     if (S.color) {
       const dirty = slotDirty(veh, slot), v = d[slot];
-      return { name: `${S.name}: ${v ? v.toUpperCase() : 'cor original'}`, sub: dirty ? 'Grátis. Salve para usar no jogo.' : 'Cor salva: é a que vale no jogo.', main: dirty ? 'Salvar cor' : '✔ Salva', on: dirty, kind: 'equip', done: !dirty };
+      return { name: `${tx(S.name)}: ${v ? v.toUpperCase() : L('cor original', 'original color')}`, sub: dirty ? L('Grátis. Salve para usar no jogo.', 'Free. Save it to use it in the game.') : L('Cor salva: é a que vale no jogo.', 'Color saved: this is the one you\'ll see in the game.'),
+        main: dirty ? L('Salvar cor', 'Save color') : L('✔ Salva', '✔ Saved'), on: dirty, kind: 'equip', done: !dirty };
     }
     const o = curOpt();
-    if (!o) return { name: '—', sub: '', main: '✔ Equipado', on: false, done: true };
+    if (!o) return { name: '—', sub: '', main: L('✔ Equipado', '✔ Equipped'), on: false, done: true };
     const dirty = slotDirty(veh, slot), own = ownedOpt(o), fix = pickupFix();
     const valDirty = d[slot] !== saved[k][slot];
-    const desc = o.desc || '';
+    const desc = tx(o.desc) || '', name = tx(o.name);
+    const buyFor = L(`Comprar por ${money(o.price)}`, `Buy for ${money(o.price)}`), mine = o.free ? L('Grátis. ', 'Free. ') : L('Já é seu. ', 'Already yours. ');
     if (!own) {
       const miss = jobs.missing(o.price);
-      if (miss) return { name: o.name, sub: `Faltam ${money(miss)}. Seu saldo: ${money(jobs.wallet)}. A prévia continua disponível.`, warn: true, main: `Comprar por ${money(o.price)}`, on: false, kind: 'buy' };
-      return { name: o.name, sub: fix ? fix.msg : desc, warn: !!fix, main: `Comprar por ${money(o.price)}`, on: true, kind: 'buy', fix };
+      if (miss) return { name, sub: L(`Faltam ${money(miss)}. Seu saldo: ${money(jobs.wallet)}. A prévia continua disponível.`, `You need ${money(miss)} more. Balance: ${money(jobs.wallet)}. You can still preview it.`), warn: true, main: buyFor, on: false, kind: 'buy' };
+      return { name, sub: fix ? fix.msg : desc, warn: !!fix, main: buyFor, on: true, kind: 'buy', fix };
     }
     if (dirty) {
-      if (fix && fix.block) return { name: o.name, sub: fix.msg, warn: true, main: 'Equipar', on: false, kind: 'equip' };
-      return { name: o.name, sub: fix ? fix.msg : (o.free ? 'Grátis. ' : 'Já é seu. ') + desc, warn: !!fix, main: valDirty ? 'Equipar' : 'Salvar cores', on: true, kind: 'equip', fix };
+      if (fix && fix.block) return { name, sub: fix.msg, warn: true, main: L('Equipar', 'Equip'), on: false, kind: 'equip' };
+      return { name, sub: fix ? fix.msg : mine + desc, warn: !!fix, main: valDirty ? L('Equipar', 'Equip') : L('Salvar cores', 'Save colors'), on: true, kind: 'equip', fix };
     }
-    return { name: o.name, sub: (o.free ? 'Grátis. ' : 'Já é seu. ') + desc, main: '✔ Equipado', on: false, done: true };
+    return { name, sub: mine + desc, main: L('✔ Equipado', '✔ Equipped'), on: false, done: true };
   }
   function paintAct() {
     const st = actState();
@@ -498,8 +517,8 @@ export function createShop(opts = {}) {
     mainBtn.classList.toggle('buy', st.kind === 'buy'); mainBtn.classList.toggle('done', !!st.done);
     // botão secundário: Ouvir (buzinas) | Ver cargas que cabem (caminhonete, estrutura com conflito)
     let alt = null;
-    if (tab === 'veh' && slot === 'sound') alt = { t: '▶ Ouvir', cls: 'listen', fn: () => listen(curVal()) };
-    else if (tab === 'veh' && veh === 'pickup' && slot === 'bed' && st.fix && st.fix.patch) alt = { t: 'Ver cargas que cabem', fn: () => selectSlot('cargo') };
+    if (tab === 'veh' && slot === 'sound') alt = { t: L('▶ Ouvir', '▶ Listen'), cls: 'listen', fn: () => listen(curVal()) };
+    else if (tab === 'veh' && veh === 'pickup' && slot === 'bed' && st.fix && st.fix.patch) alt = { t: L('Ver cargas que cabem', 'Show cargo that fits'), fn: () => selectSlot('cargo') };
     altBtn.style.display = alt ? '' : 'none';
     altBtn.className = 'shop-btn ghost alt' + (alt && alt.cls ? ' ' + alt.cls : '');
     if (alt) { altBtn.textContent = alt.t; altBtn.onclick = alt.fn; }
@@ -519,11 +538,11 @@ export function createShop(opts = {}) {
       if (tab === 'char') { charSave(); return; }
       if (st.kind === 'buy') {
         const o = curOpt(), r = jobs.buy(o.id, o.price);
-        if (!r.ok) { toast(r.reason === 'funds' ? `Faltam ${money(r.missing)} para comprar ${o.name}.` : 'Não deu para comprar agora.', true); return; }
+        if (!r.ok) { toast(r.reason === 'funds' ? () => L(`Faltam ${money(r.missing)} para comprar ${tx(o.name)}.`, `You need ${money(r.missing)} more for ${tx(o.name)}.`) : loc('Não deu para comprar agora.', 'Couldn\'t buy that right now.'), true); return; }
         paintWallet(); bumpWallet();
         const fix = pickupFix();
-        if (fix && fix.block) { toast(`Comprado: ${o.name}. ${fix.msg}`); return; }
-        equipNow(`Comprado e equipado: ${o.name} (−${money(r.price)}).`);
+        if (fix && fix.block) { toast(() => L(`Comprado: ${tx(o.name)}. `, `Bought: ${tx(o.name)}. `) + fix.msg); return; }
+        equipNow(() => L(`Comprado e equipado: ${tx(o.name)} (−${money(r.price)}).`, `Bought and equipped: ${tx(o.name)} (−${money(r.price)}).`));
         return;
       }
       equipNow();
@@ -542,8 +561,8 @@ export function createShop(opts = {}) {
     saved = getLooks();
     for (const f of Object.keys(patch)) draft[k][f] = saved[k][f];
     applyPreview();
-    if (S.color) toast(`${S.name} salva: já vale no jogo.`);
-    else toast(msg || `${(curOpt() || {}).name || S.name}: equipado.`);
+    if (S.color) toast(() => L(`${tx(S.name)} salva: já vale no jogo.`, `${tx(S.name)} saved: it's in the game now.`));
+    else { const nm = (curOpt() || {}).name || S.name; toast(msg || (() => L(`${tx(nm)}: equipado.`, `${tx(nm)}: equipped.`))); }
   }
   mainBtn.addEventListener('click', doAct);
 
@@ -559,15 +578,15 @@ export function createShop(opts = {}) {
   }
   function paintVeh() {
     const v = vehicleById(veh) || VEHICLES[0];
-    $('.v-kind').textContent = v.variantOf ? 'VARIANTE DA VAN' : 'VEÍCULO';
-    $('.v-name').textContent = v.name; $('.v-where').textContent = v.where || '';
+    $('.v-kind').textContent = v.variantOf ? L('VARIANTE DA VAN', 'VAN VARIANT') : L('VEÍCULO', 'VEHICLE');
+    $('.v-name').textContent = tx(v.name); $('.v-where').textContent = tx(v.where) || '';
   }
   function paintCats() {
     catsEl.innerHTML = '';
     if (tab === 'char') {
       for (const c of CHAR_CATS) {
         const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'shop-cat' + (c === ccat ? ' sel' : ''); b.dataset.id = c.id;
-        b.innerHTML = `<span>${c.name}</span><span class="tg free">GRÁTIS</span>`;
+        b.innerHTML = `<span>${esc(tx(c.name))}</span><span class="tg free">${L('GRÁTIS', 'FREE')}</span>`;
         b.addEventListener('click', () => selectChar(c)); catsEl.appendChild(b);
       }
       return;
@@ -575,12 +594,12 @@ export function createShop(opts = {}) {
     for (const s of slotsFor(veh)) {
       const S = SLOTS[s], b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'shop-cat' + (s === slot ? ' sel' : ''); b.dataset.id = s;
       let tag;
-      if (S.color) tag = '<span class="tg free">GRÁTIS</span>';
+      if (S.color) tag = `<span class="tg free">${L('GRÁTIS', 'FREE')}</span>`;
       else {
         const paid = itemsFor(veh, s).filter(o => !o.free && o.price > 0);
-        tag = paid.length ? `<span class="tg" title="Compradas / à venda">${paid.filter(o => jobs.owns(o.id)).length}/${paid.length}</span>` : '';
+        tag = paid.length ? `<span class="tg" title="${L('Compradas / à venda', 'Owned / for sale')}">${paid.filter(o => jobs.owns(o.id)).length}/${paid.length}</span>` : '';
       }
-      b.innerHTML = `<span>${S.name}${slotDirty(veh, s) ? '<i class="dot" title="Experimentando (ainda não salvo)"></i>' : ''}</span>${tag}`;
+      b.innerHTML = `<span>${esc(tx(S.name))}${slotDirty(veh, s) ? `<i class="dot" title="${L('Experimentando (ainda não salvo)', 'Trying on (not saved yet)')}"></i>` : ''}</span>${tag}`;
       b.addEventListener('click', () => selectSlot(s));
       catsEl.appendChild(b);
     }
@@ -618,30 +637,31 @@ export function createShop(opts = {}) {
     listEl.innerHTML = ''; cardEls = [];
     if (tab === 'char') { renderChar(); return; }
     const S = SLOTS[slot], v = vehicleById(veh);
-    headH.textContent = `${v.name} · ${S.name}`;
+    headH.textContent = `${tx(v.name)} · ${tx(S.name)}`;
     const d = document.createElement('div'); d.className = 'shop-desc';
-    d.textContent = slot === 'cargo' ? CARGO_DESC[veh] || CARGO_DESC.van : slot === 'plate' ? PLATE_DESC[veh] || PLATE_DESC.van : SLOT_DESC[slot] || '';
+    d.textContent = tx(slot === 'cargo' ? CARGO_DESC[veh] || CARGO_DESC.van : slot === 'plate' ? PLATE_DESC[veh] || PLATE_DESC.van : SLOT_DESC[slot] || '');
     listEl.appendChild(d);
     if (v.variantOf) {
       const n = document.createElement('div'); n.className = 'shop-note';
-      const inh = inheritedSlots(veh).map(s => SLOTS[s].name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1');
-      n.innerHTML = `<span>Usa a pintura da van: ${esc(inh)} vêm da Van.</span>`;
-      const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'shop-btn'; b.textContent = 'Personalizar a Van';
+      const inh = inheritedSlots(veh).map(s => tx(SLOTS[s].name).toLowerCase()).join(', ').replace(/, ([^,]*)$/, L(' e $1', ' and $1'));
+      n.innerHTML = `<span>${L(`Usa a pintura da van: ${esc(inh)} vêm da Van.`, `Uses the van's look: ${esc(inh)} come from the Van.`)}</span>`;
+      const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'shop-btn'; b.textContent = L('Personalizar a Van', 'Customize the Van');
       b.addEventListener('click', () => setVehicle('van')); n.appendChild(b); listEl.appendChild(n);
     }
     if (veh === 'pickup' && slot === 'cargo' && draft.pickup.bed === 2) {
       const n = document.createElement('div'); n.className = 'shop-note';
-      n.textContent = 'Com a Feira livre, só dá para escolher as cargas que cabem sob a lona.'; listEl.appendChild(n);
+      n.textContent = L('Com a Feira livre, só dá para escolher as cargas que cabem sob a lona.', 'With the Farmers\' Market, you can only pick cargo that fits under the canopy.'); listEl.appendChild(n);
     }
     if (RIDES.includes(veh) && slot !== 'sound' && pv && !rideLooks()) {
       const n = document.createElement('div'); n.className = 'shop-note';
-      n.textContent = 'A prévia deste veículo ainda não mostra esta peça: ela aparece assim que o modelo estiver pronto. A compra e o salvamento já funcionam.';
+      n.textContent = L('A prévia deste veículo ainda não mostra esta peça: ela aparece assim que o modelo estiver pronto. A compra e o salvamento já funcionam.', 'The preview for this vehicle doesn\'t show this part yet: it\'ll appear once the model is ready. Buying and saving already work.');
       listEl.appendChild(n);
     }
     if (S.color) { colorEditor(); return; }
     if (slot === 'cargo' && !options().some(o => !o.free && o.price > 0)) {
       const n = document.createElement('div'); n.className = 'shop-note';
-      n.textContent = `Por enquanto, só a carga original ou nenhuma carga ${veh === 'sled' ? 'cabem no trenó' : 'cabem na ' + (vehicleById(veh).name || '').toLowerCase()}.`;
+      n.textContent = L(`Por enquanto, só a carga original ou nenhuma carga ${veh === 'sled' ? 'cabem no trenó' : 'cabem na ' + (tx(vehicleById(veh).name) || '').toLowerCase()}.`,
+        `For now, only the original cargo or no cargo at all fits in the ${(tx(vehicleById(veh).name) || '').toLowerCase()}.`);
       listEl.appendChild(n);
     }
     miniColors();
@@ -650,11 +670,11 @@ export function createShop(opts = {}) {
     for (const o of options()) {
       const c = document.createElement('div'); c.className = 'shop-card'; c.dataset.v = String(o.value);
       const fits = fitsNow(o);
-      c.innerHTML = `<div class="img load"><img alt=""></div><b>${esc(o.name)}</b><span class="pr"></span>${fits ? '' : `<span class="why">Não cabe ${BED_WHERE[draft.pickup.bed]}</span>`}`;
-      c.title = o.desc || '';
+      c.innerHTML = `<div class="img load"><img alt=""></div><b>${esc(tx(o.name))}</b><span class="pr"></span>${fits ? '' : `<span class="why">${esc(L(`Não cabe ${bedWhere(draft.pickup.bed)}`, `Doesn't fit ${bedWhere(draft.pickup.bed)}`))}</span>`}`;
+      c.title = tx(o.desc) || '';
       if (!fits) c.classList.add('off');
       if (slot === 'sound') {
-        const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'listen'; b.textContent = '▶ Ouvir';
+        const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'listen'; b.textContent = L('▶ Ouvir', '▶ Listen');
         b.addEventListener('click', e => { e.stopPropagation(); listen(o.value); });
         b.addEventListener('mousedown', e => e.preventDefault());
         c.appendChild(b);
@@ -673,14 +693,14 @@ export function createShop(opts = {}) {
       c.classList.toggle('sel', o.value === cur);
       const own = ownedOpt(o), pr = c.querySelector('.pr');
       pr.className = 'pr ' + (o.free || !o.price ? 'own' : own ? 'own' : 'buy');
-      pr.textContent = o.free || !o.price ? 'Grátis' : own ? '✔ Comprado' : money(o.price);
+      pr.textContent = o.free || !o.price ? L('Grátis', 'Free') : own ? L('✔ Comprado', '✔ Owned') : money(o.price);
       let badge = c.querySelector('.eq');
-      if (o.value === eq) { if (!badge) { badge = document.createElement('span'); badge.className = 'eq'; badge.textContent = 'EQUIPADO'; c.appendChild(badge); } }
+      if (o.value === eq) { if (!badge) { badge = document.createElement('span'); badge.className = 'eq'; c.appendChild(badge); } badge.textContent = L('EQUIPADO', 'EQUIPPED'); }
       else if (badge) badge.remove();
     }
   }
   function tryOpt(o) {
-    if (!fitsNow(o)) { toast(`Não cabe ${BED_WHERE[draft.pickup.bed]}. Troque a estrutura para usar esta carga.`, true); return; }
+    if (!fitsNow(o)) { const b = draft.pickup.bed; toast(() => L(`Não cabe ${bedWhere(b)}. Troque a estrutura para usar esta carga.`, `Doesn't fit ${bedWhere(b)}. Switch the truck bed to use this cargo.`), true); return; }
     const k = keyOf(veh, slot);
     draft[k][slot] = o.value;
     if (slot === 'sound') listen(o.value);                                // experimentar uma buzina = ouvir
@@ -702,8 +722,8 @@ export function createShop(opts = {}) {
     if (!ex.length) return;
     const wheel = sl === 'wheel';
     const box = document.createElement('div'); box.className = 'shop-mini';
-    box.innerHTML = `<div class="mt">${wheel ? 'Cores da roda Padrão (grátis)' : 'Cores da Faixa xadrez (grátis)'}</div>`;
-    const rows = wheel ? [['Aro', 'wheelTire', PAL.wTire], ['Centro', 'wheelHub', PAL.wHub]] : [['Cor 1', 'checkA', PAL.dCheck], ['Cor 2', 'checkB', PAL.dCheck]];
+    box.innerHTML = `<div class="mt">${wheel ? L('Cores da roda Padrão (grátis)', 'Standard wheel colors (free)') : L('Cores da Faixa xadrez (grátis)', 'Checkered Stripe colors (free)')}</div>`;
+    const rows = wheel ? [[L('Aro', 'Rim'), 'wheelTire', PAL.wTire], [L('Centro', 'Hub'), 'wheelHub', PAL.wHub]] : [[L('Cor 1', 'Color 1'), 'checkA', PAL.dCheck], [L('Cor 2', 'Color 2'), 'checkB', PAL.dCheck]];
     for (const [label, f, pal] of rows) {
       const row = document.createElement('div'); row.className = 'shop-wrow'; row.innerHTML = `<b>${label}</b>`;
       const input = document.createElement('input'); input.type = 'text'; input.maxLength = 7; input.spellcheck = false; input.placeholder = '#RRGGBB';
@@ -733,22 +753,22 @@ export function createShop(opts = {}) {
   function colorEditor() {
     const sl = slot, k = keyOf(veh, sl), S = SLOTS[sl];      // (sl: a categoria DESTE editor; o blur do campo pode vir depois da troca)
     const wrap = document.createElement('div'); wrap.className = 'shop-color';
-    wrap.innerHTML = `<div class="shop-cur"><div class="shop-chip"></div><div><div class="shop-desc">Cor escolhida</div><b class="shop-curhex"></b></div></div>
+    wrap.innerHTML = `<div class="shop-cur"><div class="shop-chip"></div><div><div class="shop-desc">${L('Cor escolhida', 'Selected color')}</div><b class="shop-curhex"></b></div></div>
       <div class="shop-sw"></div>
-      <div class="shop-hex"><label>Código HEX</label><input type="text" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button type="button" class="shop-btn">Usar</button></div>`;
+      <div class="shop-hex"><label>${L('Código HEX', 'HEX code')}</label><input type="text" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button type="button" class="shop-btn">${L('Usar', 'Use')}</button></div>`;
     listEl.appendChild(wrap);
     const sw = wrap.querySelector('.shop-sw'), input = wrap.querySelector('input'), useBtn = wrap.querySelector('.shop-hex .shop-btn'), chip = wrap.querySelector('.shop-chip');
     useBtn.tabIndex = -1;
     const paint = () => {
       const c = draft[k][sl];
       chip.classList.toggle('orig', !c); chip.style.background = c || '';
-      wrap.querySelector('.shop-curhex').textContent = c ? c.toUpperCase() : 'Original';
+      wrap.querySelector('.shop-curhex').textContent = c ? c.toUpperCase() : L('Original', 'Original');
       sw.querySelectorAll('button').forEach(b => b.classList.toggle('sel', (b.dataset.c || null) === (c || null)));
       if (document.activeElement !== input) input.value = c ? c.toUpperCase() : '';
       input.classList.remove('bad');
     };
     const set = hex => { if (sl !== slot || keyOf(veh, sl) !== k) return; draft[k][sl] = hex; paint(); paintAct(); paintCats(); applyPreview(); };
-    const ob = document.createElement('button'); ob.type = 'button'; ob.tabIndex = -1; ob.className = 'orig'; ob.textContent = 'Orig.'; ob.title = 'Cor original de fábrica';
+    const ob = document.createElement('button'); ob.type = 'button'; ob.tabIndex = -1; ob.className = 'orig'; ob.textContent = 'Orig.'; ob.title = L('Cor original de fábrica', 'Factory color');
     ob.addEventListener('click', () => { input.blur(); set(null); }); sw.appendChild(ob);
     for (const c of PAL[sl === 'detail' ? 'detail' : 'paint']) {
       const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.style.background = c; b.dataset.c = c; b.title = c.toUpperCase();
@@ -774,20 +794,20 @@ export function createShop(opts = {}) {
   /** Miniatura do boné i: refeita quando muda qualquer cor do personagem (camisa e pele aparecem nela). */
   const capKey = i => `cap|${i}|${CHAR_KEYS.map(k => cdraft[k]).join()}`;
   function renderChar() {
-    headH.textContent = `Personagem · ${ccat.name}`;
-    const d = document.createElement('div'); d.className = 'shop-desc'; d.textContent = ccat.desc; listEl.appendChild(d);
+    headH.textContent = `${L('Personagem', 'Character')} · ${tx(ccat.name)}`;
+    const d = document.createElement('div'); d.className = 'shop-desc'; d.textContent = tx(ccat.desc); listEl.appendChild(d);
     capCards = [];
     if (ccat.id === 'caps') {
       const g = document.createElement('div'); g.className = 'shop-items';
       CAP_MODELS.forEach((m, i) => {
-        const c = document.createElement('div'); c.className = 'shop-card'; c.title = m.desc;
-        c.innerHTML = `<div class="img load"><img alt=""></div><b>${esc(m.name)}</b><span class="pr own">Grátis</span>`;
+        const c = document.createElement('div'); c.className = 'shop-card'; c.title = tx(m.desc);
+        c.innerHTML = `<div class="img load"><img alt=""></div><b>${esc(tx(m.name))}</b><span class="pr own">${L('Grátis', 'Free')}</span>`;
         c.addEventListener('click', () => { capSel = i; setCapModel(i); paintCharCards(); paintAct(); revealSel(); });
         g.appendChild(c); capCards.push(c);
         wantThumb(capKey(i), () => snapCap(i), c.querySelector('img'));
       });
       listEl.appendChild(g);
-      const lbl = document.createElement('div'); lbl.className = 'shop-desc'; lbl.textContent = 'Cor do boné'; listEl.appendChild(lbl);
+      const lbl = document.createElement('div'); lbl.className = 'shop-desc'; lbl.textContent = L('Cor do boné', 'Cap color'); listEl.appendChild(lbl);
       const sw = document.createElement('div'); sw.className = 'shop-sw';
       for (const c of PAL.cloth) {
         const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.style.background = c; b.dataset.c = c; b.title = c.toUpperCase();
@@ -803,9 +823,9 @@ export function createShop(opts = {}) {
     }
     const key = ccat.key;
     const wrap = document.createElement('div'); wrap.className = 'shop-color';
-    wrap.innerHTML = `<div class="shop-cur"><div class="shop-chip"></div><div><div class="shop-desc">Cor escolhida</div><b class="shop-curhex"></b></div></div>
+    wrap.innerHTML = `<div class="shop-cur"><div class="shop-chip"></div><div><div class="shop-desc">${L('Cor escolhida', 'Selected color')}</div><b class="shop-curhex"></b></div></div>
       <div class="shop-sw"></div>
-      <div class="shop-hex"><label>Código HEX</label><input type="text" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button type="button" class="shop-btn">Usar</button><button type="button" class="shop-btn ghost">Restaurar padrão</button></div>`;
+      <div class="shop-hex"><label>${L('Código HEX', 'HEX code')}</label><input type="text" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button type="button" class="shop-btn">${L('Usar', 'Use')}</button><button type="button" class="shop-btn ghost">${L('Restaurar padrão', 'Reset to default')}</button></div>`;
     listEl.appendChild(wrap);
     const sw = wrap.querySelector('.shop-sw'), input = wrap.querySelector('input'), [useBtn, resetBtn] = wrap.querySelectorAll('.shop-hex .shop-btn');
     useBtn.tabIndex = -1; resetBtn.tabIndex = -1;
@@ -836,21 +856,23 @@ export function createShop(opts = {}) {
     capCards.forEach((c, i) => {
       c.classList.toggle('sel', i === capSel);
       let badge = c.querySelector('.eq');
-      if (i === capLook.cap) { if (!badge) { badge = document.createElement('span'); badge.className = 'eq'; badge.textContent = 'EQUIPADO'; c.appendChild(badge); } }
+      if (i === capLook.cap) { if (!badge) { badge = document.createElement('span'); badge.className = 'eq'; c.appendChild(badge); } badge.textContent = L('EQUIPADO', 'EQUIPPED'); }
       else if (badge) badge.remove();
     });
   }
   function charActState() {
     if (ccat.id === 'caps') {
       const dirty = capSel !== capLook.cap || charDirty(['cap']);
-      return { name: `Boné ${CAP_MODELS[capSel].name}`, sub: dirty ? 'Grátis. Salve para usar no jogo.' : 'Salvo: é o que vale no jogo.', main: dirty ? 'Salvar' : '✔ Salvo', on: dirty, kind: 'equip', done: !dirty };
+      return { name: L(`Boné ${tx(CAP_MODELS[capSel].name)}`, `${tx(CAP_MODELS[capSel].name)} Cap`), sub: dirty ? L('Grátis. Salve para usar no jogo.', 'Free. Save it to use it in the game.') : L('Salvo: é o que vale no jogo.', 'Saved: this is what you\'ll use in the game.'),
+        main: dirty ? L('Salvar', 'Save') : L('✔ Salvo', '✔ Saved'), on: dirty, kind: 'equip', done: !dirty };
     }
     const dirty = charDirty([ccat.key]);
-    return { name: `${ccat.name}: ${cdraft[ccat.key].toUpperCase()}`, sub: dirty ? `Grátis. A cor salva é ${colors[ccat.key].toUpperCase()}.` : 'Cor salva: é a que vale no jogo.', main: dirty ? 'Salvar' : '✔ Salvo', on: dirty, kind: 'equip', done: !dirty };
+    return { name: `${tx(ccat.name)}: ${cdraft[ccat.key].toUpperCase()}`, sub: dirty ? L(`Grátis. A cor salva é ${colors[ccat.key].toUpperCase()}.`, `Free. The saved color is ${colors[ccat.key].toUpperCase()}.`) : L('Cor salva: é a que vale no jogo.', 'Color saved: this is the one you\'ll see in the game.'),
+      main: dirty ? L('Salvar', 'Save') : L('✔ Salvo', '✔ Saved'), on: dirty, kind: 'equip', done: !dirty };
   }
   function charSave() {
-    if (ccat.id === 'caps') { saveChar(['cap']); equipCap('cap', capSel); paintCharCards(); toast(`${CAP_MODELS[capSel].name}: salvo, já vale no jogo.`); return; }
-    saveChar([ccat.key]); toast(`${ccat.name}: cor salva, já vale no jogo.`);
+    if (ccat.id === 'caps') { const m = CAP_MODELS[capSel]; saveChar(['cap']); equipCap('cap', capSel); paintCharCards(); toast(() => L(`${tx(m.name)}: salvo, já vale no jogo.`, `${tx(m.name)}: saved, it's in the game now.`)); return; }
+    const c = ccat; saveChar([c.key]); toast(() => L(`${tx(c.name)}: cor salva, já vale no jogo.`, `${tx(c.name)}: color saved, it's in the game now.`));
   }
 
   // ---------------------------------------------------------------- seletor de veículo
@@ -871,14 +893,14 @@ export function createShop(opts = {}) {
       const m = isMine(v.id);
       const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.v = v.id;
       b.className = 'pk-card' + (m ? ' mine' : '') + (v.id === veh ? ' cur' : '');
-      b.innerHTML = `<span class="img load"><img alt=""></span><b>${esc(v.name)}${v.id === veh ? '<i class="now">AGORA</i>' : ''}</b><small>${esc(v.where || '')}</small>${v.variantOf ? '<i class="tg">VARIANTE DA VAN</i>' : ''}`;
+      b.innerHTML = `<span class="img load"><img alt=""></span><b>${esc(tx(v.name))}${v.id === veh ? `<i class="now">${L('AGORA', 'NOW')}</i>` : ''}</b><small>${esc(tx(v.where) || '')}</small>${v.variantOf ? `<i class="tg">${L('VARIANTE DA VAN', 'VAN VARIANT')}</i>` : ''}`;
       b.addEventListener('click', () => { closePicker(); if (v.id !== veh) setVehicle(v.id); });
       (m ? pkMine : pkOth).appendChild(b);
       if (!m) nOth++;
       wantThumb(`pick|${v.id}|${JSON.stringify(saved[keyOf(v.id, 'paint')])}|${JSON.stringify(saved[v.id])}`, () => snapPick(v.id), b.querySelector('img'));
     }
     pkMore.style.display = nOth ? '' : 'none';
-    pkMore.innerHTML = `<span>Outros veículos (${nOth})</span><span>${othersOpen ? '▾ Recolher' : '▸ Mostrar'}</span>`;
+    pkMore.innerHTML = `<span>${L(`Outros veículos (${nOth})`, `Other vehicles (${nOth})`)}</span><span>${othersOpen ? L('▾ Recolher', '▾ Hide') : L('▸ Mostrar', '▸ Show')}</span>`;
     pkOthers.classList.toggle('on', othersOpen && nOth > 0);
   }
   $('.v-swap').addEventListener('click', openPicker);
@@ -997,8 +1019,9 @@ export function createShop(opts = {}) {
     let msg = '', short = '';
     if (tab === 'veh' && veh === 'pickup' && !cargoFitsBed(draft.pickup.bed, draft.pickup.cargo)) {
       const nc = cargoFitsBed(draft.pickup.bed, 'orig') ? 'orig' : 'none';
-      msg = `⚠ A carga “${optName('pickup', 'cargo', draft.pickup.cargo)}” não cabe ${BED_WHERE[draft.pickup.bed]}. Ao equipar, ela sai (fica “${optName('pickup', 'cargo', nc)}”).`;
-      short = `⚠ Esta carga não cabe ${BED_WHERE[draft.pickup.bed]}.`;     // (o texto inteiro continua na barra de ação)
+      msg = L(`⚠ A carga “${optName('pickup', 'cargo', draft.pickup.cargo)}” não cabe ${bedWhere(draft.pickup.bed)}. Ao equipar, ela sai (fica “${optName('pickup', 'cargo', nc)}”).`,
+        `⚠ The “${optName('pickup', 'cargo', draft.pickup.cargo)}” cargo doesn't fit ${bedWhere(draft.pickup.bed)}. If you equip it, the cargo comes off (it becomes “${optName('pickup', 'cargo', nc)}”).`);
+      short = L(`⚠ Esta carga não cabe ${bedWhere(draft.pickup.bed)}.`, `⚠ This cargo doesn't fit ${bedWhere(draft.pickup.bed)}.`);     // (o texto inteiro continua na barra de ação)
     }
     warnEl.textContent = '';
     if (msg) {
@@ -1009,9 +1032,10 @@ export function createShop(opts = {}) {
     warnEl.classList.toggle('on', !!msg);
   }
   function paintView() {
-    if (tab === 'char') { viewLbl.innerHTML = 'Seu entregador <small>· arraste para girar</small>'; return; }
+    const drag = `<small>· ${L('arraste para girar', 'drag to spin')}</small>`;
+    if (tab === 'char') { viewLbl.innerHTML = `${L('Seu entregador', 'Your courier')} ${drag}`; return; }
     const V = VIEWS[viewFor(veh, slot)] || VIEWS.front3q;
-    viewLbl.innerHTML = `${V.label} <small>· arraste para girar</small>`;
+    viewLbl.innerHTML = `${tx(V.label)} ${drag}`;
   }
   function viewOf(v, s) {
     const V = VIEWS[viewFor(v, s)] || VIEWS.front3q, o = SLOT_VIEW[s] || {};
@@ -1166,6 +1190,7 @@ export function createShop(opts = {}) {
   const thumbs = new Map(), waiting = new Map();
   let restage = false;
   function wantThumb(key, job, img) {
+    if (!key.startsWith('cap|')) key = getLang() + '|' + key;            // (textos pintados: placas, etiquetas, estampas — uma miniatura por idioma)
     const box = img.parentElement;
     if (thumbs.has(key)) { img.src = thumbs.get(key); box.classList.remove('load'); return; }
     img.removeAttribute('src'); box.classList.add('load');
@@ -1333,6 +1358,18 @@ export function createShop(opts = {}) {
     if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
   }
 
+  // ---------------------------------------------------------------- troca de idioma ao vivo: mesmo estado, mesma rolagem
+  onLang(() => {
+    localizeDom(el);
+    if (!isOpen()) return;
+    const top = listEl.scrollTop, left = catsEl.scrollLeft, pk = pickEl.classList.contains('on');
+    renderAll();
+    listEl.scrollTop = top; catsEl.scrollLeft = left;
+    if (pk) renderPicker();
+    paintWarn();
+    if (toastEl.classList.contains('on') && toastMsg) toastEl.textContent = tx(toastMsg);
+  });
+
   renderAll();
   return {
     open() {
@@ -1357,7 +1394,7 @@ export function createShop(opts = {}) {
       const st = actState(), k = tab === 'veh' ? keyOf(veh, slot) : null;
       return { tab, veh, slot: tab === 'veh' ? slot : ccat.id, tried: k ? draft[k][slot] : null, saved: k ? saved[k][slot] : null, action: st.main, actionOn: !!st.on && !busy, sub: st.sub,
         wallet: jobs.wallet, picker: pickEl.classList.contains('on'), others: othersOpen, warn: warnEl.classList.contains('on') ? (warnEl.querySelector('.wl') || warnEl).textContent : '', cats: tab === 'veh' ? slotsFor(veh) : CHAR_CATS.map(c => c.id),
-        options: tab === 'veh' && !SLOTS[slot].color ? options().map(o => ({ value: o.value, name: o.name, price: o.price, owned: ownedOpt(o), fits: fitsNow(o) })) : [], pending: waiting.size };
+        options: tab === 'veh' && !SLOTS[slot].color ? options().map(o => ({ value: o.value, name: tx(o.name), price: o.price, owned: ownedOpt(o), fits: fitsNow(o) })) : [], pending: waiting.size };
     },
     _tab: setTab,
     _veh: setVehicle,

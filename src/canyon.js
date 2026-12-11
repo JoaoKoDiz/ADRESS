@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, mesh, at, textTexture } from './models/kit.js';
+import { signTexture, loc } from './models/signText.js';   // placas em dois idiomas
 import { CANAL, MAP, HEDGE, ROAD, roadCenter } from './layout.js';
 
 const ROCK = ['#8c7b66', '#7d6d5a', '#9a8a72', '#86745f'], MOSS = '#5f8a3e', LEAF = ['#4f8f3a', '#3f7d34', '#6aa046'];
@@ -77,7 +78,7 @@ export function buildCanyonScene(g) {
     const n = Math.max(1, Math.round(len / 0.55));
     for (let i = 0; i <= n; i++) add(box(0.16, 0.95, 0.16, '#e2dacb'), x0 + (x1 - x0) * i / n, 0.5, z0 + (z1 - z0) * i / n); };
   const plate = (text, w, h, bg, fg, x, y, z, ry) => {                  // placa com o texto legível dos dois lados
-    const tex = textTexture(text, { width: 512, height: 128, bg, fg }), p = new THREE.Group();
+    const tex = signTexture(text, { width: 512, height: 128, bg, fg }), p = new THREE.Group();
     p.add(box(w, h, 0.06, bg));                                                 // chapa (as duas faces de texto encostam nela)
     for (const r2 of [0, Math.PI]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })); m.position.z = r2 ? -0.05 : 0.05; m.rotation.y = r2; p.add(m); }
     p.position.set(x, y, z); p.rotation.y = ry; g.add(p);
@@ -94,7 +95,7 @@ export function buildCanyonScene(g) {
     const [lx, lz] = b.scope;                                                    // luneta de moedas
     add(cyl(0.08, 0.1, 1.1, RAILC, 6), lx, 0.55, lz); add(box(0.4, 0.35, 0.8, '#2f6fae'), lx, 1.25, lz, 0.2, 0, 0); add(cyl(0.12, 0.12, 0.4, '#1d1d1f', 8), lx, 1.3, lz - 0.5, Math.PI / 2, 0, 0);
     const [px, pz] = b.sign;                                                     // placa MIRANTE (virada para a ponte)
-    add(box(0.12, 1.87, 0.12, '#5a3a22'), px, 0.935, pz); plate('MIRANTE', 2.2, 0.55, '#5a3a22', '#ffe9c2', px, 2.15, pz, 0);   // (o poste acaba embaixo da chapa)
+    add(box(0.12, 1.87, 0.12, '#5a3a22'), px, 0.935, pz); plate(loc('MIRANTE', 'LOOKOUT'), 2.2, 0.55, '#5a3a22', '#ffe9c2', px, 2.15, pz, 0);   // (o poste acaba embaixo da chapa)
   }
   // ponte alta: tabuleiro (de borda a borda), mureta + guarda-corpo metálico, postes por fora das muretas, arco de concreto com
   // montantes e 2 pilares até o rio
@@ -132,8 +133,8 @@ export function buildCanyonScene(g) {
     for (const d of [-1.2, 1.2]) add(box(0.12, 1.8, 0.12, '#6b6f76'), x, 1.06 + 0.9, z + d);
     plate(text, 3.4, 1.0, '#2f5f8a', '#ffffff', x, 3.36, z, ry);
   };
-  sign('LADO LESTE', X1 - 0.3, zc - PO - 2.4, -Math.PI / 2);
-  sign('LADO OESTE', X0 + 0.3, zc + PO + 2.4, Math.PI / 2);
+  sign(loc('LADO LESTE', 'EAST SIDE'), X1 - 0.3, zc - PO - 2.4, -Math.PI / 2);
+  sign(loc('LADO OESTE', 'WEST SIDE'), X0 + 0.3, zc + PO + 2.4, Math.PI / 2);
   // maciço da cachoeira: paredão de pedra, degraus de pedra dos lados (CANAL.rock), rio no alto entre margens de pedra
   const D = -RIVER_Y + 2;
   add(box(W + 92, TOP + D, 90, ROCK[1]), cx, (TOP - D) / 2, ZS + 45);

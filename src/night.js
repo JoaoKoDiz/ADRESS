@@ -8,47 +8,57 @@
 import * as THREE from 'three';
 import { GRID, LOT, WALK, slotOrigin, GAS_LIST, WARE_LIST, FLUX } from './layout.js';
 import { HOUSES } from './data.js';
-import { disposeTree } from './models/kit.js';
+import { disposeTree, relangTexture } from './models/kit.js';
+import { L } from './i18n.js';
 
 const ADS = [
-  { t: 'ADRESS', s: 'Entregas que chegam (quase sempre)', bg: ['#ff7a1a', '#c84a00'], fg: '#fff3d6', sym: 'box' },
-  { t: 'ADRESS', s: 'Errou a casa? A gente volta!', bg: ['#2b1a0e', '#5a3010'], fg: '#ff9a3a', sym: 'van' },
-  { t: 'NEBULA COLA', s: 'Gelada como o espaço', bg: ['#d81e3a', '#7a0a1e'], fg: '#ffffff', sym: 'star' },
-  { t: 'PIZZA ROMA', s: 'Saindo do forno 24h', bg: ['#f2c14a', '#c8602a'], fg: '#3a1a0a', sym: 'pizza' },
-  { t: 'CINE ESTRELA', s: 'Hoje: O Carteiro Perdido', bg: ['#2a1a5a', '#0a0a2a'], fg: '#ffd84a', sym: 'star' },
-  { t: 'PANDA SUSHI', s: 'Peça já', bg: ['#1a1a1a', '#3a3a3a'], fg: '#ffffff', sym: 'circle' },
-  { t: 'LUMI TV', s: 'Mais cores por pixel', bg: ['#1aa8c8', '#0a4a8a'], fg: '#ffffff', sym: 'tv' },
-  { t: 'BURGER BOOM', s: 'Duplo, triplo, BOOM', bg: ['#ffcf3a', '#e8541a'], fg: '#4a1a0a', sym: 'circle' },
-  { t: 'SONO BOM', s: 'Colchões que abraçam', bg: ['#6a4ac8', '#2a1a6a'], fg: '#f4ecff', sym: 'moon' },
-  { t: 'CAFÉ LUA', s: 'Aberto até o sol nascer', bg: ['#4a2a1a', '#1a0a04'], fg: '#ffd9a0', sym: 'moon' },
-  { t: 'TÁXI JÁ', s: 'Chama que a gente vem', bg: ['#f4d020', '#c8a000'], fg: '#1a1a1a', sym: 'circle' },
-  { t: 'BANCO ARCO', s: 'Seu dinheiro em boas mãos', bg: ['#1a7a5a', '#0a3a2a'], fg: '#e8fff4', sym: 'arc' },
-  { t: 'ADRESS', s: 'Quase no endereço certo', bg: ['#ff7a1a', '#7a2a00'], fg: '#ffffff', sym: 'van' },
-  { t: 'MERCADO BOM PREÇO', s: 'Aberto 24 horas', bg: ['#2a8a3a', '#0a4a1a'], fg: '#fff8c0', sym: 'circle' },
-  { t: 'VANS VELOZ', s: 'Alugue a sua hoje', bg: ['#2a4ac8', '#0a1a6a'], fg: '#ffffff', sym: 'van' },
-  { t: 'LAVA-JATO BRILHO', s: 'Sua van brilhando', bg: ['#1ac8c8', '#0a6a7a'], fg: '#ffffff', sym: 'star' },
+  { t: 'ADRESS', s: 'Entregas que chegam (quase sempre)', se: 'Deliveries that arrive (mostly)', sv: 'Arrives (mostly)', bg: ['#ff7a1a', '#c84a00'], fg: '#fff3d6', sym: 'box' },
+  { t: 'ADRESS', s: 'Errou a casa? A gente volta!', se: 'Wrong house? We\'ll be back!', sv: 'We\'ll be back!', bg: ['#2b1a0e', '#5a3010'], fg: '#ff9a3a', sym: 'van' },
+  { t: 'NEBULA COLA', s: 'Gelada como o espaço', se: 'Cold as outer space', sv: 'Cold as space', bg: ['#d81e3a', '#7a0a1e'], fg: '#ffffff', sym: 'star' },
+  { t: 'PIZZA ROMA', s: 'Saindo do forno 24h', se: 'Fresh out of the oven, 24/7', sv: 'Oven-fresh 24/7', bg: ['#f2c14a', '#c8602a'], fg: '#3a1a0a', sym: 'pizza' },
+  { t: 'CINE ESTRELA', s: 'Hoje: O Carteiro Perdido', te: 'STAR CINEMA', se: 'Tonight: The Lost Mailman', sv: 'The Lost Mailman', bg: ['#2a1a5a', '#0a0a2a'], fg: '#ffd84a', sym: 'star' },
+  { t: 'PANDA SUSHI', s: 'Peça já', se: 'Order now', bg: ['#1a1a1a', '#3a3a3a'], fg: '#ffffff', sym: 'circle' },
+  { t: 'LUMI TV', s: 'Mais cores por pixel', se: 'More color per pixel', sv: 'More color/pixel', bg: ['#1aa8c8', '#0a4a8a'], fg: '#ffffff', sym: 'tv' },
+  { t: 'BURGER BOOM', s: 'Duplo, triplo, BOOM', se: 'Double, triple, BOOM', sv: '2x, 3x, BOOM', bg: ['#ffcf3a', '#e8541a'], fg: '#4a1a0a', sym: 'circle' },
+  { t: 'SONO BOM', s: 'Colchões que abraçam', te: 'SOUND SLEEP', se: 'Mattresses that hug back', sv: 'Beds that hug back', bg: ['#6a4ac8', '#2a1a6a'], fg: '#f4ecff', sym: 'moon' },
+  { t: 'CAFÉ LUA', s: 'Aberto até o sol nascer', te: 'MOON CAFÉ', se: 'Open till sunrise', bg: ['#4a2a1a', '#1a0a04'], fg: '#ffd9a0', sym: 'moon' },
+  { t: 'TÁXI JÁ', s: 'Chama que a gente vem', te: 'TAXI NOW', se: 'You call, we come', bg: ['#f4d020', '#c8a000'], fg: '#1a1a1a', sym: 'circle' },
+  { t: 'BANCO ARCO', s: 'Seu dinheiro em boas mãos', te: 'ARC BANK', se: 'Your money in good hands', sv: 'In good hands', bg: ['#1a7a5a', '#0a3a2a'], fg: '#e8fff4', sym: 'arc' },
+  { t: 'ADRESS', s: 'Quase no endereço certo', se: 'Almost the right address', sv: 'Right-ish address', bg: ['#ff7a1a', '#7a2a00'], fg: '#ffffff', sym: 'van' },
+  { t: 'MERCADO BOM PREÇO', s: 'Aberto 24 horas', te: 'FAIR PRICE MARKET', se: 'Open 24 hours', bg: ['#2a8a3a', '#0a4a1a'], fg: '#fff8c0', sym: 'circle' },
+  { t: 'VANS VELOZ', s: 'Alugue a sua hoje', te: 'SWIFT VANS', se: 'Rent yours today', bg: ['#2a4ac8', '#0a1a6a'], fg: '#ffffff', sym: 'van' },
+  { t: 'LAVA-JATO BRILHO', s: 'Sua van brilhando', te: 'SPARKLE CAR WASH', se: 'Your van, sparkling', sv: 'Sparkling vans', bg: ['#1ac8c8', '#0a6a7a'], fg: '#ffffff', sym: 'star' },
 ];
 // Neon de cada comércio: o mesmo nome do letreiro do prédio (models/shop.js), numa cor própria, e um símbolo do ramo no letreiro
 // lateral. (Antes o neon era sorteado e contradizia o comércio: "SORVETES" numa barbearia.)
 const SHOP_NEON = {
-  32: { name: 'PADARIA', col: '#ffb35c', pic: 'bread', word: 'PÃO QUENTE' },
-  33: { name: 'FARMÁCIA', col: '#3dff8a', pic: 'cross', word: '24 HORAS' },
-  34: { name: 'RÁDIO E TV', col: '#b98aff', pic: 'tv', word: 'CONSERTOS' },
-  35: { name: 'SORVETERIA', col: '#ff8ae0', pic: 'cone', word: 'SORVETES' },
-  36: { name: 'MERCADINHO', col: '#ffd84a', pic: 'cart', word: 'ABERTO' },
-  37: { name: 'PAPELARIA', col: '#7aa4ff', pic: 'pencil', word: 'CADERNOS' },
-  66: { name: 'FLORICULTURA', col: '#c9ff4a', pic: 'flower', word: 'FLORES' },
-  67: { name: 'LANCHONETE', col: '#ff7a3a', pic: 'burger', word: 'LANCHES' },
-  68: { name: 'BARBEARIA', col: '#ff4a4a', pic: 'scissors', word: 'CORTE E BARBA' },
-  69: { name: 'LAVANDERIA', col: '#6ad8ff', pic: 'shirt', word: 'LAVA E SECA' },
+  32: { name: 'PADARIA', col: '#ffb35c', pic: 'bread', word: 'PÃO QUENTE', en: 'BAKERY', wordEn: 'HOT BREAD' },
+  33: { name: 'FARMÁCIA', col: '#3dff8a', pic: 'cross', word: '24 HORAS', en: 'PHARMACY', wordEn: '24 HOURS' },
+  34: { name: 'RÁDIO E TV', col: '#b98aff', pic: 'tv', word: 'CONSERTOS', en: 'RADIO & TV', wordEn: 'REPAIRS' },
+  35: { name: 'SORVETERIA', col: '#ff8ae0', pic: 'cone', word: 'SORVETES', en: 'ICE CREAM', wordEn: 'SCOOPS' },
+  36: { name: 'MERCADINHO', col: '#ffd84a', pic: 'cart', word: 'ABERTO', en: 'MINI MART', wordEn: 'OPEN' },
+  37: { name: 'PAPELARIA', col: '#7aa4ff', pic: 'pencil', word: 'CADERNOS', en: 'STATIONERY', wordEn: 'NOTEBOOKS' },
+  66: { name: 'FLORICULTURA', col: '#c9ff4a', pic: 'flower', word: 'FLORES', en: 'FLORIST', wordEn: 'FLOWERS' },
+  67: { name: 'LANCHONETE', col: '#ff7a3a', pic: 'burger', word: 'LANCHES', en: 'DINER', wordEn: 'BURGERS' },
+  68: { name: 'BARBEARIA', col: '#ff4a4a', pic: 'scissors', word: 'CORTE E BARBA', en: 'BARBER', wordEn: 'CUT & SHAVE' },
+  69: { name: 'LAVANDERIA', col: '#6ad8ff', pic: 'shirt', word: 'LAVA E SECA', en: 'LAUNDROMAT', wordEn: 'WASH & DRY' },
 };
-const SHOP_NEON_FALLBACK = { name: 'ABERTO', col: '#ffd84a', pic: 'cart', word: 'ABERTO' };
+const SHOP_NEON_FALLBACK = { name: 'ABERTO', col: '#ffd84a', pic: 'cart', word: 'ABERTO', en: 'OPEN', wordEn: 'OPEN' };
 
 const texCache = new Map();
 function adTexture(ad, vertical) {
   const key = ad.t + ad.s + (vertical ? 'v' : 'h');
   if (texCache.has(key)) return texCache.get(key);
-  const w = vertical ? 256 : 512, h = vertical ? 512 : 256, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const w = vertical ? 256 : 512, h = vertical ? 512 : 256, c = document.createElement('canvas'); c.width = w; c.height = h;
+  drawAd(c, ad, vertical);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t);
+  return relangTexture(t, cv => drawAd(cv, ad, vertical));                                     // (redesenha na troca de idioma)
+}
+/** Desenha o anúncio no idioma atual (marca e frase: ad.t/ad.s em português, ad.te/ad.se em inglês; sv = frase curta do painel em pé). */
+function drawAd(c, ad, vertical) {
+  const w = c.width, h = c.height, g = c.getContext('2d');
+  g.clearRect(0, 0, w, h); g.shadowBlur = 0;
+  const T = L(ad.t, ad.te || ad.t), S = L(ad.s, ad.se || ad.s);
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, ad.bg[0]); gr.addColorStop(1, ad.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   g.strokeStyle = ad.fg; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
   g.fillStyle = ad.fg; g.strokeStyle = ad.fg; g.lineWidth = 7;
@@ -65,28 +75,40 @@ function adTexture(ad, vertical) {
   g.fillStyle = ad.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (txt, max, size) => { let s = size; do { g.font = `900 ${s}px "Trebuchet MS", sans-serif`; s -= 2; } while (g.measureText(txt).width > max && s > 12); };
   if (vertical) {
-    const words = ad.t.split(' ');
+    const words = T.split(' '), SV = L(S, ad.sv || S);
     words.forEach((wd, i) => { fit(wd, w - 40, 64); g.fillText(wd, w / 2, 260 + i * 66); });
-    fit(ad.s, w - 30, 24); g.font = g.font.replace('900', '700'); g.fillText(ad.s.length > 18 ? ad.s.slice(0, 18) + '…' : ad.s, w / 2, 460);
+    fit(SV, w - 30, 24); g.font = g.font.replace('900', '700'); g.fillText(SV.length > 18 ? SV.slice(0, 18) + '…' : SV, w / 2, 460);
   } else {
-    fit(ad.t, w - 200, 76); g.fillText(ad.t, (w + 150) / 2, h / 2 - 28);
-    fit(ad.s, w - 200, 30); g.font = g.font.replace('900', '700'); g.fillText(ad.s, (w + 150) / 2, h / 2 + 46);
+    fit(T, w - 200, 76); g.fillText(T, (w + 150) / 2, h / 2 - 28);
+    fit(S, w - 200, 30); g.font = g.font.replace('900', '700'); g.fillText(S, (w + 150) / 2, h / 2 + 46);
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t); return t;
 }
-function signTexture(txt, col) {
-  const key = 'sign' + txt + col; if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
+function signTexture(n, col) {
+  const key = 'sign' + n.name + col; if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  drawSign(c, n, col);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(key, t);
+  return relangTexture(t, cv => drawSign(cv, n, col));
+}
+function drawSign(c, n, col) {
+  const g = c.getContext('2d'), txt = L(n.name, n.en || n.name);
+  g.clearRect(0, 0, 512, 96); g.shadowBlur = 0;
   g.fillStyle = '#120a14'; g.fillRect(0, 0, 512, 96); g.shadowColor = col; g.shadowBlur = 18; g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 5;
   g.strokeRect(9, 9, 494, 78); g.textAlign = 'center'; g.textBaseline = 'middle';
   let px = 62; do { g.font = `900 ${px}px "Trebuchet MS", sans-serif`; px -= 2; } while (g.measureText(txt).width > 450 && px > 20);   // (nomes longos cabem)
   g.fillText(txt, 256, 50);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(key, t); return t;
 }
 /** Letreiro lateral do comércio: símbolo do ramo em neon e uma palavra embaixo (vertical, 256 × 512). */
 function picTexture(n) {
   const key = 'pic' + n.pic + n.col; if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  drawPic(c, n);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(key, t);
+  return relangTexture(t, cv => drawPic(cv, n));
+}
+function drawPic(c, n) {
+  const g = c.getContext('2d'), word = L(n.word, n.wordEn || n.word);
+  g.clearRect(0, 0, 256, 512); g.shadowBlur = 0;
   g.fillStyle = '#120a14'; g.fillRect(0, 0, 256, 512);
   g.shadowColor = n.col; g.shadowBlur = 20; g.strokeStyle = n.col; g.fillStyle = n.col; g.lineWidth = 10; g.lineJoin = g.lineCap = 'round';
   g.strokeRect(12, 12, 232, 488);
@@ -104,16 +126,21 @@ function picTexture(n) {
     case 'shirt': P(); g.moveTo(X - 40, Y - 80); g.lineTo(X - 96, Y - 44); g.lineTo(X - 72, Y - 6); g.lineTo(X - 52, Y - 20); g.lineTo(X - 52, Y + 90); g.lineTo(X + 52, Y + 90); g.lineTo(X + 52, Y - 20); g.lineTo(X + 72, Y - 6); g.lineTo(X + 96, Y - 44); g.lineTo(X + 40, Y - 80); g.quadraticCurveTo(X, Y - 46, X - 40, Y - 80); g.stroke(); break;
   }
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  let px = 46; do { g.font = `900 ${px}px "Trebuchet MS", sans-serif`; px -= 2; } while (g.measureText(n.word).width > 210 && px > 16);
-  g.fillText(n.word, X, 410);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(key, t); return t;
+  let px = 46; do { g.font = `900 ${px}px "Trebuchet MS", sans-serif`; px -= 2; } while (g.measureText(word).width > 210 && px > 16);
+  g.fillText(word, X, 410);
 }
 function tickerTexture() {
   const key = 'ticker'; if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#ffb02a'; g.font = '900 40px "Trebuchet MS", sans-serif'; g.textBaseline = 'middle';
-  g.fillText('★ ADRESS: sua encomenda está a caminho ★ PIZZA ROMA 24h ★ NEBULA COLA ★ CINE ESTRELA ★', 10, 34);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(0.5, 1); texCache.set(key, t); return t;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 64;
+  const draw = cv => {                                                                          // (redesenha na troca de idioma)
+    const g = cv.getContext('2d');
+    g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#ffb02a'; g.font = '900 40px "Trebuchet MS", sans-serif'; g.textBaseline = 'middle';
+    g.fillText(L('★ ADRESS: sua encomenda está a caminho ★ PIZZA ROMA 24h ★ NEBULA COLA ★ CINE ESTRELA ★',
+      '★ ADRESS: your parcel is on its way ★ PIZZA ROMA 24/7 ★ NEBULA COLA ★ STAR CINEMA ★'), 10, 34);
+  };
+  draw(c);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(0.5, 1); texCache.set(key, t);
+  return relangTexture(t, draw);
 }
 function glowTex() {
   if (texCache.has('glow')) return texCache.get('glow');
@@ -256,7 +283,7 @@ const POLE_GEO = new THREE.CylinderGeometry(0.11, 0.14, 5.6, 6), POLE_MAT = new 
           addBlade(o.x + 13.6, 4.4, o.z + 9.2, pt, rg);                                     // letreiro lateral: o símbolo do ramo
           lights.push({ x: o.x + 8.6, y: 2, z: o.z + 11, c: '#ffc880', i: 10, r: rg });
           // neon por cima do letreiro do prédio (mesmo nome, mesmo lugar: entre o toldo e as janelas de cima, sem cobri-las)
-          const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86), reg(rg, new THREE.MeshBasicMaterial({ map: signTexture(nn.name, nn.col), toneMapped: false })));
+          const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86), reg(rg, new THREE.MeshBasicMaterial({ map: signTexture(nn, nn.col), toneMapped: false })));
           sg.position.set(o.x + 8.6, 0.12 + 3.2 + 0.9, o.z + 8.67); root.add(sg);
           groundGlow(o.x + 8.6, o.z + LOT + 2, '#ffc070', 11, 0.45, rg, 1.4, 0.8);
         } else if (H.kind === 'house') {                                                   // casas: luz da entrada, caminho iluminado e algumas janelas acesas

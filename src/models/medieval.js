@@ -9,7 +9,9 @@
 // (medievalLife.js): userData.door / smoke / flag / cloth / forge / water / anchor (ver MEDIEVAL_SPEC).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { box, cyl, cone, sphere, torus, at, mat, mesh, bakeStatic, dynamic, vcMerge } from './kit.js';
+import { box, cyl, cone, sphere, torus, at, mat, mesh, bakeStatic, dynamic, vcMerge, relangTexture } from './kit.js';
+import { loc } from './signText.js';   // placas em dois idiomas
+import { tx as tr } from '../i18n.js';
 import { MV_COL } from '../data.js';
 import { autumnTree } from './forest.js';
 import { SOLIDS, ENTRANCE } from '../layout.js';
@@ -410,11 +412,18 @@ function buildHouse(h) {
 // Lojas da praça (padaria, ferraria, taverna, tecelagem): lote 14 × 15, construção z ∈ [−4; 5], área de trabalho na frente
 // =====================================================================================================================
 const SIGN_MATS = {};
-/** Tábua pintada: ícone simples à esquerda + texto (1 ou 2 linhas, '\n'). */
+/** Tábua pintada: ícone simples à esquerda + texto (1 ou 2 linhas, '\n'). `text` pode ser loc(pt, en): redesenha na troca. */
 function signMat(text, symbol, wpx = 768, hpx = 256) {
-  const key = text + '|' + symbol + '|' + wpx;
+  const key = tr(text, 'pt') + '|' + symbol + '|' + wpx;
   if (SIGN_MATS[key]) return SIGN_MATS[key];
-  const c = document.createElement('canvas'); c.width = wpx; c.height = hpx; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = wpx; c.height = hpx;
+  drawSignBoard(c, text, symbol);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  relangTexture(t, cv => drawSignBoard(cv, text, symbol));
+  return (SIGN_MATS[key] = new THREE.MeshLambertMaterial({ map: t }));
+}
+function drawSignBoard(c, label, symbol) {
+  const wpx = c.width, hpx = c.height, x = c.getContext('2d'), text = String(tr(label));
   x.fillStyle = '#5a3a22'; x.fillRect(0, 0, wpx, hpx); x.fillStyle = '#7a5434'; x.fillRect(10, 10, wpx - 20, hpx - 20);
   x.strokeStyle = '#d9b46a'; x.lineWidth = 5; x.strokeRect(20, 20, wpx - 40, hpx - 40);
   const ix = hpx * 0.62, iy = hpx / 2, s = hpx * 0.3;
@@ -435,8 +444,6 @@ function signMat(text, symbol, wpx = 768, hpx = 256) {
   x.fillStyle = '#f6e7c4'; x.font = `bold ${fs | 0}px Georgia, "Times New Roman", serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   const tx = (ix + s * 1.4 + wpx - 30) / 2;
   lines.forEach((ln, i) => x.fillText(ln, tx, hpx / 2 + (i - (lines.length - 1) / 2) * fs * 1.05 + 3, wpx - ix - s * 1.6 - 30));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return (SIGN_MATS[key] = new THREE.MeshLambertMaterial({ map: t }));
 }
 /** Símbolo da loja em 3D (centrado na origem, ~0,7 de largura). */
 function symbol3d(kind) {
@@ -577,7 +584,7 @@ function buildShop(h) {
     for (const [sx, sz, rz] of [[1.2, 5.45, 0.08], [1.78, 5.38, -0.1]]) {                              // sacos de farinha
       P(cyl(0.24, 0.28, 0.62, '#e2d4b4', 7), sx, 0.33, sz, 0, 0, rz); P(cone(0.24, 0.3, '#e2d4b4', 7), sx - rz * 0.65, 0.78, sz, 0, 0, rz); P(cyl(0.09, 0.09, 0.05, '#9a7a4a', 6), sx - rz * 0.66, 0.74, sz);
     }
-    hangSign(g, 6.0, 3.2, ZF, 'PADARIA', 'bread', 1.4); facade(2.88, 2.4, 'PADARIA', 'bread');
+    hangSign(g, 6.0, 3.2, ZF, loc('PADARIA', 'BAKERY'), 'bread', 1.4); facade(2.88, 2.4, loc('PADARIA', 'BAKERY'), 'bread');
     chim(-5.0, zr - 0.3);
     anchor(g, 'worker', 3.2, 0, 5.55); anchor(g, 'work', 3.2, 0.9, 6.4);
   } else if (key === 'smithy') {
@@ -601,7 +608,7 @@ function buildShop(h) {
     for (let k = 0; k < 2; k++) P(torus(0.12, 0.03, IRON, 4, 10, ), 5.3 + k * 0.32, 0.94, 5.4, Math.PI / 2, 0, 0);
     P(box(1.8, 0.9, 0.05, WOOD_L), 4.8, 1.95, ZF + 0.03); for (let k = 0; k < 5; k++) P(box(0.06, 0.45, 0.04, IRON), 4.1 + k * 0.35, 1.9, ZF + 0.08, 0, 0, (k % 2) * 0.2);
     barrel(g, 6.25, 0.02, 6.6); barrel(g, -6.2, 0.02, 6.5, 0.9); for (let k = 0; k < 5; k++) P(box(0.05, 1.5, 0.05, IRON), -5.5 + k * 0.08, 0.75, 5.35, 0.1, 0, (k - 2) * 0.03);
-    hangSign(g, 6.3, 3.45, ZF, 'FERRARIA', 'anvil', 1.4); facade(2.92, 2.3, 'FERRARIA', 'anvil');
+    hangSign(g, 6.3, 3.45, ZF, loc('FERRARIA', 'SMITHY'), 'anvil', 1.4); facade(2.92, 2.3, loc('FERRARIA', 'SMITHY'), 'anvil');
     chim(fx, zr - 0.2, 1.6);
     anchor(g, 'worker', 2.4, 0, 5.4); anchor(g, 'work', 2.4, 0.87, 6.3);
   } else if (key === 'tavern') {
@@ -615,7 +622,7 @@ function buildShop(h) {
     barrel(g, -3.4, 0.02, 6.6); P(cyl(0.45, 0.45, 0.06, WOOD_L, 10), -3.4, 0.95, 6.6);                                   // barril-mesa
     for (const dx of [-0.75, 0.75]) { P(cyl(0.2, 0.2, 0.06, WOOD_L, 8), -3.4 + dx, 0.5, 6.6); P(cyl(0.06, 0.08, 0.47, WOOD, 6), -3.4 + dx, 0.24, 6.6); }
     P(cyl(0.09, 0.08, 0.2, '#b07a3e', 8), -3.3, 1.08, 6.5);
-    hangSign(g, -6.25, 3.0, ZF, 'TAVERNA\nDO JAVALI', 'mug', 1.6); facade(2.95, 3.4, 'TAVERNA DO JAVALI', 'mug');
+    hangSign(g, -6.25, 3.0, ZF, loc('TAVERNA\nDO JAVALI', 'THE WILD\nBOAR'), 'mug', 1.6); facade(2.95, 3.4, loc('TAVERNA DO JAVALI', 'THE WILD BOAR'), 'mug');
     const bh = new THREE.Group(); bh.position.set(0, H1 + 0.3, ZU + 0.1); g.add(bh);                                   // cabeça de javali de madeira sobre a porta
     const A = (m, x, y, z, rx = 0, ry = 0, rz = 0) => bh.add(at(m, x, y, z, rx, ry, rz));
     A(cyl(0.38, 0.38, 0.08, WOOD_D, 10), 0, 0, 0, Math.PI / 2, 0, 0); const hd = sphere(0.28, '#5a3a24', 8, 6); hd.scale.set(1, 0.9, 1.1); A(hd, 0, 0, 0.22);
@@ -639,7 +646,7 @@ function buildShop(h) {
     const parts2 = [], ux = [-4.4, -1.6];                                                                             // tecidos secando sob as janelas de cima
     ux.forEach((x, i) => { parts2.push([BG(1.2, 0.9, 0.03), cols[(i + 3) % 5], T4(x, -0.48, 0)]); parts2.push([BG(1.3, 0.05, 0.05), WOOD, T4(x, 0, 0)]); });
     const dry = new THREE.Group(); dry.add(vcMesh(parts2)); dry.position.set(0, H1 + 0.55, ZU + 0.18); dry.userData.cloth = true; dry.name = 'cloth'; g.add(dynamic(dry));
-    hangSign(g, -6.25, 3.25, ZF, 'TECELAGEM', 'spool', 1.45); facade(2.9, 2.5, 'TECELAGEM', 'spool');
+    hangSign(g, -6.25, 3.25, ZF, loc('TECELAGEM', 'WEAVER\'S'), 'spool', 1.45); facade(2.9, 2.5, loc('TECELAGEM', 'WEAVER\'S'), 'spool');
     anchor(g, 'worker', 3.2, 0, 5.55); anchor(g, 'work', 3.2, 0.9, 6.4);
   }
   return g;

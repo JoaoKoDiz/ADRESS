@@ -7,20 +7,22 @@
 // Nomes das rodas, cargas e estampas = os de models/wheels.js, racks.js e decals.js (mesmos índices; a roda 8 "Rolo de fita" e a
 // carga 16 "Desta vez, amarraram" são novas).
 import { CARGO_FIT } from './models/cargoFit.js';
+import { loc } from './i18n.js';
+// Textos exibidos (nomes, descrições, onde aparece) são loc(pt, en): quem exibe usa tx(). Os ids (slot:valor) nunca mudam.
 
 /** Veículos do Shop (ordem de exibição). where = onde ele aparece no jogo. */
 export const VEHICLES = [
-  { id: 'bike', name: 'Bicicleta', group: 'career', where: 'Carreira, Bairros 1 a 3' },
-  { id: 'moto', name: 'Moto BiteHop', group: 'career', where: 'Carreira, Bairros 4 a 6' },
-  { id: 'van', name: 'Van', group: 'career', where: 'Carreira a partir do Bairro 7 e Modo Livre' },
-  { id: 'heli', name: 'Helicóptero', group: 'variant', variantOf: 'van', where: 'Modo Livre (tecla H)',
+  { id: 'bike', name: loc('Bicicleta', 'Bike'), group: 'career', where: loc('Carreira, Bairros 1 a 3', 'Career, Neighborhoods 1–3') },
+  { id: 'moto', name: loc('Moto BiteHop', 'BiteHop Scooter'), group: 'career', where: loc('Carreira, Bairros 4 a 6', 'Career, Neighborhoods 4–6') },
+  { id: 'van', name: loc('Van', 'Van'), group: 'career', where: loc('Carreira a partir do Bairro 7 e Modo Livre', 'Career from Neighborhood 7 on, and Free Play') },
+  { id: 'heli', name: loc('Helicóptero', 'Helicopter'), group: 'variant', variantOf: 'van', where: loc('Modo Livre (tecla H)', 'Free Play (H key)'),
     inherits: ['paint', 'detail', 'decal', 'cargo', 'plate', 'sound'] },
-  { id: 'hover', name: 'Van lunar', group: 'variant', variantOf: 'van', where: 'Bairro 20 — Lua',
+  { id: 'hover', name: loc('Van lunar', 'Moon Van'), group: 'variant', variantOf: 'van', where: loc('Bairro 20 — Lua', 'Neighborhood 20 — The Moon'),
     inherits: ['paint', 'detail', 'decal', 'cargo', 'plate', 'sound'] },
-  { id: 'pickup', name: 'Caminhonete', group: 'local', where: 'Bairro 15 — Colheita' },
-  { id: 'sled', name: 'Trenó', group: 'local', where: 'Bairro 16 — Nevasca' },
-  { id: 'boat', name: 'Lancha', group: 'local', where: 'Nível 10 — Veneza' },
-  { id: 'cart', name: 'Carruagem', group: 'local', where: 'Bairro 24 — Medieval' },
+  { id: 'pickup', name: loc('Caminhonete', 'Pickup Truck'), group: 'local', where: loc('Bairro 15 — Colheita', 'Neighborhood 15 — Harvest') },
+  { id: 'sled', name: loc('Trenó', 'Sled'), group: 'local', where: loc('Bairro 16 — Nevasca', 'Neighborhood 16 — Snowdrift') },
+  { id: 'boat', name: loc('Lancha', 'Motorboat'), group: 'local', where: loc('Nível 10 — Veneza', 'Level 10 — Venice') },
+  { id: 'cart', name: loc('Carruagem', 'Carriage'), group: 'local', where: loc('Bairro 24 — Medieval', 'Neighborhood 24 — Medieval Quarter') },
 ];
 export const VEHICLE_IDS = VEHICLES.map(v => v.id);
 export const vehicleById = id => VEHICLES.find(v => v.id === id) || null;
@@ -28,21 +30,21 @@ export const vehicleById = id => VEHICLES.find(v => v.id === id) || null;
 /** Categorias. color = escolha de cor livre (grátis); view = ângulo sugerido da prévia
  *  ('side' lateral, 'rear' traseira, 'rear3q' traseira em diagonal, 'front3q' frente em diagonal); listen = botão Ouvir. */
 export const SLOTS = {
-  paint: { name: 'Pintura', color: true, view: 'front3q' },
-  detail: { name: 'Detalhe', color: true, view: 'front3q' },
-  wheel: { name: 'Rodas', view: 'side' },
-  cargo: { name: 'Carga', view: 'front3q' },
-  decal: { name: 'Estampas', view: 'side' },
-  sound: { name: 'Buzina', view: 'front3q', listen: true },
-  plate: { name: 'Plaquinhas', view: 'rear' },
-  basket: { name: 'Cesta', view: 'front3q' },
-  bag: { name: 'Mochila', view: 'rear' },
-  bed: { name: 'Estrutura da caçamba', view: 'rear3q' },
-  runners: { name: 'Patins', view: 'rear3q' },
-  deck: { name: 'Convés', view: 'front3q' },
-  cartWheel: { name: 'Rodas de carruagem', view: 'side' },
-  skids: { name: 'Patins de pouso', view: 'side' },
-  float: { name: 'Flutuação', view: 'side' },
+  paint: { name: loc('Pintura', 'Paint'), color: true, view: 'front3q' },
+  detail: { name: loc('Detalhe', 'Trim'), color: true, view: 'front3q' },
+  wheel: { name: loc('Rodas', 'Wheels'), view: 'side' },
+  cargo: { name: loc('Carga', 'Cargo'), view: 'front3q' },
+  decal: { name: loc('Estampas', 'Decals'), view: 'side' },
+  sound: { name: loc('Buzina', 'Horn'), view: 'front3q', listen: true },
+  plate: { name: loc('Plaquinhas', 'Signs'), view: 'rear' },
+  basket: { name: loc('Cesta', 'Basket'), view: 'front3q' },
+  bag: { name: loc('Mochila', 'Bag'), view: 'rear' },
+  bed: { name: loc('Estrutura da caçamba', 'Truck Bed'), view: 'rear3q' },
+  runners: { name: loc('Patins', 'Runners'), view: 'rear3q' },
+  deck: { name: loc('Convés', 'Deck'), view: 'front3q' },
+  cartWheel: { name: loc('Rodas de carruagem', 'Carriage Wheels'), view: 'side' },
+  skids: { name: loc('Patins de pouso', 'Landing Skids'), view: 'side' },
+  float: { name: loc('Flutuação', 'Hover'), view: 'side' },
 };
 
 /** Ordem das categorias por veículo (só as compatíveis; heli e van lunar mostram só a peça própria — o resto vem da van). */
@@ -60,7 +62,77 @@ const ORDER = {
 
 // ---------------- itens pagos ----------------
 const SOUND_FITS = ['bike', 'moto', 'van', 'pickup', 'sled', 'boat', 'cart'];   // (heli e van lunar usam a buzina da van)
-const P = (slot, value, name, price, desc, fits) => ({ id: `${slot}:${value}`, slot, value, name, price, desc, fits });
+/** Inglês dos itens pagos (por id): [nome, descrição]. O português fica nas tabelas abaixo, como sempre foi. */
+const EN = {
+  'wheel:1': ['Sport', 'Chrome rim with 5 red spokes.'],
+  'wheel:2': ['Off-Road', 'Chunky lugged tire with an orange hub.'],
+  'wheel:3': ['Whitewall', 'White-striped tire and a chrome hubcap.'],
+  'wheel:4': ['Turbine', 'Twisted teal fins, like a turbine.'],
+  'wheel:5': ['Neon', 'Dark rim with a glowing cyan neon ring.'],
+  'wheel:6': ['Solid Gold', 'Gold rim with 6 thick spokes.'],
+  'wheel:7': ['Rainbow', 'Spokes in every color, white rim.'],
+  'wheel:8': ['On a Roll', 'A rim that looks like a roll of packing tape, cardboard core showing.'],
+  'cargo:1': ['Crate Expectations', 'Sturdy crates with labels and shipping marks.'],
+  'cargo:2': ['Moving Day', 'An armchair, a lamp and a box with a plant poking out.'],
+  'cargo:3': ['Chill Ride', 'A boxed-up fridge, lying down and strapped on top.'],
+  'cargo:4': ['Mostly Tape', 'Dented boxes under an absurd amount of tape.'],
+  'cargo:5': ['Fresh Treads', 'Four tires scattered around, some still half-stacked.'],
+  'cargo:6': ['Bear Hug', 'Colorful boxes with a giant teddy bear squeezed between them.'],
+  'cargo:7': ['Garden to Go', 'Flower pots, foliage and a little tree.'],
+  'cargo:8': ['Suspicious Package', 'One big box marked “DON\'T OPEN”, with two eyes peeking through holes.'],
+  'cargo:9': ['Excess Baggage', 'An absurd tower of boxes, swaying on every curve.'],
+  'cargo:10': ['Heavier Than It Looks', 'A tiny box that visibly sinks the vehicle.'],
+  'cargo:11': ['Handle with Science', 'An antenna, a metal case and gadgets with blinking lights.'],
+  'cargo:12': ['Ye Olde Delivery', 'A throne, a shield and a sword with address tags.'],
+  'cargo:13': ['Special Delivery: Another Van', 'A tiny copy of the van itself being delivered, with its own little boxes on top.'],
+  'cargo:14': ['Treasure Chest', 'An old chest left ajar, coins peeking out.'],
+  'cargo:15': ['Out-of-This-World Parcel', 'An object floating a few inches above the cargo, held by ropes.'],
+  'cargo:16': ['That\'s Not Going Anywhere', 'A single envelope held down by four huge straps.'],
+  'decal:1': ['Dotted Route', 'A dashed path along the sides, ending in a location pin.'],
+  'decal:2': ['Neighborhood Map', 'Streets and blocks drawn like a map around “ADRESS”.'],
+  'decal:3': ['Postmarked', 'Stamps, barcodes and postmarks all over the body.'],
+  'decal:4': ['Handle With Care', '“Fragile”, “This Side Up” and “Keep Dry”, each with its icon.'],
+  'decal:5': ['Think Inside the Box', 'Little open and closed boxes forming a pattern.'],
+  'decal:6': ['Comic Strip', 'Parcel drawings with sound effects like “VROOM!” and “BONK!”.'],
+  'decal:7': ['Driver\'s Doodles', 'Simple drawings of houses, coffee, boxes and little faces.'],
+  'decal:8': ['Tire Tracks', 'Diagonal tracks along the lower body.'],
+  'decal:9': ['Hot Rod Flames', 'Flames starting near the front wheels and running along the lower sides.'],
+  'decal:10': ['Checkered Stripe', 'A checkered band along the bottom. You pick both colors.'],
+  'decal:11': ['Open Road', 'A continuous landscape along the lower sides.'],
+  'decal:12': ['Rain or Shine', 'Clouds, raindrops and little umbrellas.'],
+  'decal:13': ['Airdrop', 'Little parachutes carrying boxes.'],
+  'decal:14': ['Delivery Wings', 'Wings painted on the sides, one on each side of “ADRESS”.'],
+  'decal:15': ['Parcels in Orbit', 'Little boxes orbiting planets, stars all around.'],
+  'decal:16': ['Ghost Mail', 'Little ghost silhouettes carrying parcels.'],
+  'decal:17': ['Kraken Express', 'Octopus arms reaching up from below, holding little parcels.'],
+  'decal:18': ['By Royal Decree', 'Crowns, gold flourishes and little wax seals.'],
+  'sound:trim': ['Ring-Ring', 'Bike bell.'],
+  'sound:fom': ['Honk-Honk', 'Old squeeze-bulb horn.'],
+  'sound:chegou': ['It\'s Here!', 'Two-note doorbell chime.'],
+  'plate:foimal': ['MY BAD', '“MY BAD” sign: a metal plate on the van, a tag on the scooter bag, a wooden board on the carriage.'],
+  'plate:eaqui': ['THIS IT?', '“THIS IT?” sign: a metal plate on the van, a tag on the scooter bag, a wooden board on the carriage.'],
+  'plate:javou': ['ON IT!', '“ON IT!” sign: a metal plate on the van, a tag on the scooter bag, a wooden board on the carriage.'],
+  'basket:1': ['Milk Crate', 'A crate with dividers for bottles.'],
+  'basket:2': ['Mail Satchel', 'A canvas bag with envelopes under the flap.'],
+  'bag:1': ['Pizza Stack', 'A bag that looks like stacked pizza boxes.'],
+  'bag:2': ['Retro Diner', 'Cream and red, with chrome latches and the BiteHop logo.'],
+  'bed:1': ['Barnwood Sides', 'Low wooden plank sides.'],
+  'bed:2': ['Farmers\' Market', 'A frame with a striped canvas cover.'],
+  'runners:1': ['Bentwood', 'Tall, rounded tips.'],
+  'runners:2': ['Polished Blade', 'Narrow metal runners.'],
+  'deck:1': ['Varnished Deck', 'Dark wood, cream trim and brass details.'],
+  'deck:2': ['Workboat', 'Painted wood, rope at the bow and side fenders.'],
+  'cartWheel:1': ['Carter\'s Wheel', 'Dark wood with an iron rim.'],
+  'cartWheel:2': ['Royal Court Wheel', 'Painted wood with gold pinstripes.'],
+  'skids:1': ['Rescue', 'Light skids with orange stripes.'],
+  'skids:2': ['Expedition', 'Dark skids with small side cases.'],
+  'float:1': ['Orbit Rings', 'Glowing arcs under the body.'],
+  'float:2': ['Pocket Thrusters', 'Four little nozzles pointing at the ground.'],
+};
+const P = (slot, value, name, price, desc, fits) => {
+  const id = `${slot}:${value}`, en = EN[id] || [];
+  return { id, slot, value, name: loc(name, en[0]), price, desc: loc(desc, en[1]), fits };
+};
 
 const WHEELS = [
   [1, 'Esportiva', 80, 'Aro cromado com 5 raios vermelhos.'],
@@ -122,9 +194,9 @@ const PLATES = [
 ];
 /** Texto curto da plaquinha em cada veículo (cabe na barra de ação do celular). */
 const PLATE_DESCS = {
-  van: 'Placa metálica no teto da van. Vale também na moto e na carruagem.',
-  moto: 'Etiqueta grande na mochila. Vale também na van e na carruagem.',
-  cart: 'Tabuleta de madeira atrás da boleia. Vale também na van e na moto.',
+  van: loc('Placa metálica no teto da van. Vale também na moto e na carruagem.', 'Metal plate on the van roof. Also works on the scooter and the carriage.'),
+  moto: loc('Etiqueta grande na mochila. Vale também na van e na carruagem.', 'Big tag on the bag. Also works on the van and the carriage.'),
+  cart: loc('Tabuleta de madeira atrás da boleia. Vale também na van e na moto.', 'Wooden board behind the driver\'s seat. Also works on the van and the scooter.'),
 };
 const EXCLUSIVE = [
   ['basket', 'bike', 1, 'Leiteira', 25, 'Engradado com divisórias para garrafas.'],
@@ -190,32 +262,32 @@ export const CATEGORY_TOTALS = {
 const F = (slot, value, name, desc, more = {}) => ({ id: `${slot}:${value}`, slot, value, name, desc, price: 0, free: true, ...more });
 /** Opções grátis por categoria. names/descs = texto próprio de um veículo. Nas categorias de cor, qualquer cor é grátis. */
 export const FREE = {
-  paint: [F('paint', null, 'Cor original', 'A cor de fábrica do veículo. Qualquer outra cor também é grátis.')],
-  detail: [F('detail', null, 'Detalhe original', 'A cor de fábrica dos detalhes. Qualquer outra cor também é grátis.')],
-  wheel: [F('wheel', 0, 'Padrão', 'A roda de sempre. Única com cores editáveis (aro e centro).')],
+  paint: [F('paint', null, loc('Cor original', 'Original Color'), loc('A cor de fábrica do veículo. Qualquer outra cor também é grátis.', 'The vehicle\'s factory color. Any other color is free too.'))],
+  detail: [F('detail', null, loc('Detalhe original', 'Original Trim'), loc('A cor de fábrica dos detalhes. Qualquer outra cor também é grátis.', 'The factory trim color. Any other color is free too.'))],
+  wheel: [F('wheel', 0, loc('Padrão', 'Standard'), loc('A roda de sempre. Única com cores editáveis (aro e centro).', 'The usual wheel. The only one with editable colors (rim and hub).'))],
   cargo: [
-    F('cargo', 'orig', 'Carga original', 'A carga de sempre do veículo.', {
-      names: { van: 'Caixas', pickup: 'Caixas amarradas', sled: 'Encomendas amarradas', cart: 'Caixotes e encomendas' },
-      descs: { van: 'As caixas de entrega de sempre.', pickup: 'As caixas originais da caçamba, presas por cintas.',
-        sled: 'As encomendas de sempre, amarradas atrás do banco.', cart: 'Os caixotes e as encomendas de sempre, atrás da boleia.' },
+    F('cargo', 'orig', loc('Carga original', 'Original Cargo'), loc('A carga de sempre do veículo.', 'The vehicle\'s usual cargo.'), {
+      names: { van: loc('Caixas', 'Boxes'), pickup: loc('Caixas amarradas', 'Strapped Boxes'), sled: loc('Encomendas amarradas', 'Tied-Down Parcels'), cart: loc('Caixotes e encomendas', 'Crates & Parcels') },
+      descs: { van: loc('As caixas de entrega de sempre.', 'The usual delivery boxes.'), pickup: loc('As caixas originais da caçamba, presas por cintas.', 'The original boxes in the bed, held by straps.'),
+        sled: loc('As encomendas de sempre, amarradas atrás do banco.', 'The usual parcels, tied down behind the seat.'), cart: loc('Os caixotes e as encomendas de sempre, atrás da boleia.', 'The usual crates and parcels, behind the driver\'s seat.') },
     }),
-    F('cargo', 'none', 'Sem carga', 'Tira a carga: o veículo fica sem nada em cima.'),
+    F('cargo', 'none', loc('Sem carga', 'No Cargo'), loc('Tira a carga: o veículo fica sem nada em cima.', 'Takes the cargo off: nothing on top.')),
   ],
-  decal: [F('decal', 0, 'Sem estampa', 'Só o logotipo ADRESS, sem desenhos.', { descs: { boat: 'O casco limpo, sem desenhos.' } })],
-  sound: [F('sound', 'orig', 'Som original', 'A buzina de fábrica do veículo.', {
-    names: { bike: 'Trim-trim (original)' },
-    descs: { van: 'Bi-bi elétrico.', bike: 'Campainha de bicicleta (a bicicleta já vem com ela).', moto: 'Bip curto.',
-      pickup: 'Buzina grave.', sled: 'Guizos.', boat: 'Apito de barco.', cart: 'Sino de mão.' },
+  decal: [F('decal', 0, loc('Sem estampa', 'No Decal'), loc('Só o logotipo ADRESS, sem desenhos.', 'Just the ADRESS logo, no art.'), { descs: { boat: loc('O casco limpo, sem desenhos.', 'A clean hull, no art.') } })],
+  sound: [F('sound', 'orig', loc('Som original', 'Original Horn'), loc('A buzina de fábrica do veículo.', 'The vehicle\'s factory horn.'), {
+    names: { bike: loc('Trim-trim (original)', 'Ring-Ring (original)') },
+    descs: { van: loc('Bi-bi elétrico.', 'Electric beep-beep.'), bike: loc('Campainha de bicicleta (a bicicleta já vem com ela).', 'Bike bell (the bike comes with it).'), moto: loc('Bip curto.', 'Short beep.'),
+      pickup: loc('Buzina grave.', 'Deep honk.'), sled: loc('Guizos.', 'Sleigh bells.'), boat: loc('Apito de barco.', 'Boat whistle.'), cart: loc('Sino de mão.', 'Hand bell.') },
   })],
-  plate: [F('plate', null, 'Sem plaquinha', 'Nenhuma plaquinha.')],
-  basket: [F('basket', 0, 'Cesta de vime', 'A cesta original, presa ao guidão.')],
-  bag: [F('bag', 0, 'Bag BiteHop', 'A bag térmica original do BiteHop.')],
-  bed: [F('bed', 0, 'Caçamba original', 'A caçamba aberta de sempre.')],
-  runners: [F('runners', 0, 'Patins originais', 'Os patins curvos de sempre, na cor da pintura.')],
-  deck: [F('deck', 0, 'Convés original', 'O convés de sempre da lancha.')],
-  cartWheel: [F('cartWheel', 0, 'Rodas originais', 'As rodas de madeira de sempre, com aro de ferro.')],
-  skids: [F('skids', 0, 'Patins originais', 'Os patins de pouso de sempre.')],
-  float: [F('float', 0, 'Flutuação original', 'A van flutuando como sempre, sem peças a mais.')],
+  plate: [F('plate', null, loc('Sem plaquinha', 'No Sign'), loc('Nenhuma plaquinha.', 'No sign at all.'))],
+  basket: [F('basket', 0, loc('Cesta de vime', 'Wicker Basket'), loc('A cesta original, presa ao guidão.', 'The original basket, on the handlebars.'))],
+  bag: [F('bag', 0, loc('Bag BiteHop', 'BiteHop Bag'), loc('A bag térmica original do BiteHop.', 'The original BiteHop insulated bag.'))],
+  bed: [F('bed', 0, loc('Caçamba original', 'Open Bed'), loc('A caçamba aberta de sempre.', 'The usual open bed.'))],
+  runners: [F('runners', 0, loc('Patins originais', 'Original Runners'), loc('Os patins curvos de sempre, na cor da pintura.', 'The usual curved runners, in the paint color.'))],
+  deck: [F('deck', 0, loc('Convés original', 'Original Deck'), loc('O convés de sempre da lancha.', 'The boat\'s usual deck.'))],
+  cartWheel: [F('cartWheel', 0, loc('Rodas originais', 'Original Wheels'), loc('As rodas de madeira de sempre, com aro de ferro.', 'The usual wooden wheels with iron rims.'))],
+  skids: [F('skids', 0, loc('Patins originais', 'Original Skids'), loc('Os patins de pouso de sempre.', 'The usual landing skids.'))],
+  float: [F('float', 0, loc('Flutuação original', 'Original Hover'), loc('A van flutuando como sempre, sem peças a mais.', 'The van floating as usual, no extra parts.'))],
 };
 
 /** A opção é grátis? (cores sempre; aparência original, remover acessórios, som original, Padrão, Caixas, Sem estampa;

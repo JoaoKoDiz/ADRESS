@@ -6,6 +6,8 @@
 // cenário fixo (ruas, calçadas, cruzamentos, postes, pracinhas, pátios de serviço, árvores). Lote centrado, frente em +z.
 import * as THREE from 'three';
 import { box, cyl, cone, sphere, torus, at, mat, mesh, textTexture, bakeStatic, vcMerge } from './kit.js';
+import { signTexture, loc } from './signText.js';   // letreiros em dois idiomas
+import { WSH_SIGN_EN } from '../i18n/en/names.js';
 import { FORESTV, SOLIDS } from '../layout.js';
 import { createCrowd, crowdWalkTo, crowdStand, crowdTurn } from './medievalPeople.js';
 import { ROW_COL } from '../data.js';
@@ -189,7 +191,7 @@ function buildWorkshopLot(h) {
   if (shop) P(box(0.8, 1.3, 0.05, C.glass), DX, G + 1.45, ZF + 0.18); else P(box(0.8, 0.7, 0.06, gc), DX, G + 1.55, ZF + 0.18);
   P(sphere(0.08, C.brass, 8, 6), DX + 0.4, G + 1.1, ZF + 0.2); P(box(2.0, 0.16, 0.7, C.step), DX, G + 0.08, ZF + 0.35);
   if (!h.tools) windowAt(P, 5.6, G + 1.6, ZF);
-  const tex = textTexture(h.sign, { width: 1024, height: 128, bg: '#f4f1ea', fg: '#2b2d33', font: 'bold 64px "Trebuchet MS", sans-serif' });
+  const tex = signTexture(loc(h.sign, WSH_SIGN_EN[h.sign] || h.sign), { width: 1024, height: 128, bg: '#f4f1ea', fg: '#2b2d33', font: 'bold 64px "Trebuchet MS", sans-serif' });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.05), new THREE.MeshLambertMaterial({ map: tex })); sign.position.set(0, G + 4.0, ZF + 0.16); g.add(sign);
   P(box(8.7, 1.25, 0.08, gc), 0, G + 4.0, ZF + 0.1);
   if (h.awn) { const ac = R.awn[h.awn], x0 = shop ? -6.25 : 0.95; for (let k = 0; k < 8; k++) P(box(0.75, 0.06, 1.3, k % 2 ? '#f4f1ea' : ac), x0 + k * 0.75, G + 3.2, ZF + 0.62, 0.32, 0, 0); }

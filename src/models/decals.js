@@ -4,6 +4,7 @@
 // Convenção de desenho: coordenadas de MUNDO (x = frente da van, y = altura). No lado esquerdo o canvas sai espelhado em x, e o texto é desenhado normal.
 import * as THREE from 'three';
 import { PAINT } from './paint.js';
+import { L, loc, tx, onLangWeak } from '../i18n.js';
 
 export const DECAL_W = 1536, DECAL_H = 576, U = 320;              // px por unidade de mundo
 const INK = '#3a2a22';
@@ -75,6 +76,7 @@ class Pen {
   text(str, x, y, size, { color = INK, rot = 0, bold = true, stroke = null, align = 'center' } = {}) {
     const g = this.g; g.save(); g.translate(this.X(x), this.Y(y)); g.rotate(this.flip ? -rot : rot);
     g.font = `${bold ? 'bold ' : ''}${size * U}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle';
+    str = String(tx(str));                                          // (aceita loc(pt, en): o texto do idioma atual)
     if (stroke) { g.strokeStyle = stroke; g.lineWidth = size * U * 0.18; g.strokeText(str, 0, 0); }
     g.fillStyle = color; g.fillText(str, 0, 0); g.restore();
   }
@@ -243,15 +245,15 @@ function sticker(p, x, y, rot, kind, sc = 1) {
       p.line([[-0.213, -0.02], [-0.213, 0.07]], { w: 0.012, color: C.white }); p.circ(-0.26, 0.09, 0.012, C.white, { w: 0.003 }); p.circ(-0.16, 0.08, 0.012, C.white, { w: 0.003 });
     }
   });
-  const label = kind === 'frag' ? 'FRÁGIL' : kind === 'up' ? 'ESTE LADO ↑' : 'MANTER SECO';
+  const label = kind === 'frag' ? L('FRÁGIL', 'FRAGILE') : kind === 'up' ? L('ESTE LADO ↑', 'THIS SIDE ↑') : L('MANTER SECO', 'KEEP DRY');
   p.text(label, x + (p.flip ? -0.08 : 0.08) * sc, y, 0.05 * sc, { color: INK, rot });
 }
 
 // ------------------------------------------------------------------ as estampas
 export const DECALS = [
-  { name: 'Sem estampa', desc: 'A van limpa, só com o logotipo ADRESS.', draw: null },
+  { name: loc('Sem estampa', 'No Decal'), desc: loc('A van limpa, só com o logotipo ADRESS.', 'The van clean, with just the ADRESS logo.'), draw: null },
 
-  { name: 'Rota pontilhada', desc: 'Um caminho tracejado pelas laterais, terminando em um marcador de localização.',
+  { name: loc('Rota pontilhada', 'Dotted Route'), desc: loc('Um caminho tracejado pelas laterais, terminando em um marcador de localização.', 'A dashed path along the sides, ending in a location pin.'),
     draw(p) {
       if (p.side > 0) {                                                  // direito: sai da traseira pela faixa de baixo, sobe pela porta e termina no marcador
         const pts = [[-2.25, 0.62], [-1.7, 0.86], [-1.0, 0.64], [-0.3, 0.88], [0.4, 0.66], [1.0, 0.84], [1.7, 0.7], [2.05, 0.95], [1.85, 1.1], [2.0, 1.15]];
@@ -266,7 +268,7 @@ export const DECALS = [
       }
     } },
 
-  { name: 'Mapa do bairro', desc: 'Ruas e quarteirões desenhados como um mapa, contornando “ADRESS”.',
+  { name: loc('Mapa do bairro', 'Neighborhood Map'), desc: loc('Ruas e quarteirões desenhados como um mapa, contornando “ADRESS”.', 'Streets and blocks drawn like a map around “ADRESS”.'),
     draw(p) {
       for (const z of [LOW, UP, DOOR]) {
         p.w(() => p.rect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0, '#e6e9ee', { w: 0.016 }));                              // "papel" do mapa com as ruas
@@ -287,25 +289,25 @@ export const DECALS = [
       p.pin(p.side > 0 ? 1.0 : 1.6, 1.1, 0.12);
     } },
 
-  { name: 'Etiquetas postais', desc: 'Selos, códigos de barras e carimbos espalhados pela lataria.',
+  { name: loc('Etiquetas postais', 'Postmarked'), desc: loc('Selos, códigos de barras e carimbos espalhados pela lataria.', 'Stamps, barcodes and postmarks all over the body.'), lang: true,
     draw(p) {
       const glyphs = ['house', 'star', 'van', 'circle'], cols = [C.blue, C.pink, C.green, C.purple, C.orange, C.yellow];
       scatter(p, [LOW, UP, DOOR, LOW], 12, (x, y, i) => {
         const k = i % 4, rot = p.rand(-0.4, 0.4);
         if (k === 0) p.stamp(x, y, 0.27, rot, pick(p, cols), pick(p, glyphs));
         else if (k === 1) p.barcode(x, y, 0.27, rot);
-        else if (k === 2) p.postmark(x, y, 0.26, rot, pick(p, ['ADRESS', 'CORREIO', 'ENTREGA']));
+        else if (k === 2) p.postmark(x, y, 0.26, rot, pick(p, ['ADRESS', loc('CORREIO', 'POST'), loc('ENTREGA', 'SHIPPED')]));
         else { p.at(x, y, 0.26, rot, () => { p.poly([[-0.55, -0.2], [0.55, -0.2], [0.55, 0.2], [-0.55, 0.2]], C.white, { w: 0.03, smooth: false }); for (let b = -0.5; b < 0.5; b += 0.2) p.line([[b, -0.2], [b + 0.12, 0.2]], { w: 0.07, color: b % 0.4 < 0.1 ? C.red : C.blue }); }); p.text('AIR MAIL', x, y, 0.06, { color: INK, rot }); }
       }, 0.4, true, { x: 0.36, d: 0.2, u: 0.2 });
     } },
 
-  { name: 'Símbolos de embalagem', desc: '“Frágil”, “Este lado para cima” e “Manter seco”, com seus respectivos ícones.',
+  { name: loc('Símbolos de embalagem', 'Handle With Care'), desc: loc('“Frágil”, “Este lado para cima” e “Manter seco”, com seus respectivos ícones.', '“Fragile”, “This Side Up” and “Keep Dry”, each with its icon.'), lang: true,
     draw(p) {
       if (p.side > 0) { sticker(p, -1.75, 1.95, 0.04, 'frag', 0.72); sticker(p, -0.85, 1.95, -0.03, 'up', 0.72); sticker(p, 1.45, 1.1, 0.06, 'dry', 1.25); sticker(p, -0.5, 0.76, -0.04, 'frag', 1.15); sticker(p, 0.5, 0.76, 0.04, 'up', 1.15); }
       else { sticker(p, -0.55, 0.76, -0.04, 'dry', 1.15); sticker(p, 0.35, 0.76, 0.05, 'frag', 1.15); sticker(p, 1.5, 1.12, -0.05, 'up', 1.25); sticker(p, -1.7, 1.95, 0.03, 'dry', 0.72); sticker(p, -0.8, 1.95, -0.04, 'frag', 0.72); }
     } },
 
-  { name: 'Caixinhas desenhadas', desc: 'Pequenas caixas abertas e fechadas formando uma estampa.',
+  { name: loc('Caixinhas desenhadas', 'Think Inside the Box'), desc: loc('Pequenas caixas abertas e fechadas formando uma estampa.', 'Little open and closed boxes forming a pattern.'),
     draw(p) {
       scatter(p, [LOW, UP, DOOR, LOW, DOOR], 10, (x, y, i) => {
         const open = i % 3 === 0, s = p.rand(0.28, 0.38), rot = p.rand(-0.35, 0.35);
@@ -315,7 +317,7 @@ export const DECALS = [
       scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.yellow)), 0.3, true, { x: 0.05, d: 0.05, u: 0.05 });
     } },
 
-  { name: 'Quadrinhos', desc: 'Desenhos de pacotes com efeitos como “VROOM!” e “BONK!”.',
+  { name: loc('Quadrinhos', 'Comic Strip'), desc: loc('Desenhos de pacotes com efeitos como “VROOM!” e “BONK!”.', 'Parcel drawings with sound effects like “VROOM!” and “BONK!”.'),
     draw(p) {
       const burst = (x, y, r, fill, txt, rot) => {
         const pts = []; for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, rr = i % 2 ? r * 0.68 : r * (0.95 + p.j(0.08)); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]); }
@@ -332,7 +334,7 @@ export const DECALS = [
       scatter(p, [LOW, DOOR], 8, (x, y) => p.w(() => p.circ(x, y, 0.012, 'rgba(58,42,34,.45)', { w: 0.002 })), 0.1);                  // pontinhos de retícula
     } },
 
-  { name: 'Rabiscos do motorista', desc: 'Desenhos simples de casas, café, caixas e carinhas.',
+  { name: loc('Rabiscos do motorista', 'Driver\'s Doodles'), desc: loc('Desenhos simples de casas, café, caixas e carinhas.', 'Simple drawings of houses, coffee, boxes and little faces.'),
     draw(p) {
       const pen = '#2b4a9a', o = { w: 0.014, color: pen };
       const doodles = {
@@ -353,7 +355,7 @@ export const DECALS = [
       scatter(p, [LOW, UP, DOOR, LOW], 10, (x, y, i) => p.at(x, y, sc(y), p.rand(-0.25, 0.25), doodles[kind(i)]), 0.42, true, fits);
     } },
 
-  { name: 'Marcas de pneu', desc: 'Rastros diagonais concentrados na parte inferior.',
+  { name: loc('Marcas de pneu', 'Tire Tracks'), desc: loc('Rastros diagonais concentrados na parte inferior.', 'Diagonal tracks along the lower body.'),
     draw(p) {
       const track = (x0, y0, x1, y1, off) => {
         const n = 34, col = 'rgba(48,46,52,.88)';
@@ -367,7 +369,7 @@ export const DECALS = [
       scatter(p, [LOW], 9, (x, y) => p.w(() => p.circ(x, y, p.rand(0.012, 0.03), 'rgba(110,86,60,.6)', { w: 0.003, color: 'rgba(80,60,40,.5)' })), 0.15);
     } },
 
-  { name: 'Chamas', desc: 'Labaredas saindo próximas das rodas dianteiras e seguindo pela parte inferior das laterais.',
+  { name: loc('Chamas', 'Hot Rod Flames'), desc: loc('Labaredas saindo próximas das rodas dianteiras e seguindo pela parte inferior das laterais.', 'Flames starting near the front wheels and running along the lower sides.'),
     draw(p) {
       const big = p.side > 0 ? [[1.95, 0.7, 0.55, 1.2], [1.45, 0.8, 0.6, 1.4], [0.9, 0.7, 0.5, 1.1]] : [[2.05, 0.72, 0.5, 1.1], [1.55, 0.86, 0.65, 1.5], [0.95, 0.74, 0.5, 1.2]];
       big.forEach(([x, y, s, k], i) => p.flame(x, y, s * 1.25, -0.15 + i * 0.08, [1, k * 0.8]));
@@ -376,7 +378,7 @@ export const DECALS = [
       scatter(p, [LOW], 5, (x, y) => p.w(() => p.sparkle(x, y + 0.05, 0.035, C.orange)), 0.3);
     } },
 
-  { name: 'Faixa xadrez', desc: 'Uma faixa quadriculada junto à parte inferior da van. As duas cores podem ser escolhidas.',
+  { name: loc('Faixa xadrez', 'Checkered Stripe'), desc: loc('Uma faixa quadriculada junto à parte inferior da van. As duas cores podem ser escolhidas.', 'A checkered band along the bottom of the van. You pick both colors.'),
     draw(p) {
       const sq = 0.11, cols = Math.ceil(4.6 / sq);
       p.w(() => {
@@ -388,7 +390,7 @@ export const DECALS = [
       });
     } },
 
-  { name: 'Montanhas e estrada', desc: 'Uma paisagem contínua na parte de baixo das laterais.',
+  { name: loc('Montanhas e estrada', 'Open Road'), desc: loc('Uma paisagem contínua na parte de baixo das laterais.', 'A continuous landscape along the lower sides.'),
     draw(p) {
       const far = [], near = [];
       for (let x = -2.4; x <= 2.41; x += 0.1) {
@@ -408,7 +410,7 @@ export const DECALS = [
       });
     } },
 
-  { name: 'Entrega na chuva', desc: 'Nuvens, gotas e pequenos guarda-chuvas.',
+  { name: loc('Entrega na chuva', 'Rain or Shine'), desc: loc('Nuvens, gotas e pequenos guarda-chuvas.', 'Clouds, raindrops and little umbrellas.'),
     draw(p) {
       const cl = [[-1.9, 1.97], [-0.9, 1.95], [-0.15, 2.0]].map(([x, y]) => [x + p.rand(-0.15, 0.15), y]);
       cl.forEach(([x, y]) => { p.cloud(x, y, 0.38, '#dfe6ee'); scatter(p, [{ x0: x - 0.18, x1: x + 0.18, y0: avoid ? 1.83 : 1.8, y1: 1.88 }], 3, (a, b) => p.drop(a, b, 0.09), 0.09, false); });
@@ -418,7 +420,7 @@ export const DECALS = [
       scatter(p, [LOW], 4, x => { p.at(x, 0.52, 1, 0, () => { p.g.save(); p.g.fillStyle = 'rgba(110,190,235,.8)'; p.g.strokeStyle = INK; p.g.lineWidth = 0.012; p.g.beginPath(); p.g.ellipse(0, 0, 0.2, 0.05, 0, 0, 7); p.g.fill(); p.g.stroke(); p.g.restore(); }); }, 0.5);
     } },
 
-  { name: 'Encomenda aérea', desc: 'Pequenos paraquedas carregando caixas.',
+  { name: loc('Encomenda aérea', 'Airdrop'), desc: loc('Pequenos paraquedas carregando caixas.', 'Little parachutes carrying boxes.'),
     draw(p) {
       const cols = [C.red, C.yellow, C.blue, C.green, C.pink, C.purple, C.orange];
       if (!avoid) {                                                     // lancha: o desenho de sempre (só um recorte dele aparece no casco)
@@ -435,7 +437,7 @@ export const DECALS = [
       scatter(p, [UP, DOOR], 3, (x, y) => p.cloud(x, y, 0.2, '#eef3f8'), 0.4, false, { x: 0.12, d: 0.05, u: 0.08 });
     } },
 
-  { name: 'Asas de entrega', desc: 'Asas desenhadas nas laterais, uma de cada lado de “ADRESS”.', wings: true,
+  { name: loc('Asas de entrega', 'Delivery Wings'), desc: loc('Asas desenhadas nas laterais, uma de cada lado de “ADRESS”.', 'Wings painted on the sides, one on each side of “ADRESS”.'), wings: true,
     draw(p) {
       const wing = (x, y, dir, s) => {                                    // dir = +1: aponta para a frente da van; −1: para trás
         for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 6; i++) {
@@ -451,7 +453,7 @@ export const DECALS = [
       wing(0.42, 1.27, 1, 1.45); wing(-1.5, 1.27, -1, 1.2);
     } },
 
-  { name: 'Encomendas espaciais', desc: 'Pequenas caixas orbitando planetas, com estrelas ao redor.',
+  { name: loc('Encomendas espaciais', 'Parcels in Orbit'), desc: loc('Pequenas caixas orbitando planetas, com estrelas ao redor.', 'Little boxes orbiting planets, stars all around.'),
     draw(p) {
       const planets = p.side > 0 ? [[-1.65, 0.8, 0.52, C.purple, true], [-0.2, 0.76, 0.4, C.blue, false], [1.3, 1.1, 0.55, C.orange, true]] : [[-0.9, 0.78, 0.5, C.pink, true], [0.55, 0.82, 0.4, C.green, false], [1.8, 1.08, 0.46, C.blue, true], [-1.8, 1.96, 0.22, C.yellow, false]];
       planets.forEach(([x, y, s, c, ring], i) => {
@@ -462,7 +464,7 @@ export const DECALS = [
       scatter(p, [LOW, UP, DOOR], 12, (x, y, i) => { p.w(() => { if (i % 3 === 0) p.star(x, y, 0.045, C.yellow, { w: 0.01 }); else p.sparkle(x, y, 0.035, i % 2 ? C.yellow : C.orange); }); }, 0.2);
     } },
 
-  { name: 'Entrega fantasma', desc: 'Silhuetas de fantasminhas carregando pacotes.',
+  { name: loc('Entrega fantasma', 'Ghost Mail'), desc: loc('Silhuetas de fantasminhas carregando pacotes.', 'Little ghost silhouettes carrying parcels.'),
     draw(p) {
       scatter(p, [LOW, UP, DOOR, DOOR, LOW], 5, (x, y, i) => {
         const s = p.rand(0.42, 0.55), r = p.rand(-0.15, 0.15), d = p.side > 0 ? 1 : -1;
@@ -473,7 +475,7 @@ export const DECALS = [
       scatter(p, [LOW, UP, DOOR], 5, (x, y) => p.w(() => p.sparkle(x, y, 0.04, C.purple)), 0.25, true, { x: 0.05, d: 0.05, u: 0.05 });
     } },
 
-  { name: 'Tentáculos', desc: 'Braços de polvo saindo da parte inferior segurando pequenos pacotes.',
+  { name: loc('Tentáculos', 'Kraken Express'), desc: loc('Braços de polvo saindo da parte inferior segurando pequenos pacotes.', 'Octopus arms reaching up from below, holding little parcels.'),
     draw(p) {
       const xs = p.side > 0 ? [-1.9, -1.0, -0.2, 0.75, 1.95] : [-2.1, -1.2, -0.45, 0.6, 1.3];
       const cols = [C.purple, C.pink, '#7fd1c4', C.purple, C.pink];
@@ -481,7 +483,7 @@ export const DECALS = [
       xs.forEach((x, i) => { const len = p.rand(0.4, 0.8) + (i === 4 ? 0.3 : 0); p.tentacle(x, 0.47, under(x) ? Math.min(len, top) : len, p.rand(-1, 1) * (p.side > 0 ? 1 : -1) * 1.5, cols[(i + (p.side > 0 ? 0 : 2)) % cols.length], p.rand(-0.4, 0.4)); });
     } },
 
-  { name: 'Entrega real', desc: 'Coroas, arabescos dourados e pequenos selos de cera.',
+  { name: loc('Entrega real', 'By Royal Decree'), desc: loc('Coroas, arabescos dourados e pequenos selos de cera.', 'Crowns, gold flourishes and little wax seals.'),
     draw(p) {
       const swirl = (x, y, s, rot) => p.at(x, y, s, rot, () => {
         const pts = []; for (let i = 0; i < 26; i++) { const a = i * 0.35, r = 0.04 + i * 0.016; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
@@ -525,7 +527,13 @@ function keepLogo(p, textOnly) {
     g.closePath(); g.fill(); g.restore();
   });
 }
-export const decalTexture = (i, side, checks) => { const c = drawDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+/** As estampas com texto (lang: true) redesenham a textura na troca de idioma (mesma textura: van, lancha e prévia do Shop). */
+function relangDecal(t, i, redraw) {
+  if (!DECALS[i] || !DECALS[i].lang) return t;
+  onLangWeak(t, tt => { const c = redraw(); if (!c) return; const g = tt.image.getContext('2d'); g.clearRect(0, 0, tt.image.width, tt.image.height); g.drawImage(c, 0, 0); tt.needsUpdate = true; });
+  return t;
+}
+export const decalTexture = (i, side, checks) => { const c = drawDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return relangDecal(t, i, () => drawDecal(i, side, checks)); };
 
 // ------------------------------------------------------------------ estampa no casco da lancha (Veneza)
 // O MESMO desenho da van, ajustado ao casco: a faixa visível do costado (acima da linha d'água até a faixa creme, x de −2,6 a 1,8
@@ -544,7 +552,7 @@ export function drawBoatDecal(i, side, checks) {
   g.drawImage(src, 0, sy, DECAL_W, sh, 0, 0, B.W, B.H);
   return c;
 }
-export const boatDecalTexture = (i, side, checks) => { const c = drawBoatDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const boatDecalTexture = (i, side, checks) => { const c = drawBoatDecal(i, side, checks); if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return relangDecal(t, i, () => drawBoatDecal(i, side, checks)); };
 
 /**
  * Miniatura mais de perto (Shop): recorta da lateral inteira `c` a janela (1/zoom do tamanho, mesma proporção) em que a estampa `d`

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, cyl, sphere, at, mat, bakeStatic, textTexture, dynamic, vcMerge, mergePlain } from './kit.js';
+import { signTexture, loc } from './signText.js';   // placas em dois idiomas
 import { buildFigure } from '../grillbyInside.js';
 import { horizonRing } from './snow.js';
 import { FAV_FACADE, FAV_AWNING } from '../data.js';
@@ -263,13 +264,13 @@ export function buildFavelaScene(g, F, MAP, HEDGE) {
       add(box(0.6, st.h1 - st.h0 + 0.8, st.z1 - st.z0, WALLC), x, st.h0 + (st.h1 - st.h0 + 0.8) / 2 - 0.4, (st.z0 + st.z1) / 2);
       add(box(0.12, 0.12, len, '#e8e2d4'), x - s * 0.5, (st.h0 + st.h1) / 2 + 1.0, (st.z0 + st.z1) / 2, -ang, 0, 0);
     }
-    sign(g, 'ESCADARIA ▲', cx + 3.8 * 0 + (st.x1 - st.x0) / 2 + 1.6, st.h0, st.z0 - 2.2, '#c8402f');
+    sign(g, loc('ESCADARIA ▲', 'STAIRS ▲'), cx + 3.8 * 0 + (st.x1 - st.x0) / 2 + 1.6, st.h0, st.z0 - 2.2, '#c8402f');
   }
   // estacionamentos ao pé das escadarias: asfalto e vagas pintadas
   for (const p of F.pads) {
     add(box(p.x1 - p.x0, 0.06, p.z1 - p.z0, ASPHALT), (p.x0 + p.x1) / 2, p.y + 0.035, (p.z0 + p.z1) / 2);
     for (let x = p.x0 + 1.5; x <= p.x1 - 1.4; x += 3.4) add(box(0.16, 0.08, 4.4, '#ffffff'), x, p.y + 0.06, p.z1 - 2.6);
-    sign(g, 'P  VAGAS', p.x1 - 1.2, p.y, p.z1 - 0.6, '#2a64c2');
+    sign(g, loc('P  VAGAS', 'P  PARKING'), p.x1 - 1.2, p.y, p.z1 - 0.6, '#2a64c2');
   }
   // becos de cimento entre a rua/vaga e a escadaria
   for (const a of F.alleys) add(box(a.x1 - a.x0, 0.07, a.z1 - a.z0, ALLEY), (a.x0 + a.x1) / 2, a.y + 0.04, (a.z0 + a.z1) / 2);
@@ -280,7 +281,7 @@ export function buildFavelaScene(g, F, MAP, HEDGE) {
     add(box(w + 0.2, 0.2, dd + 0.2, SLAB), cx, 4.25, (m.z0 + m.z1) / 2);
     add(box(4.2, 2.6, 0.1, '#3a3a3a'), cx, 1.3, m.z1 + 0.05);
     for (let k = 0; k < 8; k++) add(box(w / 8, 0.12, 1.8, k % 2 ? '#ffffff' : '#d23a2e'), m.x0 + w / 16 + k * w / 8, 3.2, m.z1 + 0.85, 0.3, 0, 0);
-    const tex = textTexture('MERCADINHO', { width: 512, height: 110, bg: '#2f9a4a', fg: '#ffffff', font: 'bold 68px "Trebuchet MS", sans-serif' });
+    const tex = signTexture(loc('MERCADINHO', 'MINI MART'), { width: 512, height: 110, bg: '#2f9a4a', fg: '#ffffff', font: 'bold 68px "Trebuchet MS", sans-serif' });
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.9), new THREE.MeshLambertMaterial({ map: tex }));
     add(plate, cx, 4.35 + 0.95 - 0.2 + 0.2, m.z1 + 0.06);
     add(box(9.2, 2.1, 0.12, '#2f9a4a'), cx, 4.45 + 0.6, m.z1 - 0.02);
@@ -371,7 +372,7 @@ export function buildFavelaScene(g, F, MAP, HEDGE) {
 
 /** Placa num poste (texto curto), base no chão y. */
 function sign(g, text, x, y, z, bg) {
-  const tex = textTexture(text, { width: 512, height: 128, bg, fg: '#ffffff', font: 'bold 64px "Trebuchet MS", sans-serif' });
+  const tex = signTexture(text, { width: 512, height: 128, bg, fg: '#ffffff', font: 'bold 64px "Trebuchet MS", sans-serif' });
   for (const ry of [0, Math.PI]) g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), new THREE.MeshLambertMaterial({ map: tex })), x, y + 2.4, z + (ry ? -0.02 : 0.02), 0, ry, 0));
   g.add(at(cyl(0.07, 0.07, 2.4, '#555555', 6), x, y + 1.2, z - 0.04));
 }
@@ -632,7 +633,7 @@ function plazaProps(props) {
       add(m, p.x, 0, p.z, p.ry);
     } else if (p.type === 'signpost') {
       add(cyl(0.06, 0.06, 2.5, '#6b6b6b', 6), p.x, 1.25, p.z);
-      const tex = textTexture(p.text, { width: 512, height: 128, bg: '#f0c43a', fg: '#1d1d1f', font: 'bold 70px "Trebuchet MS", sans-serif' });
+      const tex = signTexture(p.text, { width: 512, height: 128, bg: '#f0c43a', fg: '#1d1d1f', font: 'bold 70px "Trebuchet MS", sans-serif' });
       for (const ry of [Math.PI / 2, -Math.PI / 2]) add(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), new THREE.MeshLambertMaterial({ map: tex })), p.x + (ry > 0 ? 0.02 : -0.02), 2.35, p.z, ry);
     } else if (p.type === 'kiosk') {                                        // banca de jornal
       add(box(2.6, 2.2, 2.2, '#2f7a3f'), p.x, 1.1, p.z); add(box(3.0, 0.12, 2.6, '#25603a'), p.x, 2.26, p.z);

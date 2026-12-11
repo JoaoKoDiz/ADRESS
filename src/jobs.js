@@ -9,6 +9,12 @@
 // Economia (docs/ECONOMIA.md): frete por serviço numa curva f(N) = 27,5 + 7,5·(N − 1) (N = número do bairro); normais do mesmo
 // bairro até ±10% em volta de f(N) (múltiplos de 5, mantendo a ordem de antes), especial ≈ 1,6·f(N). O lote do BiteHop paga
 // uma vez (frete por lote). Bairros 13–24 ainda não têm serviços: JOB_PROJECTION é só projeção (documento e testes).
+// IDIOMAS (src/i18n.js): nomes, descrições, cargos, cargas e retiradas são loc(pt, en) — quem exibe usa tx(). Os ids nunca mudam.
+// Itens dos lotes: n/a/icon continuam em português com a gramática portuguesa (o motor de falas de logic.js depende deles);
+// cada item tem também en = { n, pl, N? }: n = substantivo inglês em minúsculas (salvo nome próprio: "French roll"),
+// pl = true se a palavra já é plural ("fries"), N = nome com maiúscula quando não basta capitalizar a 1ª letra.
+// Dinheiro: formatMoney/formatCoins/moneyShort saem no idioma atual ("40 moedas" / "40 coins", milhar 1.250 / 1,250).
+import { loc, tx, L, fmtInt, getLang } from './i18n.js';
 import { itemById, parseItemId, isFreeOption, CATALOG_TOTAL } from './shopCatalog.js';
 export const JOB_LAST = 11;                         // último bairro com serviços (índice; Bairro 12)
 export const JOBS_KEY = 'adress.career.jobs.v1';
@@ -17,43 +23,58 @@ const LEVELS = 24;
 
 /** Veículo da partida da Carreira no bairro l (índice). Veneza (9) usa a lancha por cima da van ('van' aqui). */
 export const vehicleFor = l => (l <= 2 ? 'bike' : l <= 5 ? 'moto' : 'van');
-/** Palavra do veículo do bairro (feminina: "da bicicleta", "da moto", "da van", "da lancha"). */
+/** Palavra do veículo do bairro (feminina: "da bicicleta", "da moto", "da van", "da lancha"). Sempre em português. */
 export const vehicleWord = l => (l === 9 ? 'lancha' : { bike: 'bicicleta', moto: 'moto', van: 'van' }[vehicleFor(l)]);
-/** Cargo de cada veículo (e do mapa). */
-export const ROLE_NAME = { bike: 'Entregador de bairro', moto: 'Entregador do BiteHop', van: 'Carteiro do Correio Ipê' };
+/** A mesma palavra em inglês ("bike", "scooter", "van", "boat"). */
+export const vehicleWordEn = l => (l === 9 ? 'boat' : { bike: 'bike', moto: 'scooter', van: 'van' }[vehicleFor(l)]);
+/** Palavra do veículo no idioma lg (padrão: o atual). */
+export const vehicleWordIn = (l, lg) => tx(loc(vehicleWord(l), vehicleWordEn(l)), lg);
+/** Cargo de cada veículo (e do mapa), bilíngue: tx(ROLE_NAME.moto). */
+export const ROLE_NAME = {
+  bike: loc('Entregador de bairro', 'Neighborhood Courier'),
+  moto: loc('Entregador do BiteHop', 'BiteHop Rider'),
+  van: loc('Carteiro do Correio Ipê', 'Ipê Post Carrier'),
+};
 export const isJobLevel = l => Number.isInteger(l) && l >= 0 && l <= JOB_LAST;
 /** O que está sendo entregue (nome curto e ícone). */
 export const CARGO = {
-  carta: { n: 'Cartas', icon: '✉️' },
-  leite: { n: 'Leite', icon: '🥛' },
-  comida: { n: 'Comida', icon: '🍱' },
-  encomenda: { n: 'Encomendas', icon: '📦' },
+  carta: { n: loc('Cartas', 'Letters'), icon: '✉️' },
+  leite: { n: loc('Leite', 'Milk'), icon: '🥛' },
+  comida: { n: loc('Comida', 'Food'), icon: '🍱' },
+  encomenda: { n: loc('Encomendas', 'Parcels'), icon: '📦' },
 };
 
-// ---- itens dos lotes do BiteHop (n = nome, a = com artigo, icon) ----
-const I = (n, a, icon) => ({ n, a, icon });
+// ---- itens dos lotes do BiteHop (n = nome, a = com artigo, icon; en = { n, pl, N? } em inglês — ver o topo) ----
+const I = (n, a, icon, en, pl = false, N) => ({ n, a, icon, en: N ? { n: en, pl, N } : { n: en, pl } });
 const ITEM = {
-  burger: I('X-burguer', 'o x-burguer', '🍔'), fries: I('Batata frita', 'a batata frita', '🍟'),
-  cheeseBread: I('Pão de queijo', 'o pão de queijo', '🧀'), cornCake: I('Bolo de fubá', 'o bolo de fubá', '🍰'),
-  pastel: I('Pastel', 'o pastel', '🥟'), cane: I('Caldo de cana', 'o caldo de cana', '🥤'),
-  bdayCake: I('Bolo confeitado', 'o bolo confeitado', '🎂'), sweets: I('Docinhos', 'os docinhos', '🍬'),
-  pizza: I('Pizza', 'a pizza', '🍕'), soda: I('Refrigerante', 'o refrigerante', '🥤'),
-  sonho: I('Sonho', 'o sonho', '🍩'), bread: I('Pão francês', 'o pão francês', '🥖'), cake: I('Bolo', 'o bolo', '🍰'),
-  acai: I('Açaí', 'o açaí', '🍨'), popsicle: I('Picolé', 'o picolé', '🍦'),
-  lunchbox: I('Marmita', 'a marmita', '🍱'), juice: I('Suco', 'o suco', '🧃'),
-  soup: I('Sopa', 'a sopa', '🥣'), homeBread: I('Pão caseiro', 'o pão caseiro', '🍞'),
-  feijoada: I('Feijoada', 'a feijoada', '🍲'),
+  burger: I('X-burguer', 'o x-burguer', '🍔', 'cheeseburger'), fries: I('Batata frita', 'a batata frita', '🍟', 'fries', true),
+  cheeseBread: I('Pão de queijo', 'o pão de queijo', '🧀', 'cheese bread'), cornCake: I('Bolo de fubá', 'o bolo de fubá', '🍰', 'cornmeal cake'),
+  pastel: I('Pastel', 'o pastel', '🥟', 'pastel'), cane: I('Caldo de cana', 'o caldo de cana', '🥤', 'sugarcane juice'),
+  bdayCake: I('Bolo confeitado', 'o bolo confeitado', '🎂', 'frosted cake'), sweets: I('Docinhos', 'os docinhos', '🍬', 'party sweets', true),
+  pizza: I('Pizza', 'a pizza', '🍕', 'pizza'), soda: I('Refrigerante', 'o refrigerante', '🥤', 'soda'),
+  sonho: I('Sonho', 'o sonho', '🍩', 'cream donut'), bread: I('Pão francês', 'o pão francês', '🥖', 'French roll', false, 'French roll'), cake: I('Bolo', 'o bolo', '🍰', 'cake'),
+  acai: I('Açaí', 'o açaí', '🍨', 'açaí bowl'), popsicle: I('Picolé', 'o picolé', '🍦', 'popsicle'),
+  lunchbox: I('Marmita', 'a marmita', '🍱', 'lunchbox'), juice: I('Suco', 'o suco', '🧃', 'juice'),
+  soup: I('Sopa', 'a sopa', '🥣', 'soup'), homeBread: I('Pão caseiro', 'o pão caseiro', '🍞', 'homemade bread'),
+  feijoada: I('Feijoada', 'a feijoada', '🍲', 'feijoada'),
   // lotes com o mesmo tipo de prato: sabores diferentes (cada cliente pediu o seu; oferecer o outro é pedido errado)
-  pizzaCal: I('Pizza de calabresa', 'a pizza de calabresa', '🍕'), pizzaCheese: I('Pizza de queijo', 'a pizza de queijo', '🍕'),
-  boxChicken: I('Marmita de frango', 'a marmita de frango', '🍱'), boxBeef: I('Marmita de carne', 'a marmita de carne', '🍱'),
-  boxFish: I('Marmita de peixe', 'a marmita de peixe', '🍱'), boxVeg: I('Marmita vegetariana', 'a marmita vegetariana', '🥗'),
-  soupVeg: I('Sopa de legumes', 'a sopa de legumes', '🥣'), soupGreen: I('Caldo verde', 'o caldo verde', '🥣'),
-  kale: I('Couve com farofa', 'a couve com farofa', '🥬'),
+  pizzaCal: I('Pizza de calabresa', 'a pizza de calabresa', '🍕', 'pepperoni pizza'), pizzaCheese: I('Pizza de queijo', 'a pizza de queijo', '🍕', 'cheese pizza'),
+  boxChicken: I('Marmita de frango', 'a marmita de frango', '🍱', 'chicken lunchbox'), boxBeef: I('Marmita de carne', 'a marmita de carne', '🍱', 'beef lunchbox'),
+  boxFish: I('Marmita de peixe', 'a marmita de peixe', '🍱', 'fish lunchbox'), boxVeg: I('Marmita vegetariana', 'a marmita vegetariana', '🥗', 'veggie lunchbox'),
+  soupVeg: I('Sopa de legumes', 'a sopa de legumes', '🥣', 'vegetable soup'), soupGreen: I('Caldo verde', 'o caldo verde', '🥣', 'kale soup'),
+  kale: I('Couve com farofa', 'a couve com farofa', '🥬', 'collards & farofa', true),
 };
-// ---- pontos de retirada (label = nome curto; where = "na Lanchonete"; foot = retirada a pé) ----
-const SHOP = (h, label) => ({ type: 'shop', h, label, where: 'na ' + label });
-const PICK_LANCH = SHOP(67, 'Lanchonete'), PICK_PADARIA = SHOP(32, 'Padaria'), PICK_SORV = SHOP(35, 'Sorveteria');
-const PICK_COTINHA = { type: 'house', h: 30, label: 'Dona Cotinha', where: 'no portão da Dona Cotinha' };
+/** Nome de um item para mostrar (cartões, chips): "X-burguer" / "Cheeseburger". */
+export const itemName = (it, lg) => {
+  if (!it) return '';
+  const pt = typeof it.n === 'string' ? it.n : tx(it.n, 'pt');
+  if ((lg || getLang()) !== 'en' || !it.en || !it.en.n) return pt;
+  return it.en.N || it.en.n.charAt(0).toUpperCase() + it.en.n.slice(1);
+};
+// ---- pontos de retirada (label = nome curto; where = "na Lanchonete"; foot = retirada a pé; os dois bilíngues: loc) ----
+const SHOP = (h, label, en) => ({ type: 'shop', h, label: loc(label, en), where: loc('na ' + label, 'at the ' + en) });
+const PICK_LANCH = SHOP(67, 'Lanchonete', 'Diner'), PICK_PADARIA = SHOP(32, 'Padaria', 'Bakery'), PICK_SORV = SHOP(35, 'Sorveteria', 'Ice Cream Shop');
+const PICK_COTINHA = { type: 'house', h: 30, label: loc('Dona Cotinha', 'Miss Cotinha'), where: loc('no portão da Dona Cotinha', "at Miss Cotinha's gate") };
 
 // ---- filtros do destinatário: (h, info) com info = { kind, tags: Set, slot, row, col, twin? } (logic.js) ----
 const kindIs = k => (h, i) => i.kind === k;
@@ -63,94 +84,95 @@ const tagWith = p => i => (i.tags ? [...i.tags].find(t => t.startsWith(p)) : und
 // Bairro 2 (plaza6, 6×6): praça = lotes 14, 15, 20 e 21 (linhas e colunas 2–3); "em volta" = o anel das linhas/colunas 1–4
 const aroundPlaza = (h, i) => i.row >= 1 && i.row <= 4 && i.col >= 1 && i.col <= 4 && !(i.row >= 2 && i.row <= 3 && i.col >= 2 && i.col <= 3);
 
-const chain = (id, name, desc, cargo, fee, more = {}) => ({ id, name, desc, cargo, kind: 'chain', fee, len: 5, ...more });
-const lot = (id, name, desc, fee, items, pickup, more = {}) => ({ id, name, desc, cargo: 'comida', kind: 'lot', fee, items, pickup, ...more });
+// name/desc: [português, inglês] → loc (o português não muda; o inglês é adaptação, docs/I18N_GLOSSARIO.md seção 4)
+const chain = (id, name, desc, cargo, fee, more = {}) => ({ id, name: loc(...name), desc: loc(...desc), cargo, kind: 'chain', fee, len: 5, ...more });
+const lot = (id, name, desc, fee, items, pickup, more = {}) => ({ id, name: loc(...name), desc: loc(...desc), cargo: 'comida', kind: 'lot', fee, items, pickup, ...more });
 
 /** Catálogo por índice de bairro (0..11). Bairros 1–3: o 2º serviço exige o 1º (`after`). 4–12: o especial vem por último. */
 export const JOBS = [
   // Bairro 1 — Raízes (bicicleta)
   [
-    chain('cartasManha', 'Cartas da manhã', 'Cartas na cesta da bicicleta. Siga as pistas dos moradores até o destinatário.', 'carta', 25),
-    chain('leiteFresco', 'Leite fresco', 'Garrafas de leite ainda geladas. Pergunte aos vizinhos até achar a casa certa.', 'leite', 30, { len: 4, after: 'cartasManha' }),
+    chain('cartasManha', ['Cartas da manhã', 'Morning Mail'], ['Cartas na cesta da bicicleta. Siga as pistas dos moradores até o destinatário.', 'Letters in the bike basket. Follow the residents\' tips to the recipient.'], 'carta', 25),
+    chain('leiteFresco', ['Leite fresco', 'Milk Run'], ['Garrafas de leite ainda geladas. Pergunte aos vizinhos até achar a casa certa.', 'Milk bottles, still cold. Ask the neighbors until you find the right house.'], 'leite', 30, { len: 4, after: 'cartasManha' }),
   ],
   // Bairro 2 — Horizontes
   [
-    chain('cartasPraca', 'Cartas da praça', 'A correspondência é para uma das casas em volta da praça.', 'carta', 30, { pick: aroundPlaza }),
-    chain('leiteVizinhanca', 'Leite da vizinhança', 'Um pedido de leite lá no fundo do bairro, longe da entrada.', 'leite', 40, { len: 4, pick: (h, i) => i.row >= 3, after: 'cartasPraca' }),
+    chain('cartasPraca', ['Cartas da praça', 'Plaza Post'], ['A correspondência é para uma das casas em volta da praça.', 'The mail is for one of the houses around the plaza.'], 'carta', 30, { pick: aroundPlaza }),
+    chain('leiteVizinhanca', ['Leite da vizinhança', 'The Milky Way'], ['Um pedido de leite lá no fundo do bairro, longe da entrada.', 'A milk order way, way at the back of the neighborhood, far from the entrance.'], 'leite', 40, { len: 4, pick: (h, i) => i.row >= 3, after: 'cartasPraca' }),
   ],
   // Bairro 3 — Constância
   [
-    chain('cartasDesvio', 'Cartas com desvio', 'O bairro está em obras: contorne as barreiras para entregar as cartas.', 'carta', 40),
-    chain('leiteAlmoco', 'Leite antes do almoço', 'Leite para o almoço de um morador. Desvie das obras e chegue a tempo.', 'leite', 45, { after: 'cartasDesvio' }),
+    chain('cartasDesvio', ['Cartas com desvio', 'Detour Mail'], ['O bairro está em obras: contorne as barreiras para entregar as cartas.', 'The neighborhood is under construction: find a way around the barriers to deliver the letters.'], 'carta', 40),
+    chain('leiteAlmoco', ['Leite antes do almoço', 'Milk Before Lunch'], ['Leite para o almoço de um morador. Desvie das obras e chegue a tempo.', 'Milk for a resident\'s lunch. Dodge the roadwork and get there in time.'], 'leite', 45, { after: 'cartasDesvio' }),
   ],
   // Bairro 4 — Veredas (moto do BiteHop, lotes de 2)
   [
-    lot('lanches', 'Lanches da Lanchonete', 'Dois pedidos saindo da chapa. Retire tudo na Lanchonete e entregue a cada cliente.', 50, [ITEM.burger, ITEM.fries], PICK_LANCH),
-    lot('cafeTarde', 'Café da tarde da Padaria', 'Quitutes fresquinhos para o café da tarde de dois clientes.', 45, [ITEM.cheeseBread, ITEM.cornCake], PICK_PADARIA),
-    lot('pastelCaldo', 'Pastel e caldo de cana', 'Pastel crocante e caldo de cana gelado, para clientes diferentes.', 55, [ITEM.pastel, ITEM.cane], PICK_LANCH),
-    lot('aniversario', 'Pedido de aniversário', 'O bolo e os docinhos de uma festa. Cuidado com o glacê!', 80, [ITEM.bdayCake, ITEM.sweets], PICK_PADARIA, { special: true }),
+    lot('lanches', ['Lanches da Lanchonete', 'Off the Griddle'], ['Dois pedidos saindo da chapa. Retire tudo na Lanchonete e entregue a cada cliente.', 'Two orders hot off the griddle. Pick it all up at the Diner and get each one to its customer.'], 50, [ITEM.burger, ITEM.fries], PICK_LANCH),
+    lot('cafeTarde', ['Café da tarde da Padaria', 'Bakery Coffee Break'], ['Quitutes fresquinhos para o café da tarde de dois clientes.', 'Fresh-baked treats for two customers\' afternoon coffee.'], 45, [ITEM.cheeseBread, ITEM.cornCake], PICK_PADARIA),
+    lot('pastelCaldo', ['Pastel e caldo de cana', 'Pastel & Cane Juice'], ['Pastel crocante e caldo de cana gelado, para clientes diferentes.', 'A crispy fried pastel and an ice-cold sugarcane juice, for different customers.'], 55, [ITEM.pastel, ITEM.cane], PICK_LANCH),
+    lot('aniversario', ['Pedido de aniversário', 'Birthday Bash'], ['O bolo e os docinhos de uma festa. Cuidado com o glacê!', 'The cake and party sweets for a birthday. Mind the frosting!'], 80, [ITEM.bdayCake, ITEM.sweets], PICK_PADARIA, { special: true }),
   ],
   // Bairro 5 — Ofício (lotes de 3)
   [
-    lot('pizza', 'Noite da pizza', 'Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 65, [ITEM.pizzaCal, ITEM.pizzaCheese, ITEM.soda], PICK_LANCH),
-    lot('padaria', 'Encomendas da Padaria', 'Sonho, pão e bolo para três casas diferentes.', 60, [ITEM.sonho, ITEM.bread, ITEM.cake], PICK_PADARIA),
-    lot('sorvetes', 'Sorvetes da Sorveteria', 'Só dois pedidos, mas corra antes que derretam!', 50, [ITEM.acai, ITEM.popsicle], PICK_SORV),
-    lot('rush', 'Hora do rush', 'O pedido grande do dia: três clientes com fome esperando.', 90, [ITEM.burger, ITEM.pizza, ITEM.pastel], PICK_LANCH, { special: true }),
+    lot('pizza', ['Noite da pizza', 'Pizza Night'], ['Três pedidos saindo do forno. Entregue cada um ao cliente certo.', 'Three orders hot out of the oven. Get each one to the right customer.'], 65, [ITEM.pizzaCal, ITEM.pizzaCheese, ITEM.soda], PICK_LANCH),
+    lot('padaria', ['Encomendas da Padaria', 'Bakery Run'], ['Sonho, pão e bolo para três casas diferentes.', 'A cream donut, French rolls and a cake for three different houses.'], 60, [ITEM.sonho, ITEM.bread, ITEM.cake], PICK_PADARIA),
+    lot('sorvetes', ['Sorvetes da Sorveteria', 'Before It Melts'], ['Só dois pedidos, mas corra antes que derretam!', 'Only two orders, but hurry before they melt!'], 50, [ITEM.acai, ITEM.popsicle], PICK_SORV),
+    lot('rush', ['Hora do rush', 'Rush Hour'], ['O pedido grande do dia: três clientes com fome esperando.', 'The big order of the day: three hungry customers waiting.'], 90, [ITEM.burger, ITEM.pizza, ITEM.pastel], PICK_LANCH, { special: true }),
   ],
   // Bairro 6 — Mirante (retirada no portão da Dona Cotinha)
   [
-    lot('marmitas', 'Marmitas da Dona Cotinha', 'A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 70, [ITEM.boxChicken, ITEM.boxBeef, ITEM.juice], PICK_COTINHA),
-    lot('sopa', 'Sopa de inverno', 'Sopa quentinha e pão caseiro para os dias frios.', 65, [ITEM.soupVeg, ITEM.soupGreen, ITEM.homeBread], PICK_COTINHA),
-    lot('feijoada', 'Feijoada de sábado', 'Feijoada caprichada e a couve com farofa, para dois clientes no sábado.', 60, [ITEM.feijoada, ITEM.kale], PICK_COTINHA),
-    lot('almocoPredio', 'Almoço do prédio', 'Três marmitas para moradores dos prédios. Haja elevador!', 105, [ITEM.boxChicken, ITEM.boxFish, ITEM.boxVeg], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
+    lot('marmitas', ['Marmitas da Dona Cotinha', 'Miss Cotinha\'s Lunchboxes'], ['A Dona Cotinha cozinha em casa e entrega pelo portão. Leve o almoço de três clientes.', 'Miss Cotinha cooks at home and hands the food over her gate. Take lunch to three customers.'], 70, [ITEM.boxChicken, ITEM.boxBeef, ITEM.juice], PICK_COTINHA),
+    lot('sopa', ['Sopa de inverno', 'Soup Weather'], ['Sopa quentinha e pão caseiro para os dias frios.', 'Piping-hot soup and homemade bread for chilly days.'], 65, [ITEM.soupVeg, ITEM.soupGreen, ITEM.homeBread], PICK_COTINHA),
+    lot('feijoada', ['Feijoada de sábado', 'Saturday Feijoada'], ['Feijoada caprichada e a couve com farofa, para dois clientes no sábado.', 'A hearty feijoada and collards with farofa, for two Saturday customers.'], 60, [ITEM.feijoada, ITEM.kale], PICK_COTINHA),
+    lot('almocoPredio', ['Almoço do prédio', 'High-Rise Lunch'], ['Três marmitas para moradores dos prédios. Haja elevador!', 'Three lunchboxes for apartment residents. Hope the elevator works!'], 105, [ITEM.boxChicken, ITEM.boxFish, ITEM.boxVeg], PICK_COTINHA, { special: true, pick: kindIs('apt') }),
   ],
   // Bairro 7 — Altitude (van do Correio Ipê)
   [
-    chain('predios', 'Encomendas dos prédios', 'Uma encomenda para um morador dos prédios residenciais.', 'encomenda', 70, { pick: kindIs('apt'), icon: '🏢' }),
-    chain('malote', 'Malote do comércio', 'O malote de um dos comércios do bairro.', 'encomenda', 80, { pick: kindIs('shop'), icon: '💼' }),
-    chain('registradas', 'Cartas registradas', 'Cartas que precisam ser entregues em mãos, numa das casas.', 'carta', 70, { pick: kindIs('house') }),
-    chain('transito', 'Atravessando o trânsito', 'O destinatário mora do outro lado de um engarrafamento. Ache o caminho!', 'encomenda', 115,
+    chain('predios', ['Encomendas dos prédios', 'Apartment Parcels'], ['Uma encomenda para um morador dos prédios residenciais.', 'A parcel for someone in the apartment buildings.'], 'encomenda', 70, { pick: kindIs('apt'), icon: '🏢' }),
+    chain('malote', ['Malote do comércio', 'Shop Mailbag'], ['O malote de um dos comércios do bairro.', 'The mailbag for one of the neighborhood\'s shops.'], 'encomenda', 80, { pick: kindIs('shop'), icon: '💼' }),
+    chain('registradas', ['Cartas registradas', 'Signature Required'], ['Cartas que precisam ser entregues em mãos, numa das casas.', 'Letters that must be handed over in person, at one of the houses.'], 'carta', 70, { pick: kindIs('house') }),
+    chain('transito', ['Atravessando o trânsito', 'Jam Session'], ['O destinatário mora do outro lado de um engarrafamento. Ache o caminho!', 'The recipient lives on the other side of a traffic jam. Find a way through!'], 'encomenda', 115,
       { special: true, pick: (h, i) => !!i.acrossJam || (!!i.tags && i.tags.has('jam:across')), fallback: kindIs('apt'), icon: '🚦' }),
   ],
   // Bairro 8 — Ápice
   [
-    chain('casas', 'Encomendas para casas', 'Encomendas para uma das casas entre os prédios.', 'encomenda', 75, { pick: kindIs('house'), icon: '🏠' }),
-    chain('alto', 'Entrega no alto', 'Uma encomenda para os prédios de nove andares.', 'encomenda', 85, { pick: kindIs('apt'), icon: '🏙️' }),
-    chain('lojas', 'Reposição das lojas', 'Mercadoria para repor o estoque de um comércio.', 'encomenda', 80, { pick: kindIs('shop'), icon: '🏪' }),
-    chain('posto', 'Coleta no posto', 'Busque uma encomenda com o frentista do posto e depois ache o destinatário.', 'encomenda', 130,
-      { special: true, pickup: { type: 'gas', label: 'Posto', where: 'com o frentista do posto' }, icon: '⛽' }),
+    chain('casas', ['Encomendas para casas', 'House Calls'], ['Encomendas para uma das casas entre os prédios.', 'A parcel for one of the houses among the high-rises.'], 'encomenda', 75, { pick: kindIs('house'), icon: '🏠' }),
+    chain('alto', ['Entrega no alto', 'Sky-High Delivery'], ['Uma encomenda para os prédios de nove andares.', 'A parcel for the nine-story buildings.'], 'encomenda', 85, { pick: kindIs('apt'), icon: '🏙️' }),
+    chain('lojas', ['Reposição das lojas', 'Restock Run'], ['Mercadoria para repor o estoque de um comércio.', 'Goods to restock one of the shops.'], 'encomenda', 80, { pick: kindIs('shop'), icon: '🏪' }),
+    chain('posto', ['Coleta no posto', 'Pickup at the Pump'], ['Busque uma encomenda com o frentista do posto e depois ache o destinatário.', 'Grab a parcel from the gas station attendant, then find the recipient.'], 'encomenda', 130,
+      { special: true, pickup: { type: 'gas', label: loc('Posto', 'Gas Station'), where: loc('com o frentista do posto', 'from the gas station attendant') }, icon: '⛽' }),
   ],
   // Bairro 9 — Encostas
   [
-    chain('baixa', 'Parte baixa', 'Uma encomenda para a parte baixa do bairro.', 'encomenda', 85, { pick: (h, i) => i.row <= 3 }),
-    chain('alta', 'Parte alta', 'Suba a ladeira: o destinatário mora no alto.', 'encomenda', 95, { pick: tagIs('loc:top'), clueTag: 'loc:top', icon: '⛰️' }),
-    chain('ladeira', 'Perto da ladeira', 'O destinatário mora perto de uma das ladeiras.', 'encomenda', 85, { pick: tagIs('loc:ramp'), clueTag: 'loc:ramp' }),
-    chain('escadaria', 'Pela escadaria', 'A casa fica junto da escadaria: a última parte é a pé.', 'encomenda', 140,
+    chain('baixa', ['Parte baixa', 'Lower Town'], ['Uma encomenda para a parte baixa do bairro.', 'A parcel for the lower part of the neighborhood.'], 'encomenda', 85, { pick: (h, i) => i.row <= 3 }),
+    chain('alta', ['Parte alta', 'Upper Town'], ['Suba a ladeira: o destinatário mora no alto.', 'Up the slope: the recipient lives at the top.'], 'encomenda', 95, { pick: tagIs('loc:top'), clueTag: 'loc:top', icon: '⛰️' }),
+    chain('ladeira', ['Perto da ladeira', 'By the Slope'], ['O destinatário mora perto de uma das ladeiras.', 'The recipient lives near one of the slopes.'], 'encomenda', 85, { pick: tagIs('loc:ramp'), clueTag: 'loc:ramp' }),
+    chain('escadaria', ['Pela escadaria', 'Take the Stairs'], ['A casa fica junto da escadaria: a última parte é a pé.', 'The house is right by the stairway: the last stretch is on foot.'], 'encomenda', 140,
       { special: true, pick: tagIs('loc:stairs'), clueTag: 'loc:stairs', foot: true }),
   ],
   // Nível 10 — Veneza (lancha)
   [
-    chain('canal', 'Encomendas pelo canal', 'Navegue pelos canais e siga as pistas dos moradores.', 'encomenda', 90, { icon: '🛥️' }),
-    chain('rialto', 'Perto da Rialto', 'O destinatário mora perto da Ponte de Rialto.', 'encomenda', 100, { pick: tagIs('loc:rialto'), clueTag: 'loc:rialto', icon: '🌉' }),
-    chain('cafe', 'Perto do café', 'Uma encomenda para uma casa perto do café.', 'encomenda', 95, { pick: tagIs('loc:cafe'), clueTag: 'loc:cafe', icon: '🍝' }),
-    chain('caffe', 'Encomenda do Caffè', 'Atraque, busque a encomenda a pé no Caffè e depois ache o destinatário.', 'encomenda', 150,
-      { special: true, pickup: { type: 'cafe', label: 'Caffè', where: 'na porta do Caffè', foot: true }, icon: '☕' }),
+    chain('canal', ['Encomendas pelo canal', 'Canal Post'], ['Navegue pelos canais e siga as pistas dos moradores.', 'Cruise the canals and follow the residents\' tips.'], 'encomenda', 90, { icon: '🛥️' }),
+    chain('rialto', ['Perto da Rialto', 'By the Rialto'], ['O destinatário mora perto da Ponte de Rialto.', 'The recipient lives near the Rialto Bridge.'], 'encomenda', 100, { pick: tagIs('loc:rialto'), clueTag: 'loc:rialto', icon: '🌉' }),
+    chain('cafe', ['Perto do café', 'Café Corner'], ['Uma encomenda para uma casa perto do café.', 'A parcel for a house near the café.'], 'encomenda', 95, { pick: tagIs('loc:cafe'), clueTag: 'loc:cafe', icon: '🍝' }),
+    chain('caffe', ['Encomenda do Caffè', 'Caffè Pickup'], ['Atraque, busque a encomenda a pé no Caffè e depois ache o destinatário.', 'Dock, walk to the Caffè for the parcel, then find the recipient.'], 'encomenda', 150,
+      { special: true, pickup: { type: 'cafe', label: loc('Caffè', 'Caffè'), where: loc('na porta do Caffè', 'at the Caffè door'), foot: true }, icon: '☕' }),
   ],
   // Bairro 11 — Travessia
   [
-    chain('oeste', 'Lado oeste', 'Uma encomenda para o lado oeste do canal.', 'encomenda', 100, { pick: tagIs('side:west'), clueTag: 'side:west' }),
-    chain('leste', 'Lado leste', 'Uma encomenda para o lado leste do canal.', 'encomenda', 100, { pick: tagIs('side:east'), clueTag: 'side:east' }),
-    chain('galpoes', 'Galpões', 'Uma carga para um dos galpões do bairro.', 'encomenda', 110, { pick: kindIs('ware'), icon: '🏭' }),
-    chain('gemeas', 'As gêmeas', 'A encomenda é para uma das casas gêmeas. Confira o lado do canal!', 'encomenda', 165,
+    chain('oeste', ['Lado oeste', 'West Side'], ['Uma encomenda para o lado oeste do canal.', 'A parcel for the west side of the canal.'], 'encomenda', 100, { pick: tagIs('side:west'), clueTag: 'side:west' }),
+    chain('leste', ['Lado leste', 'East Side'], ['Uma encomenda para o lado leste do canal.', 'A parcel for the east side of the canal.'], 'encomenda', 100, { pick: tagIs('side:east'), clueTag: 'side:east' }),
+    chain('galpoes', ['Galpões', 'Warehouse Drop'], ['Uma carga para um dos galpões do bairro.', 'A load for one of the neighborhood\'s warehouses.'], 'encomenda', 110, { pick: kindIs('ware'), icon: '🏭' }),
+    chain('gemeas', ['As gêmeas', 'Double Trouble'], ['A encomenda é para uma das casas gêmeas. Confira o lado do canal!', 'The parcel is for one of the twin houses. Check which side of the canal!'], 'encomenda', 165,
       { special: true, pick: (h, i) => !!i.twin, clueTag: tagWith('side:'), icon: '🏘️' }),
   ],
   // Bairro 12 — Trilhos
   [
-    chain('paradas', 'Perto das paradas', 'O destinatário mora perto de uma parada do bonde.', 'encomenda', 110, { pick: tagStarts('loc:stop'), clueTag: tagWith('loc:stop'), icon: '🚏' }),
-    chain('galpoesLinha', 'Galpões da linha', 'Uma carga para um dos galpões perto dos trilhos.', 'encomenda', 115, { pick: kindIs('ware'), icon: '🏭' }),
-    chain('casasTrilhos', 'Casas entre os trilhos', 'Uma encomenda para uma das casas do bairro.', 'encomenda', 105, { pick: kindIs('house'), icon: '🏠' }),
-    chain('coletaParada', 'Coleta na parada', 'Busque a encomenda a pé numa parada do bonde e depois ache o destinatário.', 'encomenda', 175,
-      { special: true, pickup: { type: 'stop', label: 'Parada do bonde', where: 'numa parada do bonde', foot: true }, icon: '🚋' }),
+    chain('paradas', ['Perto das paradas', 'Trolley Stop Drop'], ['O destinatário mora perto de uma parada do bonde.', 'The recipient lives near a trolley stop.'], 'encomenda', 110, { pick: tagStarts('loc:stop'), clueTag: tagWith('loc:stop'), icon: '🚏' }),
+    chain('galpoesLinha', ['Galpões da linha', 'Trackside Warehouses'], ['Uma carga para um dos galpões perto dos trilhos.', 'A load for one of the warehouses by the tracks.'], 'encomenda', 115, { pick: kindIs('ware'), icon: '🏭' }),
+    chain('casasTrilhos', ['Casas entre os trilhos', 'Between the Tracks'], ['Uma encomenda para uma das casas do bairro.', 'A parcel for one of the neighborhood\'s houses.'], 'encomenda', 105, { pick: kindIs('house'), icon: '🏠' }),
+    chain('coletaParada', ['Coleta na parada', 'Next Stop: Pickup'], ['Busque a encomenda a pé numa parada do bonde e depois ache o destinatário.', 'Walk to a trolley stop for the parcel, then find the recipient.'], 'encomenda', 175,
+      { special: true, pickup: { type: 'stop', label: loc('Parada do bonde', 'Trolley Stop'), where: loc('numa parada do bonde', 'at a trolley stop'), foot: true }, icon: '🚋' }),
   ],
 ];
 // cada serviço sabe o bairro (útil para quem recebe só o objeto)
@@ -162,12 +184,15 @@ export function acrossJamSlots(jammed, grid) {
   return (jammed || []).map(s => s + grid).filter(s => s < grid * grid);
 }
 
-/** Número inteiro com milhar em ponto ("1.250"). */
-export const formatCoins = n => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
-/** Dinheiro do jogo em moedas: "40 moedas", "1 moeda", "1.250 moedas". */
+/** Número inteiro com o milhar do idioma atual ("1.250" / "1,250"). */
+export const formatCoins = n => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') + fmtInt(Math.abs(v)); };
+/** Palavra da moeda no idioma atual, pelo número: "moeda"/"moedas" · "coin"/"coins". */
+export const coinWord = n => (Math.abs(Math.round(+n || 0)) === 1 ? L('moeda', 'coin') : L('moedas', 'coins'));
+/** Dinheiro do jogo em moedas, no idioma atual: "40 moedas", "1 moeda", "1.250 moedas" · "40 coins", "1 coin", "1,250 coins".
+ *  (Texto guardado para mostrar depois: guarde o número, ou use () => formatMoney(n), e resolva na hora com tx.) */
 export function formatMoney(n) {
   const v = Math.round(+n || 0);
-  return formatCoins(v) + (Math.abs(v) === 1 ? ' moeda' : ' moedas');
+  return formatCoins(v) + ' ' + coinWord(v);
 }
 export const money = formatMoney;
 /** Versão curta para lugares pequenos: "🪙 40". */
@@ -267,7 +292,7 @@ export function jobsLevelDone(l) {
   return sp ? isDone(l, sp.id) : JOBS[l].every(j => isDone(l, j.id));
 }
 const SPECIAL_NEED = 2;                              // serviços normais DIFERENTES para abrir o especial
-/** Estado de cada serviço: 'done' (pode repetir) | 'open' | 'locked' (reason = o que falta). */
+/** Estado de cada serviço: 'done' (pode repetir) | 'open' | 'locked' (reason = o que falta; loc: mostre com tx). */
 function list(l) {
   if (!isJobLevel(l)) return [];
   const n = normalsDone(l);
@@ -275,9 +300,9 @@ function list(l) {
     if (isDone(l, job.id)) return { job, state: 'done', reason: '' };
     if (job.after && !isDone(l, job.after)) {
       const a = jobOf(l, job.after);
-      return { job, state: 'locked', reason: `Conclua “${a ? a.name : 'o serviço anterior'}” para liberar.` };
+      return { job, state: 'locked', reason: loc(`Conclua “${a ? tx(a.name, 'pt') : 'o serviço anterior'}” para liberar.`, `Finish “${a ? tx(a.name, 'en') : 'the previous job'}” to unlock.`) };
     }
-    if (job.special && n < SPECIAL_NEED) return { job, state: 'locked', reason: `Conclua 2 serviços diferentes para liberar (${n}/2).` };
+    if (job.special && n < SPECIAL_NEED) return { job, state: 'locked', reason: loc(`Conclua 2 serviços diferentes para liberar (${n}/2).`, `Finish 2 different jobs to unlock (${n}/2).`) };
     return { job, state: 'open', reason: '' };
   });
 }

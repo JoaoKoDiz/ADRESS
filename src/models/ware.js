@@ -4,12 +4,14 @@
 // Origem no canto noroeste do lote da esquerda, frente +Z (como os outros lotes).
 import * as THREE from 'three';
 import { box, cyl, at, mat, bakeStatic, textTexture } from './kit.js';
+import { signTexture, loc } from './signText.js';   // letreiros em dois idiomas
 import { LOT, ROAD } from '../layout.js';
 
 export const WROOF_COL = { red: '#c8463a', blue: '#3a6fbf', green: '#3c8f52', gray: '#7d838c' };
 export const GATE_COL = { blue: '#2f78d0', red: '#d6402f', yellow: '#efbf2a', green: '#36a05a' };
 const W = LOT * 2 + ROAD, G = 0.06, T = 0.12;   // T: topo do pátio (os itens do pátio se apoiam nele)
 const WARE_NAMES = ['DEPÓSITO', 'ARMAZÉM', 'TRANSPORTES', 'DISTRIBUIDORA', 'LOGÍSTICA', 'CARGAS & CIA', 'EXPEDIÇÃO', 'ESTOQUE GERAL'];   // letreiros
+const WARE_EN = ['DEPOT', 'STORAGE', 'TRANSPORT', 'DISTRIBUTION', 'LOGISTICS', 'CARGO & CO.', 'SHIPPING', 'GENERAL STOCK'];   // (os mesmos em inglês)
 const signCache = new Map();
 
 export function buildWareLot(h) {
@@ -52,9 +54,9 @@ export function buildWareLot(h) {
   for (const x of [19.5, 24, 28.5]) add(box(3, 3.4, 0.2, '#6d737c'), x, G + 1.2 + 1.7, BZ1 + 0.12);
   // letreiro com o nome do negócio (nunca uma cor: as pistas falam do telhado e do portão)
   add(box(9, 1.2, 0.2, '#2e3a46'), W / 2, G + BH - 0.9, BZ1 + 0.12);
-  const name = WARE_NAMES[(h.index || 0) % WARE_NAMES.length];
-  let tex = signCache.get(name);
-  if (!tex) signCache.set(name, tex = textTexture(name, { width: 768, height: 104, bg: '#2e3a46', fg: '#f2ead8', font: 'bold 64px "Trebuchet MS", sans-serif' }));
+  const wi = (h.index || 0) % WARE_NAMES.length, name = WARE_NAMES[wi];
+  let tex = signCache.get(name);                                     // (uma textura por letreiro; ela mesma se redesenha na troca de idioma)
+  if (!tex) signCache.set(name, tex = signTexture(loc(name, WARE_EN[wi]), { width: 768, height: 104, bg: '#2e3a46', fg: '#f2ead8', font: 'bold 64px "Trebuchet MS", sans-serif' }));
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.6 * 104 / 768), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
   plate.position.set(W / 2, G + BH - 0.9, BZ1 + 0.225); root.add(plate);
   const it = h.items || [];

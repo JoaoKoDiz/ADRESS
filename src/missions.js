@@ -2,65 +2,71 @@
 // Quase a tela inteira; nas bordas aparece o mapa desfocado. 5 missões por bairro, cada uma com
 // nome, descrição, barra de progresso (cinza → verde) e contagem; no canto, quantas das 5 foram concluídas.
 
-import { JOB_LAST, vehicleWord } from './jobs.js';
+// IDIOMAS: nomes e descrições das missões e os nomes dos bairros são loc(pt, en) (src/i18n.js) — quem exibe usa tx().
+// Os ids nunca mudam (o progresso salvo é por posição/id). A tela de missões e o botão se redesenham na troca (onLang).
+import { JOB_LAST, vehicleWord, vehicleWordEn } from './jobs.js';
+import { loc, tx, L, onLang, getLang } from './i18n.js';
+import { HOOD_EN, hoodTitle } from './hoodNames.js';
 
 // Missões por fase (nível). id liga a missão à regra em career.js; goal = quanto precisa para concluir.
 // Fases sem missões definidas usam o modelo (sem id: não avançam ainda).
-const PLACEHOLDER = () => Array.from({ length: 5 }, () => ({ id: null, name: 'MISSÃO', desc: 'Descrição breve da missão.', goal: 5 }));
-export const LEVEL_NAMES = ['Raízes', 'Horizontes', 'Constância', 'Veredas', 'Ofício', 'Mirante', 'Altitude', 'Ápice', 'Encostas', 'Veneza', 'Travessia', 'Trilhos', 'Morro', 'Fluxo', 'Colheita', 'Nevasca', 'Jardins', 'Modernista', 'Penumbra', 'Lua', 'Operário', 'Bosque', 'Cachoeira', 'Medieval'];   // (mesmos nomes da seleção do Livre; antes 'Veneza' estava no 8, Encostas)
+const PLACEHOLDER = () => Array.from({ length: 5 }, () => ({ id: null, name: loc('MISSÃO', 'MISSION'), desc: loc('Descrição breve da missão.', 'Short mission description.'), goal: 5 }));
+/** Nome de cada bairro (subtítulo), bilíngue: tx(LEVEL_NAMES[i]). O inglês é o de hoodNames.js (glossário, seção 2). */
+export const LEVEL_NAMES = ['Raízes', 'Horizontes', 'Constância', 'Veredas', 'Ofício', 'Mirante', 'Altitude', 'Ápice', 'Encostas', 'Veneza', 'Travessia', 'Trilhos', 'Morro', 'Fluxo', 'Colheita', 'Nevasca', 'Jardins', 'Modernista', 'Penumbra', 'Lua', 'Operário', 'Bosque', 'Cachoeira', 'Medieval']   // (mesmos nomes da seleção do Livre; antes 'Veneza' estava no 8, Encostas)
+  .map((pt, i) => loc(pt, HOOD_EN[i] || pt));
 /** Bairro 18: espaço reservado para níveis futuros (não dá para jogar; não travam o desbloqueio do 20). */
 export const RESERVED = [];   // (18 = Modernista, 21 = Operário, 22 = Bosque, 23 = Cachoeira; nenhum reservado agora)   // (o 17 é Jardins, o 19 é o Penumbra)
 export const MISSIONS = [
   // Na Carreira, cumprir o objetivo só deixa a missão PENDENTE; ela é salva quando a mesma partida termina com a entrega
   // certa (career.js). Abandonar/reiniciar/fechar descarta o que foi cumprido naquela tentativa.
   [
-    { id: 'firstDelivery', name: 'Primeira entrega', desc: 'Faça uma entrega em qualquer casa.', goal: 1 },
-    { id: 'rightAddress', name: 'Endereço certo', desc: 'Conclua uma partida entregando na casa correta.', goal: 1 },
-    { id: 'lap', name: 'Volta no bairro', desc: 'Contorne todo o bairro pelas ruas externas antes de concluir a partida.', goal: 1 },
-    { id: 'wrongAddress', name: 'Endereço errado', desc: 'Faça uma entrega em uma casa diferente da indicada pela dica.', goal: 1 },
-    { id: 'noRush', name: 'Sem pressa', desc: 'Passe 10 minutos na mesma partida.', goal: 1 },
+    { id: 'firstDelivery', name: loc('Primeira entrega', 'First Knock'), desc: loc('Faça uma entrega em qualquer casa.', 'Make a delivery at any house.'), goal: 1 },
+    { id: 'rightAddress', name: loc('Endereço certo', 'Right Address'), desc: loc('Conclua uma partida entregando na casa correta.', 'Finish a round by delivering to the right house.'), goal: 1 },
+    { id: 'lap', name: loc('Volta no bairro', 'Around the Block'), desc: loc('Contorne todo o bairro pelas ruas externas antes de concluir a partida.', 'Circle the whole neighborhood on the outer streets before finishing the round.'), goal: 1 },
+    { id: 'wrongAddress', name: loc('Endereço errado', 'Wrong Address'), desc: loc('Faça uma entrega em uma casa diferente da indicada pela dica.', 'Deliver to a house other than the one the clue points to.'), goal: 1 },
+    { id: 'noRush', name: loc('Sem pressa', 'No Rush'), desc: loc('Passe 10 minutos na mesma partida.', 'Spend 10 minutes in the same round.'), goal: 1 },
   ],
   [
-    { id: 'biggerHood', name: 'Bairro maior', desc: 'Conclua uma partida no Bairro 2.', goal: 1 },
-    { id: 'plaza', name: 'Conheça a praça', desc: 'Saia da van e entre na praça central.', goal: 1 },
-    { id: 'noHint', name: 'Sem ajuda', desc: 'Conclua uma partida sem usar o botão de dica.', goal: 1 },
-    { id: 'fast', name: 'Entrega rápida', desc: 'Conclua uma partida em até 3 minutos.', goal: 1 },
-    { id: 'noBump', name: 'Sem esbarrar', desc: 'Conclua uma partida sem bater em casas, árvores ou postes.', goal: 1 },
+    { id: 'biggerHood', name: loc('Bairro maior', 'Moving Up'), desc: loc('Conclua uma partida no Bairro 2.', 'Finish a round in Neighborhood 2.'), goal: 1 },
+    { id: 'plaza', name: loc('Conheça a praça', 'Plaza Stroll'), desc: loc('Saia da van e entre na praça central.', 'Get off your bike and walk into the central plaza.'), goal: 1 },
+    { id: 'noHint', name: loc('Sem ajuda', 'Look Ma, No Hints'), desc: loc('Conclua uma partida sem usar o botão de dica.', 'Finish a round without using the hint button.'), goal: 1 },
+    { id: 'fast', name: loc('Entrega rápida', 'Speedy Delivery'), desc: loc('Conclua uma partida em até 3 minutos.', 'Finish a round within 3 minutes.'), goal: 1 },
+    { id: 'noBump', name: loc('Sem esbarrar', 'Not a Scratch'), desc: loc('Conclua uma partida sem bater em casas, árvores ou postes.', 'Finish a round without hitting houses, trees or lampposts.'), goal: 1 },
   ],
   [
-    { id: 'twoDetours', name: 'Dois desvios', desc: 'Vá de um lado ao outro de uma barreira e retorne usando um caminho diferente.', goal: 1 },
-    { id: 'stubborn', name: 'Barreira teimosa', desc: 'Bata três vezes na mesma barreira, afastando-se entre as batidas.', goal: 1 },
-    { id: 'allBars', name: 'Teste de resistência', desc: 'Bata em todas as barreiras da partida.', goal: 1 },
-    { id: 'offRoute', name: 'Fora da rota', desc: 'Faça entregas em duas casas diferentes, ambas fora das indicações das dicas.', goal: 1 },
-    { id: 'careful', name: 'Cuidado com as barreiras', desc: 'Conclua uma partida sem bater em nenhuma barreira.', goal: 1 },
+    { id: 'twoDetours', name: loc('Dois desvios', 'There and Back Again'), desc: loc('Vá de um lado ao outro de uma barreira e retorne usando um caminho diferente.', 'Get from one side of a barrier to the other and come back a different way.'), goal: 1 },
+    { id: 'stubborn', name: loc('Barreira teimosa', 'Hardheaded'), desc: loc('Bata três vezes na mesma barreira, afastando-se entre as batidas.', 'Bump the same barrier three times, backing off between bumps.'), goal: 1 },
+    { id: 'allBars', name: loc('Teste de resistência', 'Stress Test'), desc: loc('Bata em todas as barreiras da partida.', 'Bump every barrier in the round.'), goal: 1 },
+    { id: 'offRoute', name: loc('Fora da rota', 'Off the Beaten Path'), desc: loc('Faça entregas em duas casas diferentes, ambas fora das indicações das dicas.', 'Deliver to two different houses, neither one pointed out by the clues.'), goal: 1 },
+    { id: 'careful', name: loc('Cuidado com as barreiras', 'Mind the Barriers'), desc: loc('Conclua uma partida sem bater em nenhuma barreira.', 'Finish a round without hitting a single barrier.'), goal: 1 },
   ],
   [
-    { id: 'fuelStop', name: 'Parada para abastecer', desc: 'Abasteça a van entre duas entregas.', goal: 1 },
-    { id: 'reversePark', name: 'Estacione de ré', desc: 'Estacione diante de um prédio comercial, com a traseira voltada para a entrada, e desça da van.', goal: 1 },
-    { id: 'reverse', name: 'Marcha à ré', desc: 'Percorra de ré uma rua inteira, de um cruzamento ao seguinte.', goal: 1 },
-    { id: 'lookStop', name: 'Olhe antes de seguir', desc: 'Pare por 3 segundos antes de atravessar três cruzamentos diferentes.', goal: 1 },
-    { id: 'quick', name: 'Entrega próxima', desc: 'Faça duas entregas consecutivas com até 45 segundos entre elas.', goal: 1 },
+    { id: 'fuelStop', name: loc('Parada para abastecer', 'Pit Stop'), desc: loc('Abasteça a van entre duas entregas.', 'Refuel between two deliveries.'), goal: 1 },
+    { id: 'reversePark', name: loc('Estacione de ré', 'Back It In'), desc: loc('Estacione diante de um prédio comercial, com a traseira voltada para a entrada, e desça da van.', 'Park in front of a commercial building with your rear facing the entrance, then get off.'), goal: 1 },
+    { id: 'reverse', name: loc('Marcha à ré', 'Moonwalk'), desc: loc('Percorra de ré uma rua inteira, de um cruzamento ao seguinte.', 'Drive a whole street in reverse, from one intersection to the next.'), goal: 1 },
+    { id: 'lookStop', name: loc('Olhe antes de seguir', 'Look Both Ways'), desc: loc('Pare por 3 segundos antes de atravessar três cruzamentos diferentes.', 'Stop for 3 seconds before crossing three different intersections.'), goal: 1 },
+    { id: 'quick', name: loc('Entrega próxima', 'Back-to-Back'), desc: loc('Faça duas entregas consecutivas com até 45 segundos entre elas.', 'Make two deliveries in a row, no more than 45 seconds apart.'), goal: 1 },
   ],
   [
-    { id: 'twoStops', name: 'Duas paradas', desc: 'Abasteça entre entregas em dois momentos diferentes da mesma partida.', goal: 1 },
-    { id: 'revTurn', name: 'Curva de ré', desc: 'Faça uma curva em um cruzamento dirigindo de ré.', goal: 1 },
-    { id: 'uTurn', name: 'Meia-volta', desc: 'Faça um retorno de 180° em um cruzamento, sem usar a marcha à ré.', goal: 1 },
-    { id: 'walkLap', name: 'Uma volta a pé', desc: 'Saia da van e contorne uma quadra inteira a pé antes de concluir a partida.', goal: 1 },
-    { id: 'fiveLaps', name: 'Cinco voltas', desc: 'Dê cinco voltas completas ao redor da mesma quadra, na mesma partida.', goal: 1 },
+    { id: 'twoStops', name: loc('Duas paradas', 'Double Pit Stop'), desc: loc('Abasteça entre entregas em dois momentos diferentes da mesma partida.', 'Refuel between deliveries at two different points in the same round.'), goal: 1 },
+    { id: 'revTurn', name: loc('Curva de ré', 'Reverse Turn'), desc: loc('Faça uma curva em um cruzamento dirigindo de ré.', 'Turn at an intersection while driving in reverse.'), goal: 1 },
+    { id: 'uTurn', name: loc('Meia-volta', 'U-Turn'), desc: loc('Faça um retorno de 180° em um cruzamento, sem usar a marcha à ré.', 'Make a 180° turn at an intersection without reversing.'), goal: 1 },
+    { id: 'walkLap', name: loc('Uma volta a pé', 'Stretch Your Legs'), desc: loc('Saia da van e contorne uma quadra inteira a pé antes de concluir a partida.', 'Get off and walk all the way around a block before finishing the round.'), goal: 1 },
+    { id: 'fiveLaps', name: loc('Cinco voltas', 'Running in Circles'), desc: loc('Dê cinco voltas completas ao redor da mesma quadra, na mesma partida.', 'Drive five full laps around the same block in one round.'), goal: 1 },
   ],
   [
-    { id: 'colors', name: 'Confundi as cores', desc: 'Ao receber uma dica que envolva um telhado vermelho, entregue em qualquer casa com um telhado azul, ou vice-versa.', goal: 1 },
-    { id: 'tourist', name: 'Turista do bairro', desc: 'Passe pela mesma rua 5 vezes antes de concluir a partida.', goal: 1 },
-    { id: 'houseOrBuilding', name: 'Casa ou prédio?', desc: 'Quando a dica indicar um prédio, entregue propositalmente em uma casa.', goal: 1 },
-    { id: 'eight', name: 'Oito no asfalto', desc: 'Contorne duas quadras diagonalmente vizinhas, formando um oito com a van.', goal: 1 },
-    { id: 'forgot', name: 'Esqueci uma coisa', desc: 'Após uma entrega falsa, volte à entrada do bairro antes de fazer outra entrega.', goal: 1 },
+    { id: 'colors', name: loc('Confundi as cores', 'Red, Blue, Who Knew?'), desc: loc('Ao receber uma dica que envolva um telhado vermelho, entregue em qualquer casa com um telhado azul, ou vice-versa.', 'When the clue mentions a red roof, deliver to any house with a blue roof, or the other way around.'), goal: 1 },
+    { id: 'tourist', name: loc('Turista do bairro', 'Local Tourist'), desc: loc('Passe pela mesma rua 5 vezes antes de concluir a partida.', 'Drive down the same street 5 times before finishing the round.'), goal: 1 },
+    { id: 'houseOrBuilding', name: loc('Casa ou prédio?', 'Close Enough'), desc: loc('Quando a dica indicar um prédio, entregue propositalmente em uma casa.', 'When the clue points to a building, deliver to a house on purpose.'), goal: 1 },
+    { id: 'eight', name: loc('Oito no asfalto', 'Figure Eight'), desc: loc('Contorne duas quadras diagonalmente vizinhas, formando um oito com a van.', 'Circle two diagonally neighboring blocks, drawing an eight.'), goal: 1 },
+    { id: 'forgot', name: loc('Esqueci uma coisa', 'Wait, I Forgot Something'), desc: loc('Após uma entrega falsa, volte à entrada do bairro antes de fazer outra entrega.', 'After a wrong delivery, go back to the neighborhood entrance before making another one.'), goal: 1 },
   ],
   [
-    { id: 'wrongFountain', name: 'Fonte errada', desc: 'Quando a dica indicar uma casa com fonte pequena, entregue propositalmente em outra casa que também tenha uma fonte.', goal: 1 },
-    { id: 'nextDoor', name: 'Não era aqui?', desc: 'Faça uma entrega em uma das 4 casas imediatamente ao lado daquela indicada pela dica.', goal: 1 },
-    { id: 'stuck', name: 'Preso no trânsito', desc: 'Fique parado por 15 segundos atrás de um pequeno trânsito antes de pegar o desvio.', goal: 1 },
-    { id: 'backOff', name: 'Melhor recuar', desc: 'Diante de um caminhão bloqueando a rua, recue até o cruzamento anterior sem virar a van.', goal: 1 },
-    { id: 'noTouch', name: 'Sem encostar', desc: 'Conclua uma partida sem encostar nos carros dos pequenos trânsitos nem nos caminhões.', goal: 1 },
+    { id: 'wrongFountain', name: loc('Fonte errada', 'Any Fountain Will Do'), desc: loc('Quando a dica indicar uma casa com fonte pequena, entregue propositalmente em outra casa que também tenha uma fonte.', 'When the clue points to a house with a small fountain, deliver on purpose to another house that has one too.'), goal: 1 },
+    { id: 'nextDoor', name: loc('Não era aqui?', 'Must Be Next Door'), desc: loc('Faça uma entrega em uma das 4 casas imediatamente ao lado daquela indicada pela dica.', 'Deliver to one of the 4 houses right next to the one the clue points to.'), goal: 1 },
+    { id: 'stuck', name: loc('Preso no trânsito', 'Stuck in Traffic'), desc: loc('Fique parado por 15 segundos atrás de um pequeno trânsito antes de pegar o desvio.', 'Sit still for 15 seconds behind a small traffic jam before taking the detour.'), goal: 1 },
+    { id: 'backOff', name: loc('Melhor recuar', 'Better Back Up'), desc: loc('Diante de um caminhão bloqueando a rua, recue até o cruzamento anterior sem virar a van.', 'Facing a truck blocking the road, back up to the previous intersection without turning the van.'), goal: 1 },
+    { id: 'noTouch', name: loc('Sem encostar', 'Keep Your Distance'), desc: loc('Conclua uma partida sem encostar nos carros dos pequenos trânsitos nem nos caminhões.', 'Finish a round without touching the cars in the small jams or the trucks.'), goal: 1 },
   ],
   PLACEHOLDER(),   // Bairro 8 (como o 7, em 8×8)
   PLACEHOLDER(),   // Bairro 9 (Encostas)
@@ -107,7 +113,7 @@ const CSS = `
 .missions-none { margin: auto; max-width: 34em; padding: 1.2em 1.4em; border: 3px dashed #e6cc98; border-radius: 16px; text-align: center;
   font-size: clamp(15px, 1.3vw, 19px); line-height: 1.5; color: #6b5a40; }
 .missions-none b { display: block; margin-bottom: .35em; font-size: 1.2em; font-weight: 900; color: #3a2a1a; }
-.mission.done .mission-name::after { content: '✔ concluída'; margin-left: .6em; padding: .1em .55em; border-radius: 999px; background: #3c9d55; color: #fff;
+.mission.done .mission-name::after { content: attr(data-done); margin-left: .6em; padding: .1em .55em; border-radius: 999px; background: #3c9d55; color: #fff;
   font-size: .55em; font-weight: 800; letter-spacing: .04em; vertical-align: .25em; }
 .mission.done .mission-num { color: #2e8048; }
 /* tela baixa (celular deitado): painel maior e mais compacto, sem cortar a lista */
@@ -145,8 +151,10 @@ export function createMissionsButton(stageEl, onClick) {
   stageEl.appendChild(btn);
   let shown = false, text = '';
   return {
+    /** label pode ser texto ou loc(...) (resolvido agora; o main.js chama a cada quadro, então a troca de idioma aparece na hora). */
     set(on, label) {
       if (on !== shown) { shown = on; btn.classList.toggle('on', on); }
+      label = tx(label);
       if (on && label !== text) { text = label; btn.textContent = label; }
     },
   };
@@ -165,7 +173,7 @@ export function createMissions(store) {
       <div class="missions-head">
         <div class="missions-title">MISSÕES</div>
         <div class="missions-count">0/5</div>
-        <button type="button" class="missions-close">✕ Fechar (M)</button>
+        <button type="button" class="missions-close"></button>
       </div>
       <div class="missions-list"></div>
     </div>`;
@@ -176,17 +184,26 @@ export function createMissions(store) {
   closeBtn.addEventListener('mousedown', e => e.preventDefault());
   closeBtn.addEventListener('click', () => close());
 
-  let open = false;
+  let open = false, shownLevel = -1;
   // Bairros 1–6 da Carreira são jogados de bicicleta/moto (o serviço define o veículo): as descrições dizem o veículo certo
-  const descFor = (i, d) => (i <= 5 ? d.replace(/Saia da van/g, 'Desça da van').replace(/\bvan\b/g, vehicleWord(i)) : d);
+  // (o inglês já vem escrito com o verbo certo — "Get off your bike" —; a troca só pega um "van" que sobrar)
+  const descFor = (i, d) => {
+    const s = tx(d);
+    if (i > 5) return s;
+    return getLang() === 'en' ? s.replace(/\bvan\b/g, vehicleWordEn(i)) : s.replace(/Saia da van/g, 'Desça da van').replace(/\bvan\b/g, vehicleWord(i));
+  };
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function render(i) {
     const ms = MISSIONS[i], prog = store.progress[i];
-    title.textContent = `MISSÕES · ${i === 9 ? 'NÍVEL' : 'BAIRRO'} ${i + 1}${LEVEL_NAMES[i] ? ' — ' + LEVEL_NAMES[i].toUpperCase() : ''}`;
+    shownLevel = i;
+    closeBtn.textContent = L('✕ Fechar (M)', '✕ Close (M)');
+    title.textContent = `${L('MISSÕES', 'MISSIONS')} · ${hoodTitle(i)}${LEVEL_NAMES[i] ? ' — ' + tx(LEVEL_NAMES[i]).toUpperCase() : ''}`;
     count.textContent = `${ms.filter((m, k) => prog[k] >= m.goal).length}/${ms.length}`;
     if (ms.every(m => !m.id)) {                                   // bairro ainda sem missões definidas (modelo vazio): explica em vez de mostrar 5 linhas genéricas
       // (Bairros 1–11: o próximo abre pelos serviços; do 12 em diante, só pelas missões; o último bairro não tem "próximo")
-      const tail = i < JOB_LAST ? '. Enquanto isso, conclua os serviços deste bairro para liberar o próximo.' : i < MISSIONS.length - 1 ? '; até lá, o próximo bairro continua bloqueado.' : '.';
-      list.innerHTML = '<div class="missions-none"><b>Missões em preparação</b>Este bairro ainda não tem missões. Elas serão adicionadas em breve' + tail + '</div>';
+      const tail = i < JOB_LAST ? L('. Enquanto isso, conclua os serviços deste bairro para liberar o próximo.', ". In the meantime, finish this neighborhood's jobs to unlock the next one.")
+        : i < MISSIONS.length - 1 ? L('; até lá, o próximo bairro continua bloqueado.', '; until then, the next neighborhood stays locked.') : '.';
+      list.innerHTML = `<div class="missions-none"><b>${L('Missões em preparação', 'Missions on the way')}</b>${L('Este bairro ainda não tem missões. Elas serão adicionadas em breve', "This neighborhood has no missions yet. They'll be added soon")}${esc(tail)}</div>`;
       return;
     }
     list.innerHTML = ms.map((m, k) => {
@@ -194,15 +211,22 @@ export function createMissions(store) {
       const pct = Math.max(0, Math.min(100, p / m.goal * 100));
       const pend = p < m.goal && store.isPending && store.isPending(i, k);   // cumprida nesta partida: falta terminar com a entrega certa
       return `<div class="mission${p >= m.goal ? ' done' : ''}">
-        <div class="mission-name">${m.name}</div>
-        <div class="mission-desc">${descFor(i, m.desc)}</div>
+        <div class="mission-name" data-done="${L('✔ concluída', '✔ done')}">${esc(tx(m.name))}</div>
+        <div class="mission-desc">${esc(descFor(i, m.desc))}</div>
         <div class="mission-row"><div class="mission-bar"><div class="mission-fill" style="width:${pct}%"></div></div>
         <div class="mission-num">${Math.min(p, m.goal)}/${m.goal}</div></div>
-        ${pend ? '<div class="mission-pend">Pendente: conclua esta partida com a entrega certa para salvar.</div>' : ''}
+        ${pend ? `<div class="mission-pend">${L('Pendente: conclua esta partida com a entrega certa para salvar.', 'Pending: finish this round with the right delivery to save it.')}</div>` : ''}
       </div>`;
     }).join('');
   }
   function close() { open = false; el.classList.remove('open'); }
+  // troca de idioma com a lista aberta: redesenha o mesmo bairro, no mesmo ponto da rolagem
+  onLang(() => {
+    if (!open || shownLevel < 0) return;
+    const panel = el.querySelector('.missions-panel'), top = panel.scrollTop;
+    render(shownLevel);
+    panel.scrollTop = top;
+  });
   addEventListener('keydown', e => { if (open && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);   // Esc fecha a lista (e não abre o MENU por baixo)
 
   return {

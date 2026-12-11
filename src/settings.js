@@ -88,16 +88,16 @@ const CONTROLS = () => [
   [L('T ou botão DICA', 'T or HINT button'), L('Seta do céu na casa indicada (1 por entrega)', 'Arrow from the sky onto the hinted house (1 per delivery)')],
   [L('M ou botão MISSÕES', 'M or MISSIONS button'), L('Lista de missões <small>(só Modo Carreira)</small>', 'Mission list <small>(Career mode only)</small>')],
   [L('A / D no mapa', 'A / D on the map'), L('Andar pela estrada do mapa <small>(Carreira)</small>', 'Travel along the map road <small>(Career)</small>')],
-  ['H', L('Helicóptero: Espaço sobe, Shift desce, H pousa <small>(só Modo Livre)</small>', 'Helicopter: Space climbs, Shift descends, H lands <small>(Free mode only)</small>')],
-  ['F', L('Míssil <small>(só Modo Livre)</small>', 'Missile <small>(Free mode only)</small>')],
-  [L('Esc ou botão MENU', 'Esc or MENU button'), L('Pausar a partida (e opções do Modo Livre)', 'Pause the game (and Free mode options)')],
+  ['H', L('Helicóptero: Espaço sobe, Shift desce, H pousa <small>(só Modo Livre)</small>', 'Helicopter: Space climbs, Shift descends, H lands <small>(Free Play only)</small>')],
+  ['F', L('Míssil <small>(só Modo Livre)</small>', 'Missile <small>(Free Play only)</small>')],
+  [L('Esc ou botão MENU', 'Esc or MENU button'), L('Pausar a partida (e opções do Modo Livre)', 'Pause the game (and Free Play options)')],
   [L('Botão ♪', '♪ button'), L('Pausar / continuar a música', 'Pause / resume the music')],
 ];
 
 // controles de toque (com os mesmos símbolos dos botões da tela)
 const TOUCH_LIST = () => TOUCH_HELP.map(([ic, k, d]) => `<li><b><span class="ti">${ICONS[ic]}</span>${tx(k)}</b><span>${tx(d)}</span></li>`).join('') +
   `<li><b><span class="ti txt red">${L('DICA', 'HINT')}</span></b><span>${L('Seta do céu na casa indicada (1 por entrega).', 'Arrow from the sky onto the hinted house (1 per delivery).')}</span></li>` +
-  `<li><b><span class="ti txt">MENU</span></b><span>${L('Pausar a partida (e opções do Modo Livre).', 'Pause the game (and Free mode options).')}</span></li>` +
+  `<li><b><span class="ti txt">MENU</span></b><span>${L('Pausar a partida (e opções do Modo Livre).', 'Pause the game (and Free Play options).')}</span></li>` +
   `<li><b><span class="ti blue">♪</span>${L('Música', 'Music')}</b><span>${L('Pausar / continuar a música.', 'Pause / resume the music.')}</span></li>`;
 
 export function createSettings({ onChange, onClose } = {}) {

@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { mesh, at, dynamic, bakeStatic } from './kit.js';
 import { M, PAINT_S, V, clamp, sstep, rod, tube, ball, rbox, cbox, cylZ, buildSeated, poseSeated, stretch, parcel, crate, sack, adressLogo, decal, mKraftDk } from './localVehicles.js';
-import { VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, PLATE_TEXT } from './paint.js';
+import { VAN_PAINT_DEFAULT, VAN_DETAIL_DEFAULT, PLATE_TEXT, plateText } from './paint.js';
+import { onLangWeak } from '../i18n.js';
 import { cargoSlot, cargoShown, shade } from './rideCargo.js';
 
 export const CART = { AX: -1.3, WR: 0.62, WZ: 1.0, HX: 1.74, HS: 1.12, BENCH: 1.42, FOOT: 1.17, SEAT: -0.3 };   // HS: escala do cavalo (o personagem tem a cabeça grande)
@@ -173,8 +174,17 @@ const CART_AREA = { x0: -2.26, x1: -0.66, zw: 0.76, y: 0.98 + 0.035, s: 0.72, sM
 const SIGN = { W: 0.88, H: 0.34, x: -0.635, z: 0.56, y: 1.70 };   // (de z 0,12 a 1,0: não passa do plano das rodas; atrás fica a área da carga, x ≤ −0,66)
 const SIGN_FONT = px => `900 ${px}px "Arial Black", "Trebuchet MS", "Segoe UI", "DejaVu Sans", Arial, sans-serif`;
 function signTexture(id) {
-  const text = PLATE_TEXT[id] || String(id || ''), W = 640, H = Math.round(W * SIGN.H / SIGN.W);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const W = 640, H = Math.round(W * SIGN.H / SIGN.W);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  drawSign(c, id);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (PLATE_TEXT[id]) onLangWeak(t, tt => { drawSign(tt.image, id); tt.needsUpdate = true; });   // (troca de idioma: mesma textura)
+  return t;
+}
+/** Desenha a tabuleta `id` no canvas c (no idioma atual). */
+function drawSign(c, id) {
+  const text = plateText(id), W = c.width, H = c.height, g = c.getContext('2d');
+  g.clearRect(0, 0, W, H);
   const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
   const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, '#8f5f33'); lg.addColorStop(0.5, '#7f5229'); lg.addColorStop(1, '#6a421c');
   g.fillStyle = lg; rr(0, 0, W, H, 20); g.fill();
@@ -200,7 +210,6 @@ function signTexture(id) {
     let x = (W - total) / 2; g.fillStyle = col;
     words.forEach((t, i) => { g.save(); g.translate(x + dx, y0 + dy); g.scale(k, 1); g.fillText(t, 0, 0); g.restore(); x += f.ws[i] * k + GAP * px; });
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 function buildTabuleta(id) {
   const g = new THREE.Group(); g.name = 'cart-plate';

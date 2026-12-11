@@ -2,6 +2,7 @@
 // passarelas e placas LADO LESTE / LADO OESTE). Só visual: a colisão está em layout.js (SOLIDS) e a altura em TERRAIN.h.
 import * as THREE from 'three';
 import { box, at, mesh, textTexture, dynamic, cyl, sphere } from './models/kit.js';
+import { signTexture, loc } from './models/signText.js';   // placas em dois idiomas
 import { cobble, gableRoof, buildLagoonHorizon, cafeLife } from './models/venice.js';
 import { buildRail } from './train.js';
 import { buildFavelaScene } from './models/favela.js';
@@ -89,11 +90,11 @@ function stairsMesh(g, st) {
     g.add(at(box(0.12, 0.12, len, RAIL), x + s * (hr - 0.9), (st.h0 + st.h1) / 2 + 1.0, z0 + LOT / 2, -ang, 0, 0));
   }
   // placa "ESCADARIA" (só a pé) na base
-  sign(g, 'ESCADARIA', x + hr - 0.6, st.h0, z0 - 0.6, 0, 3.2);
+  sign(g, loc('ESCADARIA', 'STAIRS'), x + hr - 0.6, st.h0, z0 - 0.6, 0, 3.2);
 }
 /** Placa com texto num poste (y = chão). */
 function sign(g, text, x, y, z, ry = 0, w = 4.2) {
-  const tex = textTexture(text, { width: 512, height: 128, bg: '#2f5f8a', fg: '#ffffff' });
+  const tex = signTexture(text, { width: 512, height: 128, bg: '#2f5f8a', fg: '#ffffff' });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
   const p = new THREE.Group();
   p.add(at(box(0.16, 2.6, 0.16, '#6b6f76'), 0, 1.3, 0));
@@ -211,8 +212,8 @@ function buildCanal(g) {
       for (let x = C.x0; x <= C.x1 + 0.01; x += w / 4) g.add(at(box(0.5, 1.3, 0.5, STONE), x, 0.65, zz));
     }
     // placas: quem sai da ponte para leste vê LADO LESTE; para oeste, LADO OESTE
-    sign(g, 'LADO LESTE', C.x1 + 1.6, 0, zc - hr - 0.7, 0);
-    sign(g, 'LADO OESTE', C.x0 - 1.6, 0, zc + hr + 0.7, Math.PI);
+    sign(g, loc('LADO LESTE', 'EAST SIDE'), C.x1 + 1.6, 0, zc - hr - 0.7, 0);
+    sign(g, loc('LADO OESTE', 'WEST SIDE'), C.x0 - 1.6, 0, zc + hr + 0.7, Math.PI);
   }
   // passarelas (só a pé): estreitas, de madeira, com corrimão, apoiadas em pernas de madeira na água
   for (const fz of C.foot) {
@@ -269,7 +270,7 @@ function deckSteps(g, along, from, to, cross, width, rise, n, color, side = true
   }
 }
 function signPost(g, text, x, z, ry = 0, bg = '#1f4f8a') {
-  const tex = textTexture(text, { width: 640, height: 128, bg, fg: '#ffffff', font: 'bold 54px "Trebuchet MS", sans-serif' });
+  const tex = signTexture(text, { width: 640, height: 128, bg, fg: '#ffffff', font: 'bold 54px "Trebuchet MS", sans-serif' });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.72), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
   const p = new THREE.Group(); p.position.set(x, 0.15, z); p.rotation.y = ry;
   p.add(at(box(0.14, 2.6, 0.14, '#5a3c22'), 0, 1.3, 0)); m.position.set(0, 2.5, 0.09); p.add(m);
@@ -446,10 +447,10 @@ function buildVenice(g) {
   rg.add(at(box(R.w, 0.7, 3.0, '#f2ead8'), 0, yTop + 3.6, 0));                                   // pórtico central
   for (const sx of [-1, 1]) rg.add(at(box(0.96, 3.4, 3.0, '#f2ead8'), sx * (R.w / 2 - 0.46), yTop + 1.7, 0));
   rg.add(at(box(R.w + 0.4, 0.9, 3.6, '#b5532f'), 0, yTop + 4.3, 0));
-  signPost(g, 'PONTE DE RIALTO', V.rialto.cx + 32 * R.ux * -1 + 4, V.rialto.cz - 32 * R.uz + 2, Math.PI / 4, '#7a2f2a');
+  signPost(g, loc('PONTE DE RIALTO', 'RIALTO BRIDGE'), V.rialto.cx + 32 * R.ux * -1 + 4, V.rialto.cz - 32 * R.uz + 2, Math.PI / 4, '#7a2f2a');
   for (const b of V.bridges) deckSteps(g, 'x', b.x0, b.x1, b.z, b.w, b.rise, 10, '#e2dacb');     // pontes menores
   // entregas a pé: placa na porta (praça) e "ATRACAR AQUI" na borda das praças
-  for (const s of V.footOnly) { const d = doorPoint(s); signPost(g, '▼ ENTREGA A PÉ', d.x + 3.0, d.z + 1.2, 0, '#c8402f'); }
+  for (const s of V.footOnly) { const d = doorPoint(s); signPost(g, loc('▼ ENTREGA A PÉ', '▼ ON FOOT ONLY'), d.x + 3.0, d.z + 1.2, 0, '#c8402f'); }
   for (const p of V.piers) {                                                                  // píeres de madeira com poste na ponta
     const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
     g.add(at(box(w, 0.16, d, '#8a6440'), cx, 0.28, cz));
@@ -458,8 +459,8 @@ function buildVenice(g) {
     g.add(at(box(0.36, 2.4, 0.36, '#6b4a2c'), p.post.x, 0.9, p.post.z));                       // poste de amarrar
     g.add(at(box(0.5, 0.12, 0.5, '#4a3020'), p.post.x, 2.12, p.post.z));
   }
-  signPost(g, '⚓ ATRACAR AQUI', lotX(4) + 2, lotZ(2) + LOT - 0.4, 0, '#c8402f');
-  signPost(g, '⚓ ATRACAR AQUI', lotX(3) + LOT - 2, lotZ(5) + 0.4, Math.PI, '#c8402f');
+  signPost(g, loc('⚓ ATRACAR AQUI', '⚓ DOCK HERE'), lotX(4) + 2, lotZ(2) + LOT - 0.4, 0, '#c8402f');
+  signPost(g, loc('⚓ ATRACAR AQUI', '⚓ DOCK HERE'), lotX(3) + LOT - 2, lotZ(5) + 0.4, Math.PI, '#c8402f');
   g.add(buildLagoonHorizon());   // horizonte da laguna (ilhas, campanário, barcos ao longe; acompanha a câmera)
 }
 const LAMBERT = new Map();   // (um material por cor: o cenário assado junta tudo da mesma cor numa malha só)
